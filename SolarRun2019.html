@@ -490,7 +490,7 @@ const { __cm, __cm_member, __copy, __copy_unless_fn, __eq, __lambda, __method, _
     const yMidL = baseY - h * 0.36 - tilt;
     const yMidR = baseY - h * 0.36 + tilt;
     ellipse(__copy(ci), new Vector2((rx + noseX) * 0.5, baseY - h * 0.02), w * (0.56 + absT * 0.06), h * 0.14, new Color(0, 0, 0, 0.44));
-    ellipse(__copy(ci), new Vector2(__copy(rx), baseY - h * 0.04), hw * 0.85, h * 0.08, __truthy(look.boost) ? new Color(0.1, 0.95, 1, 0.45) : new Color(0.1, 0.85, 1, 0.2));
+    ellipse(__copy(ci), new Vector2(__copy(rx), baseY - h * 0.04), hw * 0.85, h * 0.08, __truthy(look.boost) ? new Color(0.72, 0.43, 0.22, 0.32) : new Color(0.62, 0.39, 0.24, 0.14));
     if (absT > 0.06) {
       const depth = absT * w * 0.2;
       const fLift = absT * h * 0.22;
@@ -1146,8 +1146,8 @@ const { __cm, __cm_member, __copy, __copy_unless_fn, __eq, __lambda, __method, _
     ci.draw_line(top, top.add(new Vector2(dir * h * 0.2, 0)), new Color(0.32, 0.36, 0.42), Math.max(1.2, poleW * 0.8));
     const pulse = 0.72 + 0.28 * Math.sin(time * 5 + seed2 * 3);
     const bulb = top.add(new Vector2(dir * h * 0.2, 0));
-    ci.draw_circle(bulb, Math.max(2.2, h * 0.085), new Color(__copy(neon.r), __copy(neon.g), __copy(neon.b), 0.32 * pulse));
-    ci.draw_circle(bulb, Math.max(1.4, h * 0.04), new Color(1, 1, 1, 0.92 * pulse));
+    ci.draw_circle(bulb, Math.max(2.2, h * 0.085), new Color(0.72, 0.48, 0.28, 0.18 * pulse));
+    ci.draw_circle(bulb, Math.max(1.4, h * 0.04), new Color(0.82, 0.72, 0.56, 0.68 * pulse));
    } catch (__err) { return __script_error_return(__err, this, "drawBeacon"); } }
   function drawPylon(ci, base, h, neon) { try {
     if (h < 18) return;
@@ -1340,9 +1340,9 @@ const { __cm, __cm_member, __copy, __copy_unless_fn, __eq, __lambda, __method, _
       init_autoloads();
       init_shim();
       init_rear_mirror();
-      CYAN = new Color(0.18, 0.96, 1);
+      CYAN = new Color(0.72, 0.59, 0.42);
       AMBER = new Color(1, 0.72, 0.18);
-      MAGENTA = new Color(1, 0.26, 0.78);
+      MAGENTA = new Color(0.48, 0.25, 0.2);
       GUNMETAL = new Color(0.05, 0.08, 0.14, 0.88);
       WHITE = new Color(0.95, 0.98, 1);
       GameHud = class {
@@ -7611,16 +7611,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(1, 0.36, 0.22),
           cityFar: new Color(0.13, 0.1, 0.24),
           cityNear: new Color(0.07, 0.07, 0.15),
-          cityLight: new Color(0.25, 0.92, 1),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.08, 0.09, 0.16),
           deckLight: new Color(0.21, 0.24, 0.3),
           deckDark: new Color(0.16, 0.18, 0.24),
           viaductSide: new Color(0.12, 0.14, 0.2),
           railMain: new Color(0.95, 0.62, 0.12),
           railAlt: new Color(0.22, 0.26, 0.32),
-          neon: new Color(0.16, 0.95, 1),
-          neonAlt: new Color(1, 0.45, 0.16),
-          laneLine: new Color(0.75, 0.9, 1, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.86, 0.42, 0.28)
         },
         {
@@ -7637,16 +7637,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.85, 0.3, 0.9),
           cityFar: new Color(0.16, 0.08, 0.26),
           cityNear: new Color(0.09, 0.05, 0.17),
-          cityLight: new Color(1, 0.78, 0.3),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.1, 0.05, 0.18),
           deckLight: new Color(0.23, 0.2, 0.3),
           deckDark: new Color(0.17, 0.15, 0.24),
           viaductSide: new Color(0.13, 0.11, 0.2),
           railMain: new Color(1, 0.72, 0.2),
           railAlt: new Color(0.5, 0.3, 0.72),
-          neon: new Color(1, 0.62, 0.18),
-          neonAlt: new Color(0.72, 0.34, 1),
-          laneLine: new Color(1, 0.86, 0.5, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.72, 0.34, 0.55)
         },
         {
@@ -7654,7 +7654,7 @@ OVERTAKES  ${overtakes}`);
           city: "RUSTHAVEN",
           interstate: "I-87 EAST",
           trafficDensity: 1.2,
-          heatRate: 1.3,
+          heatRate: 1.18,
           skylineStyle: "foundry",
           skyTop: new Color(0.09, 0.04, 0.06),
           skyMid: new Color(0.32, 0.11, 0.1),
@@ -7663,21 +7663,21 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.95, 0.28, 0.06),
           cityFar: new Color(0.22, 0.09, 0.08),
           cityNear: new Color(0.11, 0.06, 0.06),
-          cityLight: new Color(1, 0.62, 0.16),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.11, 0.06, 0.05),
           deckLight: new Color(0.24, 0.2, 0.19),
           deckDark: new Color(0.18, 0.15, 0.14),
           viaductSide: new Color(0.16, 0.1, 0.09),
           railMain: new Color(1, 0.42, 0.08),
           railAlt: new Color(0.18, 0.14, 0.14),
-          neon: new Color(1, 0.58, 0.12),
-          neonAlt: new Color(1, 0.22, 0.14),
-          laneLine: new Color(1, 0.78, 0.4, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.92, 0.38, 0.12)
         },
         {
-          name: "MIDNIGHT GRID",
-          city: "NEON BAY",
+          name: "INDUSTRIAL WATERFRONT",
+          city: "IRON BAY",
           interstate: "I-19 NORTH",
           trafficDensity: 1.05,
           heatRate: 1.1,
@@ -7689,16 +7689,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.88, 0.2, 0.92),
           cityFar: new Color(0.07, 0.05, 0.18),
           cityNear: new Color(0.04, 0.04, 0.1),
-          cityLight: new Color(1, 0.26, 0.88),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.04, 0.04, 0.1),
           deckLight: new Color(0.15, 0.16, 0.26),
           deckDark: new Color(0.1, 0.11, 0.19),
           viaductSide: new Color(0.08, 0.08, 0.16),
           railMain: new Color(0.95, 0.22, 0.82),
           railAlt: new Color(0.14, 0.88, 0.98),
-          neon: new Color(0.18, 0.96, 1),
-          neonAlt: new Color(1, 0.24, 0.86),
-          laneLine: new Color(0.65, 0.95, 1, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.38, 0.18, 0.56)
         },
         {
@@ -7715,16 +7715,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.24, 0.92, 0.85),
           cityFar: new Color(0.06, 0.16, 0.2),
           cityNear: new Color(0.04, 0.09, 0.13),
-          cityLight: new Color(0.4, 1, 0.86),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.04, 0.09, 0.12),
           deckLight: new Color(0.18, 0.24, 0.28),
           deckDark: new Color(0.13, 0.18, 0.22),
           viaductSide: new Color(0.09, 0.14, 0.18),
           railMain: new Color(0.22, 0.92, 0.82),
           railAlt: new Color(0.18, 0.24, 0.28),
-          neon: new Color(0.32, 1, 0.86),
-          neonAlt: new Color(1, 0.78, 0.22),
-          laneLine: new Color(0.75, 1, 0.95, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.22, 0.58, 0.58)
         },
         {
@@ -7741,16 +7741,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.25, 0.85, 1),
           cityFar: new Color(0.06, 0.14, 0.22),
           cityNear: new Color(0.04, 0.09, 0.15),
-          cityLight: new Color(0.45, 0.95, 1),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.03, 0.08, 0.14),
           deckLight: new Color(0.19, 0.24, 0.3),
           deckDark: new Color(0.13, 0.18, 0.24),
           viaductSide: new Color(0.09, 0.14, 0.19),
           railMain: new Color(0.35, 0.9, 1),
           railAlt: new Color(0.2, 0.28, 0.34),
-          neon: new Color(0.35, 0.95, 1),
-          neonAlt: new Color(0.65, 1, 0.82),
-          laneLine: new Color(0.8, 1, 1, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.24, 0.62, 0.68)
         },
         {
@@ -7767,16 +7767,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(1, 0.38, 0.62),
           cityFar: new Color(0.2, 0.08, 0.2),
           cityNear: new Color(0.11, 0.05, 0.13),
-          cityLight: new Color(1, 0.55, 0.72),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.12, 0.05, 0.12),
           deckLight: new Color(0.26, 0.2, 0.24),
           deckDark: new Color(0.19, 0.15, 0.19),
           viaductSide: new Color(0.14, 0.09, 0.15),
           railMain: new Color(1, 0.5, 0.3),
           railAlt: new Color(0.2, 0.85, 0.78),
-          neon: new Color(1, 0.48, 0.62),
-          neonAlt: new Color(0.2, 0.95, 0.82),
-          laneLine: new Color(1, 0.82, 0.55, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.82, 0.36, 0.42)
         },
         {
@@ -7793,16 +7793,16 @@ OVERTAKES  ${overtakes}`);
           sunGlow: new Color(0.98, 0.42, 0.12),
           cityFar: new Color(0.24, 0.12, 0.1),
           cityNear: new Color(0.13, 0.07, 0.07),
-          cityLight: new Color(1, 0.72, 0.3),
+          cityLight: new Color(0.68, 0.53, 0.34),
           abyss: new Color(0.13, 0.07, 0.07),
           deckLight: new Color(0.27, 0.21, 0.18),
           deckDark: new Color(0.2, 0.16, 0.14),
           viaductSide: new Color(0.17, 0.11, 0.1),
           railMain: new Color(1, 0.55, 0.16),
           railAlt: new Color(0.22, 0.18, 0.16),
-          neon: new Color(1, 0.62, 0.16),
-          neonAlt: new Color(0.35, 0.85, 0.75),
-          laneLine: new Color(1, 0.8, 0.45, 0.72),
+          neon: new Color(0.66, 0.43, 0.25),
+          neonAlt: new Color(0.78, 0.52, 0.29),
+          laneLine: new Color(0.78, 0.75, 0.66, 0.72),
           haze: new Color(0.9, 0.5, 0.24)
         }
       ];
@@ -8341,7 +8341,70 @@ OVERTAKES  ${overtakes}`);
       ci.draw_rect(new Rect2(0, __copy(y0), __copy(W), __copy(bh)), new Color(__copy(haze.r), __copy(haze.g), __copy(haze.b), __copy(alpha)), true);
     }
    } catch (__err) { return __script_error_return(__err, this, "drawHaze"); } }
-  function renderSegment(ci, seg, W, zone, time) { try {
+  function drawOpposingCarriageway(ci, seg, zone, time) { try {
+    const p1 = __copy(seg.p1);
+    const p2 = __copy(seg.p2);
+    if (p1.sw < 1 || p2.sw < 1) return;
+    const c1 = p1.sx - p1.sw * 2.62;
+    const c2 = p2.sx - p2.sw * 2.62;
+    const half1 = p1.sw * 0.73;
+    const half2 = p2.sw * 0.73;
+    const sh1 = p1.sw * 0.84;
+    const sh2 = p2.sw * 0.84;
+    const asphalt = zone.deckDark.darkened(0.04);
+    const shoulder = zone.deckLight.darkened(0.18);
+    const med = new Color(0.28, 0.31, 0.34);
+    // Outer shoulder and the opposing asphalt ribbon.
+    poly2(__copy(ci), [
+      new Vector2(c1 - sh1, __copy(p1.sy)), new Vector2(c1 + sh1, __copy(p1.sy)),
+      new Vector2(c2 + sh2, __copy(p2.sy)), new Vector2(c2 - sh2, __copy(p2.sy))
+    ], __copy(shoulder));
+    poly2(__copy(ci), [
+      new Vector2(c1 - half1, __copy(p1.sy)), new Vector2(c1 + half1, __copy(p1.sy)),
+      new Vector2(c2 + half2, __copy(p2.sy)), new Vector2(c2 - half2, __copy(p2.sy))
+    ], __copy(asphalt));
+    // Lane divider and edge stripes keep the far carriageway legible at distance.
+    if (Math.floor(__method(seg, "index") / RUMBLE) % 2 == 0) {
+      const lineCol = zone.laneLine;
+      for (const frac of [-0.34, 0.34]) {
+        const x1 = c1 + p1.sw * frac;
+        const x2 = c2 + p2.sw * frac;
+        const lw1 = Math.max(0.7, p1.sw * 0.012);
+        const lw2 = Math.max(0.5, p2.sw * 0.012);
+        poly2(__copy(ci), [
+          new Vector2(x1 - lw1, __copy(p1.sy)), new Vector2(x1 + lw1, __copy(p1.sy)),
+          new Vector2(x2 + lw2, __copy(p2.sy)), new Vector2(x2 - lw2, __copy(p2.sy))
+        ], __copy(lineCol));
+      }
+    }
+    const edge1 = Math.max(0.7, p1.sw * 0.018);
+    const edge2 = Math.max(0.5, p2.sw * 0.018);
+    for (const side of [-1, 1]) {
+      const x1 = c1 + side * half1 * 0.94;
+      const x2 = c2 + side * half2 * 0.94;
+      poly2(__copy(ci), [
+        new Vector2(x1 - edge1, __copy(p1.sy)), new Vector2(x1 + edge1, __copy(p1.sy)),
+        new Vector2(x2 + edge2, __copy(p2.sy)), new Vector2(x2 - edge2, __copy(p2.sy))
+      ], __copy(zone.neon.darkened(0.28)));
+    }
+    // Raised concrete median, placed between the two directions of travel.
+    const mIn1 = p1.sx - p1.sw * 1.72;
+    const mIn2 = p2.sx - p2.sw * 1.72;
+    const mOut1 = p1.sx - p1.sw * 1.34;
+    const mOut2 = p2.sx - p2.sw * 1.34;
+    poly2(__copy(ci), [
+      new Vector2(mOut1, p1.sy + Math.max(1, p1.sw * 0.035)),
+      new Vector2(mIn1, p1.sy + Math.max(1, p1.sw * 0.035)),
+      new Vector2(mIn2, p2.sy + Math.max(0.5, p2.sw * 0.035)),
+      new Vector2(mOut2, p2.sy + Math.max(0.5, p2.sw * 0.035))
+    ], __copy(med));
+    const rail1 = Math.max(1, p1.sw * 0.035);
+    const rail2 = Math.max(0.6, p2.sw * 0.035);
+    ci.draw_line(new Vector2(mOut1, __copy(p1.sy)), new Vector2(mOut2, __copy(p2.sy)), new Color(0.68, 0.72, 0.76), rail1);
+    ci.draw_line(new Vector2(mIn1, __copy(p1.sy)), new Vector2(mIn2, __copy(p2.sy)), new Color(0.16, 0.19, 0.22), rail1 * 0.72);
+    void time;
+   } catch (__err) { return __script_error_return(__err, this, "drawOpposingCarriageway"); } }
+    function renderSegment(ci, seg, W, zone, time) { try {
     const p1 = __copy(seg.p1);
     const p2 = __copy(seg.p2);
     if (p1.sy <= p2.sy) return;
@@ -8399,24 +8462,25 @@ OVERTAKES  ${overtakes}`);
       new Vector2(p2.sx + p2.sw, __copy(p2.sy)),
       new Vector2(p2.sx - p2.sw, __copy(p2.sy))
     ], __truthy(phase) ? zone.deckLight : zone.deckDark);
+    drawOpposingCarriageway(__copy(ci), __copy(seg), __copy(zone), __copy(time));
     if (__truthy(seg.interchange) && p1.sw > W * 0.05) {
-      const pulse = 0.62 + 0.28 * Math.sin(time * 7 - __method(seg, "index") * 0.35);
-      const rampCols = [new Color(0.08, 0.85, 0.38, 0.5 * pulse), new Color(1, 0.66, 0.14, 0.5 * pulse)];
+      // Real asphalt exit lanes: a paved diverging ramp, gravel shoulder and broken lane stripe.
+      const rampAsphalt = new Color(0.105, 0.115, 0.12, 0.98);
+      const rampShoulder = new Color(0.28, 0.27, 0.24, 0.92);
       for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
         const s = sideIdx == 0 ? -1 : 1;
-        const in1 = p1.sx + s * p1.sw * 0.98;
-        const in2 = p2.sx + s * p2.sw * 0.98;
-        const out1 = p1.sx + s * p1.sw * 1.34;
-        const out2 = p2.sx + s * p2.sw * 1.34;
-        poly2(__copy(ci), [
-          new Vector2(__copy(in1), __copy(p1.sy)),
-          new Vector2(__copy(out1), __copy(p1.sy)),
-          new Vector2(__copy(out2), __copy(p2.sy)),
-          new Vector2(__copy(in2), __copy(p2.sy))
-        ], __copy(rampCols[sideIdx]));
-        const arrowX1 = p1.sx + s * p1.sw * 1.13;
-        const arrowX2 = p2.sx + s * p2.sw * 1.13;
-        ci.draw_line(new Vector2(__copy(arrowX1), __copy(p1.sy)), new Vector2(__copy(arrowX2), __copy(p2.sy)), new Color(1, 1, 1, 0.55 * pulse), Math.max(1.2, p1.sw * 0.025));
+        const in1 = p1.sx + s * p1.sw * 0.99;
+        const in2 = p2.sx + s * p2.sw * 0.99;
+        const out1 = p1.sx + s * p1.sw * 1.43;
+        const out2 = p2.sx + s * p2.sw * 1.43;
+        const shOut1 = p1.sx + s * p1.sw * 1.52;
+        const shOut2 = p2.sx + s * p2.sw * 1.52;
+        poly2(__copy(ci), [new Vector2(in1, p1.sy), new Vector2(out1, p1.sy), new Vector2(out2, p2.sy), new Vector2(in2, p2.sy)], rampAsphalt);
+        poly2(__copy(ci), [new Vector2(out1, p1.sy), new Vector2(shOut1, p1.sy), new Vector2(shOut2, p2.sy), new Vector2(out2, p2.sy)], rampShoulder);
+        const stripeX1 = p1.sx + s * p1.sw * 1.19;
+        const stripeX2 = p2.sx + s * p2.sw * 1.19;
+        if (Math.floor(__method(seg, "index") / 3) % 2 === 0) ci.draw_line(new Vector2(stripeX1, p1.sy), new Vector2(stripeX2, p2.sy), new Color(0.82, 0.79, 0.68, 0.78), Math.max(1, p1.sw * 0.018));
+        ci.draw_line(new Vector2(out1, p1.sy), new Vector2(out2, p2.sy), new Color(0.72, 0.7, 0.62, 0.8), Math.max(1, p1.sw * 0.014));
       }
     }
     if (p1.sw > W * 0.055) {
@@ -8449,7 +8513,7 @@ OVERTAKES  ${overtakes}`);
       const cx1 = p1.sx + seg.boostPad * p1.sw;
       const cx2 = p2.sx + seg.boostPad * p2.sw;
       const pulse = 0.65 + 0.35 * Math.sin(time * 18 - __method(seg, "index") * 1.4);
-      const baseCol = new Color(0.06, 0.85, 1, 0.65 * pulse);
+      const baseCol = new Color(0.72, 0.43, 0.22, 0.42 * pulse);
       poly2(__copy(ci), [
         new Vector2(cx1 - p1.sw * padHalf, __copy(p1.sy)),
         new Vector2(cx1 + p1.sw * padHalf, __copy(p1.sy)),
@@ -8550,7 +8614,60 @@ OVERTAKES  ${overtakes}`);
     }
     void W;
    } catch (__err) { return __script_error_return(__err, this, "drawGantry"); } }
-  function drawTrafficCar(ci, seg, car, W, time) { try {
+  function drawOncomingCar(ci, seg, car, W, time) { try {
+    const relZ = (car.z - seg.p1.wz) / SEG_LEN;
+    const t = Math.max(0, Math.min(1, relZ));
+    const p1 = __copy(seg.p1);
+    const p2 = __copy(seg.p2);
+    const sx = p1.sx + (p2.sx - p1.sx) * t;
+    const sy = p1.sy + (p2.sy - p1.sy) * t;
+    const sw = p1.sw + (p2.sw - p1.sw) * t;
+    const scale = p1.scale + (p2.scale - p1.scale) * t;
+    if (scale <= 0) return;
+    const x = sx - sw * 2.62 + car.offset * sw * 0.58;
+    const w = scale * W * 0.5 * CAR_WORLD_W * 0.82;
+    if (w < 8 || (seg.clip > 0 && sy - w * 0.42 > seg.clip)) return;
+    const h = w * 0.39;
+    const top = sy - h * 0.92;
+    const body = __copy(car.body);
+    const dark = body.darkened(0.42);
+    const light = body.lightened(0.22);
+    const glass = new Color(0.08, 0.2, 0.29);
+    const tire = new Color(0.035, 0.04, 0.055);
+    ellipse(__copy(ci), new Vector2(__copy(x), sy - h * 0.015), w * 0.58, h * 0.12, new Color(0, 0, 0, 0.42));
+    // Tires sit outside the front fascia, like the original low-resolution traffic sprites.
+    poly2(__copy(ci), [
+      new Vector2(x - w * 0.47, sy - h * 0.08), new Vector2(x - w * 0.34, sy - h * 0.08),
+      new Vector2(x - w * 0.34, top + h * 0.34), new Vector2(x - w * 0.47, top + h * 0.36)
+    ], __copy(tire));
+    poly2(__copy(ci), [
+      new Vector2(x + w * 0.34, sy - h * 0.08), new Vector2(x + w * 0.47, sy - h * 0.08),
+      new Vector2(x + w * 0.47, top + h * 0.36), new Vector2(x + w * 0.34, top + h * 0.34)
+    ], __copy(tire));
+    poly2(__copy(ci), [
+      new Vector2(x - w * 0.42, sy - h * 0.08), new Vector2(x + w * 0.42, sy - h * 0.08),
+      new Vector2(x + w * 0.34, top + h * 0.22), new Vector2(x - w * 0.34, top + h * 0.22)
+    ], __copy(body));
+    poly2(__copy(ci), [
+      new Vector2(x - w * 0.31, top + h * 0.24), new Vector2(x + w * 0.31, top + h * 0.24),
+      new Vector2(x + w * 0.22, top + h * 0.02), new Vector2(x - w * 0.22, top + h * 0.02)
+    ], __copy(dark));
+    poly2(__copy(ci), [
+      new Vector2(x - w * 0.255, top + h * 0.22), new Vector2(x + w * 0.255, top + h * 0.22),
+      new Vector2(x + w * 0.18, top + h * 0.055), new Vector2(x - w * 0.18, top + h * 0.055)
+    ], __copy(glass));
+    ci.draw_line(new Vector2(x, top + h * 0.06), new Vector2(x, top + h * 0.22), new Color(0.42, 0.68, 0.76, 0.75), Math.max(0.7, w * 0.012));
+    poly2(__copy(ci), [
+      new Vector2(x - w * 0.42, sy - h * 0.08), new Vector2(x - w * 0.34, sy - h * 0.08),
+      new Vector2(x + w * 0.34, sy - h * 0.08), new Vector2(x + w * 0.42, sy - h * 0.08),
+      new Vector2(x + w * 0.38, sy + h * 0.015), new Vector2(x - w * 0.38, sy + h * 0.015)
+    ], __copy(dark));
+    const lamp = 0.72 + 0.22 * Math.sin(time * 5 + car.seed * 12);
+    ci.draw_rect(new Rect2(x - w * 0.34, sy - h * 0.17, w * 0.14, Math.max(1, h * 0.055)), new Color(1, 0.94, 0.72, lamp), true);
+    ci.draw_rect(new Rect2(x + w * 0.20, sy - h * 0.17, w * 0.14, Math.max(1, h * 0.055)), new Color(1, 0.94, 0.72, lamp), true);
+    ci.draw_line(new Vector2(x - w * 0.34, sy - h * 0.12), new Vector2(x + w * 0.34, sy - h * 0.12), light, Math.max(0.8, h * 0.025));
+   } catch (__err) { return __script_error_return(__err, this, "drawOncomingCar"); } }
+    function drawTrafficCar(ci, seg, car, W, time) { try {
     const relZ = (car.z - seg.p1.wz) / SEG_LEN;
     const t = Math.max(0, Math.min(1, relZ));
     const p1 = __copy(seg.p1);
@@ -8610,7 +8727,7 @@ OVERTAKES  ${overtakes}`);
     const bob = Math.sin(s.time * (18 + s.speedRatio * 20)) * (1.2 + s.speedRatio * 2.2) + (__truthy(s.boosting) ? Math.sin(s.time * 62) * 1.6 : 0);
     const carX = s.W * 0.5 + (s.crashShake > 0 ? Math.sin(s.time * 58) * s.crashShake * 11 : 0);
     const carY = s.H * 0.965 + bob;
-    const carW = Math.min(280, s.W * 0.235);
+    const carW = Math.min(310, s.W * 0.255);
     drawCar(__copy(ci), __copy(carX), __copy(carY), __copy(carW), {
       body: __copy(s.playerColor),
       accent: __copy(s.zone.neon),
@@ -8672,6 +8789,7 @@ OVERTAKES  ${overtakes}`);
           __publicField(this, "segments", []);
           __publicField(this, "trackLength", 0);
           __publicField(this, "traffic", []);
+          __publicField(this, "oncomingTraffic", []);
           __publicField(this, "hud");
           __publicField(this, "garage");
           __publicField(this, "trafficPrefs", defaultTrafficPrefs());
@@ -8848,7 +8966,34 @@ OVERTAKES  ${overtakes}`);
           for (let i = 0; i < count; i++) {
             this.traffic.push(this.makeTraffic(i / count * this.trackLength + 3200));
           }
+          this.resetOncomingTraffic();
          } catch (__err) { return __script_error_return(__err, this, "resetTraffic"); } }
+        makeOncomingTraffic(z) { try {
+          const allowed = enabledModelKinds(__copy(this.trafficPrefs));
+          const kind = __copy(allowed[Math.floor(randf() * allowed.length)]);
+          const def = vehicleDefOf(__copy(kind));
+          return {
+            z: __copy(z),
+            speed: MAX_SPEED * Math.max(0.36, def.topMult * randf_range(0.48, 0.72)),
+            kind: __copy(kind),
+            body: colorForModel(__copy(this.trafficPrefs), __copy(kind)),
+            offset: randf_range(-0.48, 0.48),
+            seed: randf()
+          };
+         } catch (__err) { return __script_error_return(__err, this, "makeOncomingTraffic"); } }
+        resetOncomingTraffic() { try {
+          this.oncomingTraffic = [];
+          const count = Math.max(18, Math.round(this.trackLength / 22000 * this.currentZone.trafficDensity));
+          for (let i = 0; i < count; i++) {
+            this.oncomingTraffic.push(this.makeOncomingTraffic(i / count * this.trackLength + 5200));
+          }
+         } catch (__err) { return __script_error_return(__err, this, "resetOncomingTraffic"); } }
+        updateOncomingTraffic(delta, playerAbs) { try {
+          for (const __t of this.oncomingTraffic) { const car = __copy(__t); {
+            car.z = wrapZ(car.z - car.speed * delta, __copy(this.trackLength));
+          } }
+          void playerAbs;
+         } catch (__err) { return __script_error_return(__err, this, "updateOncomingTraffic"); } }
         updateTraffic(delta, playerAbs) { try {
           const n = __copy(this.traffic.length);
           if (n == 0) return;
@@ -9005,9 +9150,9 @@ OVERTAKES  ${overtakes}`);
           const desired = level >= 3 ? 3 : level;
           this.policeSpawnCooldown -= delta;
           if (active2 < desired && this.policeSpawnCooldown <= 0) this.spawnPolice(__copy(playerAbs));
-          if (__truthy(close) && this.speed < MAX_SPEED * 0.34) this.policePressure += delta;
-          else this.policePressure = Math.max(0, this.policePressure - delta * 0.8);
-          if (this.policePressure > 1.35) {
+          if (__truthy(close) && this.speed < MAX_SPEED * 0.34) this.policePressure += delta * 0.78;
+          else this.policePressure = Math.max(0, this.policePressure - delta * 0.62);
+          if (this.policePressure > 2.05) {
             this.policePressure = 0;
             this.gameOver("BUSTED");
             return;
@@ -9177,6 +9322,7 @@ OVERTAKES  ${overtakes}`);
             this.brakeHeld = false;
             this.drive(__copy(dt), __copy(steer), true, false, __copy(playerSeg), true);
             this.updateTraffic(__copy(dt), wrapZ(this.roadPos + PLAYER_Z, __copy(this.trackLength)));
+            this.updateOncomingTraffic(__copy(dt), wrapZ(this.roadPos + PLAYER_Z, __copy(this.trackLength)));
             this.queue_redraw();
             return;
           }
@@ -9213,6 +9359,7 @@ OVERTAKES  ${overtakes}`);
             this.drive(__copy(dt), __copy(steer), __copy(accel), __copy(boostIn), __copy(playerSeg), false);
             const playerAbsNow = wrapZ(this.roadPos + PLAYER_Z, __copy(this.trackLength));
             this.updateTraffic(__copy(dt), __copy(playerAbsNow));
+            this.updateOncomingTraffic(__copy(dt), __copy(playerAbsNow));
             this.checkTrafficCollisions();
             this.updatePursuit(__copy(dt), __copy(playerAbsNow));
             if (this.state != "racing") {
@@ -9277,6 +9424,7 @@ OVERTAKES  ${overtakes}`);
             const steer = clamp2(-this.playerX * 1.4, -0.5, 0.5);
             this.drive(__copy(dt), __copy(steer), false, false, __copy(playerSeg), true);
             this.updateTraffic(__copy(dt), wrapZ(this.roadPos + PLAYER_Z, __copy(this.trackLength)));
+            this.updateOncomingTraffic(__copy(dt), wrapZ(this.roadPos + PLAYER_Z, __copy(this.trackLength)));
             this.queue_redraw();
           }
          } catch (__err) { return __script_error_return(__err, this, "_process"); } }
@@ -9489,6 +9637,13 @@ OVERTAKES  ${overtakes}`);
             if (__truthy(arr)) arr.push(__copy(c));
             else carsBySeg.set(__copy(idx), [__copy(c)]);
           } }
+          const oncomingBySeg = /* @__PURE__ */ new Map();
+          for (const __t of this.oncomingTraffic) { const c = __copy(__t); {
+            const idx = Math.floor(c.z / SEG_LEN) % this.segments.length;
+            const arr = oncomingBySeg.get(__copy(idx));
+            if (__truthy(arr)) arr.push(__copy(c));
+            else oncomingBySeg.set(__copy(idx), [__copy(c)]);
+          } }
           for (let i = drawList.length - 1; i >= 0; i--) {
             renderSegment(this, __copy(drawList[i]), __copy(W), __copy(zone), __copy(this.time));
           }
@@ -9501,6 +9656,10 @@ OVERTAKES  ${overtakes}`);
             const cars = carsBySeg.get(__copy(__method(seg, "index")));
             if (__truthy(cars)) {
               for (const __t of cars) { const c = __copy(__t); drawTrafficCar(this, __copy(seg), __copy(c), __copy(W), __copy(this.time)); }
+            }
+            const oncoming = oncomingBySeg.get(__copy(__method(seg, "index")));
+            if (__truthy(oncoming)) {
+              for (const __t of oncoming) { const c = __copy(__t); drawOncomingCar(this, __copy(seg), __copy(c), __copy(W), __copy(this.time)); }
             }
             if (__truthy(seg.arch)) drawArch(this, __copy(seg), __copy(W), __copy(zone), __copy(this.time));
             if (__truthy(seg.gantry)) drawGantry(this, __copy(seg), __copy(W), __copy(this.fontBig), __copy(this.fontHud), __copy(zone), __copy(rs.routeLeft), __copy(rs.routeStraight), __copy(rs.routeRight));
