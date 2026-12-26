@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>SOLAR RUN 2019 — 16-Bit Solar Highway Racer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231f5a86'/%3E%3Ccircle cx='24' cy='8' r='4' fill='%23ffe7a6'/%3E%3Cpath d='M0 25 32 19v13H0z' fill='%234c555b'/%3E%3Cpath d='M14 26 18 26 22 32 10 32z' fill='%23f2c14e'/%3E%3Crect x='6' y='13' width='20' height='8' rx='2' fill='%23cfd6da'/%3E%3Crect x='9' y='12' width='12' height='3' fill='%23d87832'/%3E%3Ccircle cx='16' cy='17' r='3' fill='%232f7ea8'/%3E%3Ccircle cx='15' cy='16' r='1' fill='%23d8f2f6'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=86">
+  <link rel="stylesheet" href="style.css?v=90">
 </head>
 <body>
   <main id="cabinet">
@@ -21,23 +21,32 @@
     </div>
 
     <div id="touch-controls" aria-label="Touch controls">
-      <div class="pad pad-steer">
-        <button type="button" data-control="left" aria-label="Steer left">◀</button>
-        <button type="button" data-control="right" aria-label="Steer right">▶</button>
+      <div class="gen-dpad" role="group" aria-label="Direction pad: slide to steer, up for gas, down for brake">
+        <span class="dp-cross" aria-hidden="true"></span>
+        <button type="button" class="dp up" data-control="up" aria-label="Up: accelerate" tabindex="-1"></button>
+        <button type="button" class="dp left" data-control="left" aria-label="Steer left" tabindex="-1"></button>
+        <button type="button" class="dp right" data-control="right" aria-label="Steer right" tabindex="-1"></button>
+        <button type="button" class="dp down" data-control="down" aria-label="Down: brake" tabindex="-1"></button>
+        <span class="dp-hub" aria-hidden="true"></span>
       </div>
-      <button type="button" class="round" data-control="pause" aria-label="Pause or resume">II</button>
-      <button type="button" class="round full" data-control="full" aria-label="Enter full screen" aria-pressed="false">FULL</button>
-      <div class="pad pad-drive">
-        <button type="button" data-control="gear" class="gear" aria-label="Shift gear">SHIFT</button>
-        <button type="button" data-control="brake" class="brake" aria-label="Brake">BRK</button>
-        <button type="button" data-control="gas" class="gas" aria-label="Accelerate">GAS</button>
+      <div class="gen-mid">
+        <button type="button" class="pill start" data-control="pause" aria-label="Start or pause">START</button>
+        <button type="button" class="pill full" data-control="full" aria-label="Enter full screen" aria-pressed="false">FULL</button>
+      </div>
+      <div class="gen-buttons" role="group" aria-label="Action buttons: A brake, B and C gas, X gear, Y horn, Z yee-haw">
+        <button type="button" class="gb x gear" data-control="gear" aria-label="Shift gear"><b>X</b><i>GEAR</i></button>
+        <button type="button" class="gb y" data-control="horn" aria-label="Horn"><b>Y</b><i>HORN</i></button>
+        <button type="button" class="gb z" data-control="taunt" aria-label="Yee-haw"><b>Z</b><i>YEE-HAW</i></button>
+        <button type="button" class="gb a brake" data-control="brake" aria-label="Brake"><b>A</b><i>BRAKE</i></button>
+        <button type="button" class="gb b gas" data-control="gas" aria-label="Accelerate"><b>B</b><i>GAS</i></button>
+        <button type="button" class="gb c gas" data-control="gas" aria-label="Accelerate"><b>C</b><i>GAS</i></button>
       </div>
     </div>
 
     <p class="desk-hint" aria-hidden="true"><span>↑ / W</span> GAS <i></i> <span>↓ / S</span> BRAKE <i></i> <span>← →</span> STEER <i></i> <span>C</span> GEAR <i></i> <span>ENTER</span> START <i></i> <span>P</span> PAUSE <i></i> <span>M</span> SOUND</p>
   </main>
-  <script src="audio.js?v=86"></script>
-  <script src="art.js?v=86"></script>
-  <script src="game.js?v=86"></script>
+  <script src="audio.js?v=90"></script>
+  <script src="art.js?v=90"></script>
+  <script src="game.js?v=90"></script>
 </body>
 </html>

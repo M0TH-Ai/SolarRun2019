@@ -100,7 +100,7 @@
 
   // ---------------- stage definitions ----------------
   // Four main stages, run in order:
-  //   1 CORAL BAY 19 -> 2 SUNSET COAST -> 3 SKYWAY 19 -> 4 NEON TEMPEST (finale)
+  //   1 CORAL BAY 19 -> 2 SUNSET COAST -> 3 SKYWAY 19 -> 4 PARADOX CITY (finale)
   // Each stage splits its road into 2-way or 3-way forks at checkpoints and
   // all branches rejoin one shared finish line before the next stage.
   // world = how the stage looks and what its air is in this time period:
@@ -112,12 +112,55 @@
   // lanes = total lanes (default 4). The interstates (CORAL BAY 19, SKYWAY 19)
   // carry 5 lanes: 2 oncoming lanes plus 3 lanes for the player.
   const MAIN_STAGE_COUNT = 4;
-  const NIGHT_STAGES = { skyway: 1, tempest: 1, harbor: 1 };
+  const NIGHT_STAGES = { skyway: 1, harbor: 1 };
   const RULE_INFO = {
     log: { name: 'LOG RAMPS', desc: 'HIT THE FLOODED DIP FAST TO JUMP THE LOG' },
     night: { name: 'NIGHT RUN', desc: 'HEADLIGHTS ON IN THE DARK - LIGHTS AND LOW GRIP' },
-    storm: { name: 'STORM RUN', desc: 'LONG CHECKPOINT GAPS - GRAB TIME AND TURBO' }
+    storm: { name: 'TIME STORM', desc: 'LONG CHECKPOINT GAPS - GRAB TIME AND TURBO' }
   };
+  // ---------------- time travel ----------------
+  // Every stage and section can live in one of four eras. The present is the
+  // stage you know; the other three are time-travel worlds with their own sky
+  // and skylines (see Art.buildEraAssets). A race starts in the present and the
+  // game picks the era of each new section from how you drove the last one.
+  const ERAS = [
+    { id: 'past', name: 'PAST', col: '#ffb46a' },
+    { id: 'present', name: 'PRESENT', col: '#ffd36a' },
+    { id: 'good', name: 'GOOD FUTURE', col: '#7fe8d8' },
+    { id: 'bad', name: 'BAD FUTURE', col: '#ff6a6a' }
+  ];
+  function eraIndex(id) { for (let i = 0; i < ERAS.length; i++) if (ERAS[i].id === id) return i; return 1; }
+  function eraInfo(id) { return ERAS[eraIndex(id)]; }
+  // ---------------- era ground palettes ----------------
+  // The skyline and sky change with the era; the ground and water are tinted
+  // to match, so a BAD FUTURE road sits on dead earth and a PAST road on dusty
+  // ground. basePalette keeps the authored palette of each stage.
+  function eraMixCol(hex, f, sat, tr, tg, tb, amt) {
+    const n = parseInt(String(hex).slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const l = r * 0.3 + g * 0.59 + b * 0.11;
+    r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+    r = r + (tr - r) * amt; g = g + (tg - g) * amt; b = b + (tb - b) * amt;
+    r = Math.max(0, Math.min(255, Math.round(r * f)));
+    g = Math.max(0, Math.min(255, Math.round(g * f)));
+    b = Math.max(0, Math.min(255, Math.round(b * f)));
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
+  const eraPalCache = {};
+  function eraPalette(def, era) {
+    const base = def.basePalette || def.palette;
+    if (!era || era === 'present') return base;
+    const k = (def.id || def.name) + '|' + era;
+    if (eraPalCache[k]) return eraPalCache[k];
+    const P = Object.assign({}, base);
+    // [light factor, saturation, tint r/g/b, tint amount]
+    const gs = era === 'bad' ? [0.62, 0.5, 150, 110, 70, 0.42] : era === 'past' ? [1.0, 0.85, 232, 196, 130, 0.24] : [1.06, 1.08, 190, 250, 220, 0.1];
+    for (const key of ['groundLight', 'groundDark', 'water', 'waterDark']) {
+      if (P[key]) P[key] = eraMixCol(P[key], gs[0], gs[1], gs[2], gs[3], gs[4], gs[5]);
+    }
+    eraPalCache[k] = P;
+    return P;
+  }
   // Championship: 9-6-4-2-1 points for the player and the four rivals.
   const CHAMP_PTS = [9, 6, 4, 2, 1];
   const CHAMP_NAMES = ['YOU', 'VIPER', 'NOVA', 'RAZE', 'FLUX'];
@@ -128,7 +171,7 @@
   //   CORAL BAY 19  2 x 2      = 4 routes
   //   SUNSET COAST 3 x 2       = 6 routes
   //   SKYWAY 19    2 x 2 x 2   = 8 routes
-  //   NEON TEMPEST 3 x 2 x 2   = 12 routes
+  //   PARADOX CITY 3 x 2 x 2   = 12 routes
   //                                 30 routes in all
   // Each fork is a 2-way or 3-way split at a checkpoint. Every branch rejoins
   // the stage's single shared finish line before the next stage starts. Mid-
@@ -163,12 +206,12 @@
       palette: { groundLight: '#1c3a54', groundDark: '#173148', roadLight: '#343e4b', roadDark: '#2a333f', rumbleLight: '#efe4c4', rumbleDark: '#b84036', laneLight: '#efe4c4', laneDark: '#c9bfa2', centerLight: '#e8b84a', centerDark: '#c89832', base: '#13213a', water: '#102a44', waterDark: '#0c223a', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#222c38', rampRumbleDark: '#e8b63e', rampLane: '#f4ecd4' }
     },
     {
-      id: 'tempest', name: 'NEON TEMPEST', sub: 'ELECTRIC CITY', theme: 3, track: 4, oncoming: false, startX: -0.275,
-      accent: '#ff7ac8', world: { art: 'neon', weather: ['storm', 'storm', 'storm', 'rain', ['rain', 'storm'], 'fog'] },
+      id: 'paradox', name: 'PARADOX CITY', sub: 'FINAL HORIZON', theme: 3, track: 4, oncoming: false, startX: -0.275,
+      accent: '#ffb347', world: { art: 'paradox', weather: ['fog', 'clear', 'fog', 'rain', ['clear', 'fog']] },
       traffic: { density: 1.0, fast: 1.1, slow: 0.95 }, rule: 'storm',
-      length: 25200, forks: [3, 2, 2], forkNames: [['DOCKS', 'MIDTOWN', 'ARCADE'], ['RAIN ALLEY', 'SKYLINE'], ['POWER GRID', 'OLD TOWN']],
+      length: 25200, forks: [3, 2, 2], forkNames: [['CLOCKWORK', 'MIDTOWN', 'STAR GATE'], ['ECHO ROAD', 'SKY RING'], ['TIME CORE', 'OLD WORLD']],
       recipes: [6, 5, 4, 0, 3, 1, 7], finishRecipe: 6,
-      palette: { groundLight: '#2a1e4a', groundDark: '#22183e', roadLight: '#3a3054', roadDark: '#2e2646', rumbleLight: '#ff7ac8', rumbleDark: '#f0e8ff', laneLight: '#f0ecff', laneDark: '#c0b8e0', centerLight: '#ffe07a', centerDark: '#c9a83a', base: '#120a2a', water: '#271a4a', waterDark: '#1f143e', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#22183e', rampRumbleDark: '#ff7ac8', rampLane: '#f4ecd4' }
+      palette: { groundLight: '#2e2c54', groundDark: '#262446', roadLight: '#45425e', roadDark: '#39364f', rumbleLight: '#ffb347', rumbleDark: '#f4ecd8', laneLight: '#f4ecd8', laneDark: '#cfc6ae', centerLight: '#ffe07a', centerDark: '#c9a83a', base: '#2a2250', water: '#2a3a5e', waterDark: '#223050', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#262446', rampRumbleDark: '#ffb347', rampLane: '#f4ecd4' }
     },
     // ---- Bonus stages: one unlocks each time a main stage is cleared ----
     // They are single-stage races with rivals, traffic, hazards and their own
@@ -186,7 +229,7 @@
       coast: { side: 1, sandLight: '#b9aa8a', sandDark: '#a19070', foam: '#dfeaf0' },
       accent: '#7fc4ff', world: { art: 'harbor', weather: ['fog', 'clear', ['clear', 'fog'], 'fog', 'rain'] },
       traffic: { density: 0.95, fast: 1.05, slow: 1.0 }, rule: 'night',
-      length: 22600, forks: [3, 2], forkNames: [['QUAY', 'WAREHOUSE', 'LIGHTHOUSE'], ['PIER', 'CANAL']],
+      length: 22600, forks: [3, 2], forkNames: [['QUAY', 'WAREHOUSE', 'BEACON'], ['PIER', 'CANAL']],
       recipes: [3, 5, 2, 7, 0, 1, 4], finishRecipe: 3,
       palette: { groundLight: '#34405a', groundDark: '#2c364e', roadLight: '#474c5c', roadDark: '#3d4252', rumbleLight: '#f0d9a4', rumbleDark: '#b65444', laneLight: '#f2e8d4', laneDark: '#d2c6b0', centerLight: '#ffcc66', centerDark: '#d4a44c', base: '#283354', water: '#24406a', waterDark: '#1c3458', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#2c3450', rampRumbleDark: '#f0d9a4', rampLane: '#f4ecd4' }
     },
@@ -203,12 +246,21 @@
       coast: { side: -1, sandLight: '#c2bda6', sandDark: '#a9a48c', foam: '#e8f2f4' },
       accent: '#9fe8ff', world: { art: 'stormcoast', weather: ['storm', 'storm', ['storm', 'rain'], 'rain', 'storm'] },
       traffic: { density: 1.0, fast: 1.05, slow: 1.0 }, rule: 'storm',
-      length: 23000, forks: [3, 2, 2], forkNames: [['CLIFF ROAD', 'BEACH', 'LIGHTHOUSE'], ['PIER', 'BAY'], ['STORM GATE', 'HARBOR']],
+      length: 23000, forks: [3, 2, 2], forkNames: [['CLIFF WAY', 'BEACH', 'BEACON'], ['PIER', 'BAY'], ['STORM GATE', 'HARBOR']],
       recipes: [7, 2, 5, 3, 6, 0, 4], finishRecipe: 7,
       palette: { groundLight: '#2e4c46', groundDark: '#27423d', roadLight: '#3c4550', roadDark: '#333c47', rumbleLight: '#d8d2c0', rumbleDark: '#b04a3a', laneLight: '#e8e2d0', laneDark: '#c8c2b0', centerLight: '#ffce5c', centerDark: '#d4a646', base: '#1a2c3c', water: '#28527a', waterDark: '#1e4266', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#1e2a30', rampRumbleDark: '#e8b63e', rampLane: '#f4ecd4' }
     }
   ];
+  for (const d of STAGE_DEFS) d.basePalette = d.palette;
   function routeCount(def) { return (def.forks || []).reduce((n, a) => n * a, 1); }
+  function sectionCount(def) { return (def.forks || []).length + 2; }
+  // Skyline view of a section: START -> 0, fork i -> (i+1)%3, FINISH -> (n+1)%3.
+  function previewView(sec) {
+    const n = ((G.routeMeta && G.routeMeta.forks) || []).length;
+    if (sec <= 0) return 0;
+    if (sec > n) return (n + 1) % 3;
+    return sec % 3;
+  }
 
   // ---------------- lane layout ----------------
   // Base 4-lane road: half-width ROAD_HALF. A 5-lane highway scales the whole road
@@ -258,17 +310,17 @@
   ];
 
   // Roadside themes for the four stages (0 CORAL BAY 19, 1 SUNSET COAST,
-  // 2 SKYWAY 19, 3 NEON TEMPEST).
+  // 2 SKYWAY 19, 3 PARADOX CITY).
   const THEMES = [
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billTOKYO', 'billINTERSTATE', 'billTURBO', 'bill2019'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryTokyo', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
-    { lamps: ['lampSodium', 'lampWarm'], lampEvery: 34, billEvery: 58, bills: ['billCOAST', 'billROUTE19', 'billSUNSET', 'billTURBO'], props: ['palm', 'palmWarm', 'treeLight', 'rockSand'], arches: { every: 430, start: 170, keys: ['gantryCoast', 'gantryVsl', 'gantryRoute19', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billINTERSTATE', 'bill2019', 'billTURBO'], props: ['pylonSteel', 'treeDark', 'pylonStriped', 'pylonConcrete'], arches: { every: 220, start: 130, keys: ['gantrySkyway', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantrySkywayB', 'gantryTwoWay'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 20, billEvery: 48, bills: ['billINTERSTATE', 'billROUTE19', 'bill2019', 'billTURBO'], props: ['pylonSteel', 'treeDark', 'pylonConcrete', 'pylonStriped'], arches: { every: 220, start: 130, keys: ['gantryNeon', 'gantryVsl', 'gantryNeonB', 'gantryVsl', 'gantryI19', 'gantryNeon'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billTOKYO', 'billINTERSTATE', 'billSERVICE', 'billLIMIT'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryTokyo', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
+    { lamps: ['lampSodium', 'lampWarm'], lampEvery: 34, billEvery: 58, bills: ['billCOAST', 'billROUTE19', 'billSUNSET', 'billSERVICE'], props: ['palm', 'palmWarm', 'treeLight', 'rockSand'], arches: { every: 430, start: 170, keys: ['gantryCoast', 'gantryVsl', 'gantryRoute19', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE'], props: ['pylonSteel', 'treeDark', 'pylonStriped', 'pylonConcrete'], arches: { every: 220, start: 130, keys: ['gantrySkyway', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantrySkywayB', 'gantryTwoWay'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 22, billEvery: 48, bills: ['billPARADOX', 'billTIME', 'billSERVICE', 'billLIMIT'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 220, start: 130, keys: ['gantryParadox', 'gantryVsl', 'gantryParadoxB', 'gantryVsl', 'gantryI19', 'gantryParadox'] } },
     // Bonus themes (4 RED MESA, 5 DUSK HARBOR, 6 GOLD RIDGE, 7 STORM COAST).
-    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billTURBO', 'bill2019'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 26, billEvery: 58, bills: ['billSKYWAY', 'billINTERSTATE', 'bill2019', 'billTURBO'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 250, start: 140, keys: ['gantryHarbor', 'gantryVsl', 'gantryI19', 'gantryVsl', 'gantryHarborB'] } },
-    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 32, billEvery: 60, bills: ['billROUTE19', 'billCOAST', 'billSUNSET', 'bill2019'], props: ['tree', 'treeDark', 'treeLight', 'rockSand'], arches: { every: 420, start: 170, keys: ['gantryRidge', 'gantryVsl', 'gantryRidgeB', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billCOAST', 'billINTERSTATE', 'billTURBO'], props: ['palm', 'palmWarm', 'pylonSteel', 'rockSand'], arches: { every: 280, start: 150, keys: ['gantryStorm', 'gantryVsl', 'gantryStormB', 'gantryVsl'] } }
+    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billSERVICE', 'billLIMIT'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 26, billEvery: 58, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 250, start: 140, keys: ['gantryHarbor', 'gantryVsl', 'gantryI19', 'gantryVsl', 'gantryHarborB'] } },
+    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 32, billEvery: 60, bills: ['billROUTE19', 'billCOAST', 'billSUNSET', 'billLIMIT'], props: ['tree', 'treeDark', 'treeLight', 'rockSand'], arches: { every: 420, start: 170, keys: ['gantryRidge', 'gantryVsl', 'gantryRidgeB', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billCOAST', 'billINTERSTATE', 'billSERVICE'], props: ['palm', 'palmWarm', 'pylonSteel', 'rockSand'], arches: { every: 280, start: 150, keys: ['gantryStorm', 'gantryVsl', 'gantryStormB', 'gantryVsl'] } }
   ];
 
   const PROP_INFO = {
@@ -714,20 +766,20 @@
     const out = [];
     const meta = { forks: [], ramps: [], cps: [] };
     const cpMul = DIFFS[G.difficulty].cpMul || 1;
-    const append = (t, view) => {
+    const append = (t, view, sec) => {
       const start = out.length;
-      for (const s of t.segs) { s.view = view; out.push(s); }
+      for (const s of t.segs) { s.view = view; s.sec = sec; out.push(s); }
       return start;
     };
     const finishView = (nForks + 1) % 3;
-    append(getTemplate(stageIdx, 'A'), 0);
+    append(getTemplate(stageIdx, 'A'), 0, 0);
     for (let fi = 0; fi < nForks; fi++) {
       const arity = def.forks[fi];
       const chosen = plan.choices[fi];
       const side = chosen >= 0 ? chosen : 0;
       const view = (fi + 1) % 3;
       const fz = getTemplate(stageIdx, 'Z', fi, side, 0);
-      const fzStart = append(fz, view);
+      const fzStart = append(fz, view, fi + 1);
       const goreZ = (fzStart + fz.nose) * SEG_LEN;
       const gateZ = (fzStart + FORK_GATE_LOCAL) * SEG_LEN;
       meta.forks.push({ index: fi, arity: arity, names: def.forkNames[fi], geom: fz.geom, goreZ: goreZ, promptZ: goreZ - 46 * SEG_LEN, gateZ: gateZ, side: side });
@@ -735,13 +787,13 @@
       const variant = chosen >= 0 ? chosen : 0;
       const taken = !!plan.taken[fi];
       const br = getTemplate(stageIdx, 'B', fi, variant, taken ? 1 : 0);
-      const brStart = append(br, view);
+      const brStart = append(br, view, fi + 1);
       meta.ramps.push({ z: (brStart + br.rampAt) * SEG_LEN, sec: fi, kind: br.shortcutKind, rampSide: br.rampSide });
       meta.cps.push({ z: (brStart + br.midCp) * SEG_LEN, fork: false, bonus: Math.round(85 * cpMul) });
     }
-    append(getTemplate(stageIdx, 'C'), finishView);
+    append(getTemplate(stageIdx, 'C'), finishView, nForks + 1);
     const f = getTemplate(stageIdx, 'F');
-    const fStart = append(f, finishView);
+    const fStart = append(f, finishView, nForks + 1);
     const finishZ = (fStart + f.finishSeg) * SEG_LEN + 140;
     for (let i = 0; i < out.length; i++) {
       const s = out[i];
@@ -784,14 +836,52 @@
     const v = (seg && seg.view) || 0;
     if (v !== G.sky.cur) { G.sky.prev = G.sky.cur; G.sky.cur = v; G.sky.t = 0; }
     if (G.sky.t < 1) G.sky.t = Math.min(1, G.sky.t + dt / SKY_FADE);
+    // Time travel: every section has its own era. When the car enters a new
+    // section and its era is still open, the game picks it from the last
+    // section (decideEra) and the whole world cross-fades to it.
+    if (G.state === 'playing' || G.state === 'attract' || G.state === 'track') {
+      const sec = (seg && seg.sec) || 0;
+      if (sec !== G.secIdx) {
+        G.secIdx = sec;
+        if (G.eras[sec] == null) {
+          G.eras[sec] = decideEra(sec);
+          if (G.state === 'playing') announceEra(G.eras[sec]);
+        }
+        setEra(G.eras[sec]);
+        resetSectionFlux();
+      }
+    }
+    if (G.era.t < 1) G.era.t = Math.min(1, G.era.t + dt / SKY_FADE);
   }
 
   // ---------------- game state ----------------
   const audio = new window.ChipAudio();
   const gpad = { l: false, r: false, gas: false, brake: false, up: false, down: false, active: false, prev: [], id: null };
+  // The game draws on a fixed 320x224 scene. The visible #game canvas is sized
+  // to the real screen pixels (CSS size times device pixel ratio) and copies
+  // the scene with hard nearest-neighbour pixels, so the picture stays crisp
+  // on PC monitors and on high-density phone screens.
+  const scene = document.createElement('canvas');
+  scene.width = W; scene.height = VIEW_H + HUD_H;
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
+  const ctx = scene.getContext('2d');
   ctx.imageSmoothingEnabled = false;
+  const screenCtx = canvas.getContext('2d');
+  function fitCanvas() {
+    const r = canvas.getBoundingClientRect();
+    const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+    const cw = Math.max(W, Math.round((r.width || W) * dpr));
+    const ch = Math.max(VIEW_H + HUD_H, Math.round((r.height || VIEW_H + HUD_H) * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    screenCtx.imageSmoothingEnabled = false;
+  }
+  function present() {
+    const cw = canvas.width, ch = canvas.height;
+    screenCtx.imageSmoothingEnabled = false;
+    screenCtx.globalAlpha = 1;
+    screenCtx.globalCompositeOperation = 'source-over';
+    screenCtx.drawImage(scene, 0, 0, W, VIEW_H + HUD_H, 0, 0, cw, ch);
+  }
   const CARS = Art.CARS;
   const PAINT_COUNT = CARS[0].paints.length;
 
@@ -868,6 +958,9 @@
 
   const G = {
     state: 'title', stageIndex: 0, stage: STAGE_DEFS[0], segments: [], stageLength: 0, finishZ: 1, assets: null,
+    worlds: null, worldsKey: '', era: { cur: 'present', prev: 'present', t: 1 }, eras: ['present'], secIdx: 0,
+    secFlux: 50, secCrash: 0, secNear: 0, fluxCrashRef: 0, fluxNearRef: 0, eraFlash: 0,
+    preview: { stage: 0, era: 'present', sec: 0 }, attr: null, selLockT: 0, practiceWorld: null,
     position: 0, playerX: 0, speed: 0, time: START_TIME, score: 0,
     timeElapsed: 0, goT: 0, lastWarnSec: -1,
     turboCharge: 0, turboActive: false, turboFlash: 0,
@@ -1189,6 +1282,9 @@
   }
 
   function spawnTraffic(absZ) {
+    // After a fork or a shortcut the wave cursor can fall behind the car;
+    // move it ahead so new traffic never appears on top of the player.
+    if (trafficCursor < absZ + 5200) trafficCursor = absZ + 6000;
     let guard = 0;
     while (trafficCursor < absZ + TRAFFIC_AHEAD && trafficCursor < Math.min(G.finishZ - 4300, G.interZ - 10000) && guard < 16) {
       spawnWave();
@@ -1239,7 +1335,7 @@
 
   // Stage hazards spread over the whole stage: cone lane closures, flooded dips
   // (log ramps on SUNSET COAST), flood sheets on the rain and storm stages, oil
-  // slicks on SKYWAY 19, and +10 SEC / turbo pickups on NEON TEMPEST. A police
+  // slicks on SKYWAY 19, and +10 SEC / turbo pickups on PARADOX CITY. A police
   // chase is planned here too.
   function initZones() {
     G.zones = []; G.zoneMap = new Map();
@@ -1554,7 +1650,9 @@
   function loadStage(i, forRace) {
     const def = STAGE_DEFS[i];
     G.stageIndex = i; G.stage = def;
-    G.assets = Art.buildStageAssets(def.world.art);
+    G.eras = ['present']; G.secIdx = 0; G.era.cur = 'present'; G.era.prev = 'present'; G.era.t = 1;
+    G.assets = eraAssets('present', def);
+    G.eraFlash = 0; resetSectionFlux();
     rollWeather(def);
     G.plan = { choices: def.forks.map(() => -1), taken: def.forks.map(() => false) };
     G.oncomingCut = false;
@@ -1586,28 +1684,338 @@
     G.colorIndex = loadSavedColor();
     Art.ensurePaint(G.carIndex, G.colorIndex);
     G.menuRow = 0; G.route = null; G.routeLog = []; G.siren = 0;
-    loadStage(0, false);
-    // The boot intro plays first, then it hands over to the title menu.
+    G.attr = null; G.practice = null; G.bonus = false;
+    G.preview = { stage: 0, era: 'present', sec: 0 };
+    syncPreviewWorld();
+    // The boot intro plays first, then it hands over to the attract demo.
     G.state = 'intro'; G.introT = 0;
-    G.speed = 4300; G.timeElapsed = 0; G.goT = 0; G.time = DIFFS[G.difficulty].time; G.score = 0;
   }
-  // End the boot intro at once and open the title menu. sfx adds the menu blip
-  // when the player skipped it.
+  // ---------------- time travel worlds ----------------
+  // World assets of a stage for one era, built on demand and cached.
+  function eraAssets(era, stageDef) {
+    const def = stageDef || G.stage || STAGE_DEFS[0];
+    const key = (def.world && def.world.art) || 'tokyo';
+    const e = era || 'present';
+    if (G.worldsKey !== key) { G.worldsKey = key; G.worlds = {}; }
+    if (!G.worlds[e]) G.worlds[e] = Art.buildEraAssets(key, e);
+    return G.worlds[e];
+  }
+  // Blimp info for the current stage, or null when the stage has no blimps.
+  function blimpInfo(era) {
+    const def = G.stage;
+    if (!def || !def.world || !Art.BLIMP_STAGES[def.world.art]) return null;
+    return { key: def.world.art, era: era || 'present' };
+  }
+  // Put the title preview world on screen: the stage and era shown in the menu.
+  function syncPreviewWorld() {
+    const p = G.preview;
+    loadStage(p.stage, false);
+    G.eras = [p.era]; G.secIdx = 0;
+    G.era.cur = p.era; G.era.prev = p.era; G.era.t = 1; G.sky.prev = 0; G.sky.cur = 0; G.sky.t = 1;
+    G.assets = eraAssets(p.era);
+    G.camHy = 0; G.camRoll = 0;
+    G.speed = 4300; G.timeElapsed = 0; G.goT = 0; G.time = DIFFS[G.difficulty].time; G.score = 0; G.menuRow = 0;
+  }
+  // ---------------- time travel rules ----------------
+  // Time flux tracks clean speed in the current section. Fast, clean driving
+  // fills it; low speed and off-road drain it. Near misses add a kick.
+  // When the car enters a new section the game reads the flux and the incidents
+  // of the last section and picks that section's era:
+  //   crash or low flux  -> BAD FUTURE
+  //   high flux          -> GOOD FUTURE
+  //   otherwise          -> PAST or PRESENT (picked by the run seed)
+  function decideEra(sec) {
+    const f = G.secFlux + G.secNear * 6;
+    if (G.secCrash > 0 || f < 32) return 'bad';
+    if (f >= 64) return 'good';
+    const r = rng((G.runSeed || 1) * 977 + G.stageIndex * 131 + sec * 53 + 19)();
+    return r < 0.62 ? 'past' : 'present';
+  }
+  function resetSectionFlux() {
+    G.secFlux = 50; G.secCrash = 0; G.secNear = 0;
+    G.fluxCrashRef = G.runStats.crashes; G.fluxNearRef = G.runStats.nearMisses;
+  }
+  function setEra(id) {
+    if (G.era.cur === id) return;
+    G.era.prev = G.era.cur; G.era.cur = id; G.era.t = 0;
+    G.assets = eraAssets(id);
+  }
+  function announceEra(id) {
+    const e = eraInfo(id);
+    flashMessage('TIME TRAVEL  -  ' + e.name, e.col, 1.7, 2, 44);
+    G.eraFlash = 0.7;
+    if (audio.ctx) audio.sfxTurbo();
+  }
+  // ---------------- attract mode ----------------
+  // After the boot cards, a live demo race runs on a random stage, era, car
+  // and paint until the player presses START. It never unlocks stages, never
+  // records a score and never ends the run.
+  function startAttract(sfx) {
+    clearKeys();
+    const st = Math.floor(Math.random() * STAGE_DEFS.length);
+    const era = ERAS[Math.floor(Math.random() * ERAS.length)].id;
+    G.carIndex = Math.floor(Math.random() * CARS.length);
+    G.colorIndex = Math.floor(Math.random() * PAINT_COUNT);
+    Art.ensurePaint(G.carIndex, G.colorIndex);
+    G.practice = st; G.bonus = false; G.attr = null;
+    loadStage(st, true);
+    // Start the demo mid-stage in a random branch section, so the run shows
+    // the road ahead, a fork and a time jump to the next section.
+    const nF = G.routeMeta.forks.length;
+    let sec0 = 0;
+    if (nF) {
+      const fi = Math.min(nF - 1, Math.floor(Math.random() * nF)), fk = G.routeMeta.forks[fi];
+      const brZ = fk.goreZ + 90 * SEG_LEN;
+      const nextZ = fi + 1 < nF ? G.routeMeta.forks[fi + 1].goreZ : G.finishZ - 9000;
+      const startAbs = Math.round(clamp(brZ + (nextZ - brZ) * (0.18 + Math.random() * 0.3), brZ, nextZ - 3000));
+      G.position = Math.max(0, startAbs - PLAYER_Z);
+      for (let k = 0; k < fi; k++) G.plan.choices[k] = 0;
+      G.forkZ = fi + 1 < nF ? G.routeMeta.forks[fi + 1].promptZ : 1e9;
+      G.interZ = fi + 1 < nF ? G.routeMeta.forks[fi + 1].goreZ : 1e9;
+      // After the first fork the oncoming lanes belong to the player, as in a race.
+      G.oncomingCut = !!G.stage.oncoming;
+      // Restart the traffic stream from the new spot: the waves placed around
+      // the old start are behind the car now.
+      G.cars = []; trafficCursor = G.position + PLAYER_Z + 6000;
+      for (const cp of G.checkpoints) if (cp.z <= startAbs) cp.done = true;
+      const sg = findSegment(startAbs), sv = (sg && sg.view) || 0;
+      sec0 = (sg && sg.sec) || 0;
+      G.sky.prev = sv; G.sky.cur = sv; G.sky.t = 1;
+    }
+    G.eras = []; G.eras[sec0] = era; G.secIdx = sec0;
+    G.era.cur = era; G.era.prev = era; G.era.t = 1; G.assets = eraAssets(era);
+    G.state = 'attract'; G.attr = { lane: 0, think: 0 };
+    G.speed = MAX_SPEED * 0.74; G.goT = 10; G.time = 99; G.score = 0; G.stageT = 0; G.camHy = 0; G.camRoll = 0;
+    G.secFlux = 40 + Math.random() * 44;
+    G.fluxCrashRef = 0; G.fluxNearRef = 0;
+    const spec = stageSpec();
+    G.attr.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), spec.total - 1);
+    G.introT = 0;
+    if (audio.ctx && !SETTINGS.muted) { audio.setPaused(false); stageMusicStart(); }
+    if (sfx) { audio.ensure(); audio.sfxPass(); }
+    if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
+  }
+  function endAttract(sfx) {
+    if (G.state !== 'attract') return;
+    clearKeys();
+    G.attr = null;
+    G.carIndex = loadSavedCar(); G.colorIndex = loadSavedColor();
+    Art.ensurePaint(G.carIndex, G.colorIndex);
+    audio.stopMusic(); audio.setPaused(false);
+    G.practice = null; G.bonus = false; G.route = null; G.routeLog = []; G.siren = 0; G.result = null; G.finishT = 0; G.msg = null;
+    G.stageClearT = 0; G.chase = null;
+    syncPreviewWorld();
+    G.state = 'title';
+    if (sfx) { audio.ensure(); audio.sfxPass(); }
+    if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
+  }
+  // Demo driver: plans a lane by the time it has before that lane is blocked -
+  // by a traffic car (same-way or oncoming, ahead or closing from behind), a
+  // cone closure, a hazard patch or a fork gore nose. It looks far enough
+  // ahead to slide over lane by lane, brakes when every lane is shut and only
+  // calls for turbo on a long clear road. A close guard steers out of any car
+  // that gets inside its path.
+  function attractDrive(dt) {
+    const spec = stageSpec(), absZ = G.position + PLAYER_Z;
+    const l0 = laneStart(), l1 = spec.total - 1, lw = spec.laneW;
+    const at = G.attr, segs = G.segments, sn = segs.length;
+    const spd = Math.max(G.speed, MAX_SPEED * 0.25);
+    // Seconds until the car's box reaches ours (the HIT_Z window); 9 = no
+    // contact. A slower car we are overtaking is no threat once we are ahead.
+    const ttc = (c, dz) => {
+      if (dz > HIT_Z_FRONT && dz < HIT_Z_BACK) return 0;
+      if (c.dir < 0) return dz < HIT_Z_BACK ? 9 : (dz - HIT_Z_BACK) / (spd + c.speed);
+      const rel = spd - c.speed;
+      if (dz >= HIT_Z_BACK) return rel > 1 ? (dz - HIT_Z_BACK) / rel : 9;
+      return rel < -1 ? (HIT_Z_FRONT - dz) / (-rel) : 9;
+    };
+    const band = lw * 0.5 + PLAYER_HIT_HALF + 0.06;
+    // A car blocks lane l by its offset, and also by its target lane while it
+    // is signalling a lane change (so the move is seen as soon as it starts).
+    const inLane = (c, lane, cx) => Math.abs(c.offset - cx) <= band || ((c.chg != null || c.yielding) && c.lane === lane);
+    // Time in seconds until lane l is blocked; 9 means clear for a long way.
+    const laneTime = lane => {
+      const cx = laneCenterX(spec, lane);
+      let t = 9;
+      for (let i = 0; i < G.cars.length; i++) {
+        const c = G.cars[i];
+        if (c.chase || !inLane(c, lane, cx)) continue;
+        const tc = ttc(c, c.z - absZ);
+        if (tc < t) t = tc;
+      }
+      for (let i = 0; i < G.zones.length; i++) {
+        const zn = G.zones[i];
+        if (zn.lanes.indexOf(lane) < 0 || zn.z1 + 600 < absZ) continue;
+        const d = zn.z0 - 1300 - absZ;
+        if (d > 36000) continue;
+        const tc = Math.max(0, d) / spd;
+        if (tc < t) t = tc;
+      }
+      const scan = Math.min(150, Math.max(70, Math.ceil(spd * 3.0 / SEG_LEN)));
+      const i0 = Math.max(0, Math.floor(absZ / SEG_LEN)), i1 = Math.min(sn - 1, i0 + scan);
+      for (let i = i0; i <= i1; i++) {
+        if (goreHit(segs[i], cx, spec)) { const tc = Math.max(0, i * SEG_LEN - absZ) / spd; if (tc < t) t = tc; break; }
+      }
+      return t;
+    };
+    // True when lane l is clear to move into now and stays clear for the next
+    // `need` seconds: no car alongside now or when we would arrive, no contact
+    // inside that time, no hazard or gore nose on the way.
+    const laneOk = (lane, need) => {
+      if (laneTime(lane) < need) return false;
+      const cx = laneCenterX(spec, lane);
+      for (let i = 0; i < G.cars.length; i++) {
+        const c = G.cars[i];
+        if (c.chase || !inLane(c, lane, cx)) continue;
+        const dz = c.z - absZ, rel = c.dir < 0 ? -(spd + c.speed) : spd - c.speed;
+        const dz2 = dz - rel * need;
+        if (dz > HIT_Z_FRONT - 900 && dz < HIT_Z_BACK + 700) return false;
+        if (dz2 > HIT_Z_FRONT - 500 && dz2 < HIT_Z_BACK + 400) return false;
+      }
+      return true;
+    };
+    const cur = clamp(Math.floor((G.playerX + spec.half) / lw), l0, l1);
+    // Lane plan, refreshed 20 times a second: pick the lane with the most
+    // time, but only move if every lane on the way stays open long enough.
+    at.think -= dt;
+    if (at.think <= 0) {
+      at.think = 0.05;
+      // Keep a lane change that is already under way while its path is open.
+      let keep = false;
+      if (at.lane !== cur && at.lane >= l0 && at.lane <= l1) {
+        const d = Math.abs(at.lane - cur), dir = at.lane > cur ? 1 : -1;
+        keep = true;
+        for (let k = at.lane; k !== cur; k -= dir) if (!laneOk(k, d * 0.26 + 0.3)) { keep = false; break; }
+      }
+      if (!keep) {
+        const myT = laneTime(cur);
+        let best = cur, bestSc = Math.min(myT, 6);
+        if (myT < 6) {
+          for (let d = 1; d <= l1 - l0; d++) {
+            for (let s = 0; s < 2; s++) {
+              const l = s === 0 ? cur - d : cur + d;
+              if (l < l0 || l > l1) continue;
+              const dir = l > cur ? 1 : -1, need = d * 0.32 + 0.45;
+              let ok = true;
+              for (let k = l; k !== cur; k -= dir) if (!laneOk(k, need)) { ok = false; break; }
+              if (!ok) continue;
+              const sc = Math.min(laneTime(l), 6) - d * 0.3;
+              if (sc > bestSc + 0.2) { bestSc = sc; best = l; }
+            }
+          }
+        }
+        at.lane = best;
+      }
+    }
+    at.lane = clamp(at.lane, l0, l1);
+    // Close guard: a car that will touch us within 0.6 s while sharing our
+    // line. Steer for the near edge of its box, on the side with open road.
+    let guard = null, gT = 0.45, gCar = null;
+    for (let i = 0; i < G.cars.length; i++) {
+      const c = G.cars[i];
+      if (c.chase) continue;
+      const w = c.worldW * spec.half * 0.5 + PLAYER_HIT_HALF;
+      if (Math.abs(G.playerX - c.offset) > w + 0.07) continue;
+      const tc = ttc(c, c.z - absZ);
+      if (tc < gT) { gT = tc; gCar = c; }
+    }
+    if (gCar) {
+      const lim = spec.half - 0.06, w = gCar.worldW * spec.half * 0.5 + PLAYER_HIT_HALF + 0.07;
+      // A car that is changing lanes is dodged around the lane it is moving to.
+      const gx = gCar.chg || gCar.yielding ? laneCenterX(spec, gCar.lane) : gCar.offset;
+      const side = G.playerX >= gx ? 1 : -1;
+      for (let k = 0; k < 2 && guard == null; k++) {
+        const x = clamp(gx + (k === 0 ? side : -side) * w, -lim, lim);
+        if (Math.abs(x - gx) < w - 0.02) continue;
+        if (Math.abs(x - G.playerX) > 2.4 * Math.max(0.1, gT) + 0.1) continue;
+        let bad = false;
+        for (let z = absZ; z <= absZ + spd * Math.max(0.12, gT) + 700; z += 500) if (goreHit(findSegment(z), x, spec)) { bad = true; break; }
+        if (bad) continue;
+        for (let j = 0; j < G.cars.length && !bad; j++) {
+          const o = G.cars[j];
+          if (o === gCar || o.chase) continue;
+          const odz = o.z - absZ;
+          if (Math.abs(x - o.offset) >= o.worldW * spec.half * 0.5 + PLAYER_HIT_HALF + 0.03) continue;
+          if ((o.chg || o.yielding) && Math.abs(x - laneCenterX(spec, o.lane)) < o.worldW * spec.half * 0.5 + PLAYER_HIT_HALF + 0.03) { bad = true; break; }
+          if (odz > HIT_Z_FRONT - 800 && odz < HIT_Z_BACK + 900) { bad = true; break; }
+          if (ttc(o, odz) < gT + 0.25) bad = true;
+        }
+        if (!bad) guard = x;
+      }
+    }
+    const tx = guard != null ? guard : laneCenterX(spec, at.lane);
+    const dx = tx - G.playerX;
+    const steer = Math.abs(dx) < 0.03 ? 0 : (dx > 0 ? 1 : -1);
+    const laneT = laneTime(at.lane);
+    const guardBrake = guard != null && gT < 0.3 && Math.abs(dx) > 0.45;
+    const brake = guardBrake || (laneT < 1.1 && Math.abs(dx) < 0.2 && G.speed > MAX_SPEED * 0.3);
+    // Lift off the gas when the lane ahead is closing up, so the car meets
+    // traffic at a calm speed instead of charging every gap at top speed.
+    const ease = laneT < 2.2 && Math.abs(dx) < 0.3 && guard == null;
+    const gasOn = !brake && !ease;
+    return { steer: steer, brake: brake, gas: gasOn };
+  }
+  // Demo safety net, run after the traffic moves: if any car box is about to
+  // touch the demo car, ease the car to the nearest open x beside it. Attract
+  // runs never count a crash.
+  function attractEvade(dt) {
+    const spec = stageSpec(), absZ = G.position + PLAYER_Z, lim = spec.half - 0.05;
+    const at = G.attr, spd = Math.max(G.speed, 1);
+    if (!at) return;
+    const soon = [];
+    for (let i = 0; i < G.cars.length; i++) {
+      const c = G.cars[i];
+      if (c.chase) continue;
+      const dz = c.z - absZ;
+      let t;
+      if (dz > HIT_Z_FRONT && dz < HIT_Z_BACK) t = 0;
+      else if (c.dir < 0) { if (dz < HIT_Z_BACK) continue; t = (dz - HIT_Z_BACK) / (spd + c.speed); }
+      else if (dz >= 0) { const cl = spd - c.speed; if (cl <= 1) continue; t = (dz - HIT_Z_BACK) / cl; }
+      else { const cl = c.speed - spd; if (cl <= 1) continue; t = (HIT_Z_FRONT - dz) / cl; }
+      if (t < 0.45) soon.push(c);
+    }
+    if (!soon.length) return;
+    const halfW = c => c.worldW * spec.half * 0.5 + PLAYER_HIT_HALF;
+    let need = false;
+    for (let i = 0; i < soon.length; i++) if (Math.abs(G.playerX - soon[i].offset) < halfW(soon[i]) + 0.025) { need = true; break; }
+    if (!need) return;
+    const sgA = findSegment(absZ), sgB = findSegment(absZ + spd * 0.2 + 600), sgC = findSegment(absZ + 1500);
+    const safe = x => {
+      if (Math.abs(x) > lim) return false;
+      if (goreHit(sgA, x, spec) || goreHit(sgB, x, spec) || goreHit(sgC, x, spec)) return false;
+      for (let i = 0; i < soon.length; i++) if (Math.abs(x - soon[i].offset) < halfW(soon[i]) + 0.035) return false;
+      return true;
+    };
+    let best = null, bd = 1e9;
+    for (let i = 0; i < soon.length; i++) {
+      const c = soon[i], w = halfW(c) + 0.065;
+      for (let s = -1; s <= 1; s += 2) {
+        const x = clamp(c.offset + s * w, -lim, lim);
+        const d = Math.abs(x - G.playerX);
+        if (d > 1e-4 && d < bd && safe(x)) { bd = d; best = x; }
+      }
+    }
+    if (best == null) return;
+    G.playerX = clamp(G.playerX + clamp(best - G.playerX, -6.5 * dt, 6.5 * dt), -spec.half + 0.02, spec.half - 0.02);
+    at.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), spec.total - 1);
+  }
+  // End the boot intro at once and start the attract demo. sfx adds the menu
+  // blip when the player skipped it.
   function endIntro(sfx) {
     if (G.state !== 'intro') return;
     clearKeys();
-    G.state = 'title'; G.introT = 0; G.timeElapsed = 0; G.speed = 4300;
+    G.introT = 0;
+    startAttract(false);
     if (sfx) { audio.ensure(); audio.sfxPass(); }
-    if (document.activeElement !== canvas) canvas.focus({ preventScroll: true });
   }
 
   function returnToTitle() {
     clearKeys();
     G.practice = null; G.bonus = false; G.route = null; G.routeLog = []; G.siren = 0; G.result = null; G.finishT = 0; G.msg = null;
-    G.stageClearT = 0; G.chase = null;
+    G.stageClearT = 0; G.chase = null; G.attr = null;
     audio.stopMusic(); audio.setPaused(false);
-    loadStage(0, false);
-    G.state = 'title'; G.speed = 4300; G.timeElapsed = 0; G.goT = 0; G.time = DIFFS[G.difficulty].time; G.score = 0; G.menuRow = 0;
+    syncPreviewWorld();
+    G.state = 'title';
   }
 
   // ---------------- title menu, car select, route fork ----------------
@@ -1649,11 +2057,18 @@
     clearKeys();
     G.state = 'carselect';
   }
+  // STAGE SELECT lists every stage (locked ones can be previewed but not
+  // raced). G.pracRow is the stage index over STAGE_DEFS; G.preview holds the
+  // stage, era and segment shown in the preview pane, on the title backdrop
+  // and in the attract demo.
   function openPractice() {
     audio.ensure(); audio.sfxPass(); clearKeys();
     G.state = 'practice';
-    const list = practiceList();
-    G.pracRow = clamp(G.pracRow, 0, Math.max(0, list.length - 1));
+    G.pracRow = clamp(G.pracRow | 0, 0, STAGE_DEFS.length - 1);
+    G.preview.stage = G.pracRow;
+    G.preview.sec = clamp(G.preview.sec | 0, 0, sectionCount(STAGE_DEFS[G.pracRow]) - 1);
+    G.selLockT = 0;
+    syncPracticeWorld();
   }
   function openOptions() {
     audio.ensure(); audio.sfxPass(); clearKeys();
@@ -1661,10 +2076,124 @@
     G.optRow = 0;
   }
   function movePractice(d) {
-    const n = practiceList().length;
-    if (!n) return;
+    const n = STAGE_DEFS.length;
     G.pracRow = mod(G.pracRow + d, n);
+    G.preview.stage = G.pracRow;
+    G.preview.sec = clamp(G.preview.sec | 0, 0, sectionCount(STAGE_DEFS[G.pracRow]) - 1);
+    G.selLockT = 0;
+    syncPracticeWorld();
     audio.ensure(); audio.sfxPass();
+  }
+  function cyclePreviewEra(d) {
+    G.preview.era = ERAS[mod(eraIndex(G.preview.era) + d, ERAS.length)].id;
+    syncPracticeWorld();
+    audio.ensure(); audio.sfxPass();
+  }
+  function cyclePreviewSec(d) {
+    const n = sectionCount(STAGE_DEFS[clamp(G.pracRow, 0, STAGE_DEFS.length - 1)]);
+    G.preview.sec = mod((G.preview.sec | 0) + d, n);
+    syncPracticeWorld();
+    audio.ensure(); audio.sfxPass();
+  }
+  // STAGE SELECT live preview world. The preview pane shows the real game
+  // world of the previewed stage, era and section: full skyline, blimps, road,
+  // roadside, hazards, traffic and the player's own car. Each section has a
+  // loop window that keeps the camera on its best part: the opening straight,
+  // a fork split (gore nose and branch) or the finish arch.
+  function practiceWindow() {
+    const f = G.routeMeta.forks, n = sectionCount(G.stage), sec = G.preview.sec;
+    if (sec <= 0) {
+      const z0 = 3000;
+      const end = f.length ? f[0].goreZ - 34 * SEG_LEN : G.finishZ - 120 * SEG_LEN;
+      return { z0: z0, z1: Math.max(z0 + 50 * SEG_LEN, Math.min(end, z0 + 105 * SEG_LEN)) };
+    }
+    if (sec >= n - 1) return { z0: Math.max(2000, G.finishZ - 112 * SEG_LEN), z1: G.finishZ - 4 * SEG_LEN };
+    const g = f[sec - 1].goreZ;
+    return { z0: Math.max(2000, g - 80 * SEG_LEN), z1: g + 92 * SEG_LEN };
+  }
+  // Lane for the preview car: near the middle of the player's side, clear of
+  // fork gores over the window and clear of hazard patches.
+  function practiceLane(z0, z1) {
+    const spec = stageSpec(), l0 = laneStart(), l1 = spec.total - 1, mid = (l0 + l1) / 2;
+    const order = [];
+    for (let l = l0; l <= l1; l++) order.push(l);
+    order.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    const i0 = Math.max(0, Math.floor(z0 / SEG_LEN)), i1 = Math.min(G.segments.length - 1, Math.ceil(z1 / SEG_LEN));
+    const zones = G.zones.filter(zn => zn.z1 + 2500 > z0 && zn.z0 - 2500 < z1);
+    for (let oi = 0; oi < order.length; oi++) {
+      const l = order[oi], cx = laneCenterX(spec, l);
+      let ok = true;
+      for (let i = i0; i <= i1 && ok; i += 2) if (goreHit(G.segments[i], cx, spec)) ok = false;
+      for (const zn of zones) if (zn.lanes.indexOf(l) >= 0) ok = false;
+      if (ok) return l;
+    }
+    return order[0];
+  }
+  // Fill the preview road with traffic ahead of the current spot, keeping the
+  // preview car's own lane empty over the whole window.
+  function practiceFillTraffic() {
+    const pv = G.practiceWorld, absZ = G.position + PLAYER_Z;
+    G.cars = []; trafficWaves = 0; trafficRng = rng(4242 + G.stageIndex * 131);
+    trafficCursor = absZ + 6000;
+    spawnTraffic(absZ);
+    G.cars = G.cars.filter(c => !(c.lane === pv.lane && c.z > pv.z0 - 2500 && c.z < pv.z1 + 4500));
+  }
+  function syncPracticeWorld() {
+    const p = G.preview, def = STAGE_DEFS[clamp(p.stage | 0, 0, STAGE_DEFS.length - 1)];
+    p.stage = clamp(p.stage | 0, 0, STAGE_DEFS.length - 1);
+    p.sec = clamp(p.sec | 0, 0, sectionCount(def) - 1);
+    loadStage(p.stage, false);
+    // Preview the right-hand (or middle) branch at every fork; on the two-way
+    // stages the oncoming lanes become player lanes after the first fork.
+    G.plan.choices = def.forks.map(() => 1);
+    G.oncomingCut = !!def.oncoming && p.sec >= 1;
+    rebuildRoute();
+    initZones();
+    G.eras = [p.era]; G.secIdx = p.sec;
+    G.era.cur = p.era; G.era.prev = p.era; G.era.t = 1; G.assets = eraAssets(p.era, def);
+    const w = practiceWindow(), spec = stageSpec();
+    G.practiceWorld = { z0: w.z0, z1: w.z1, lane: practiceLane(w.z0, w.z1) };
+    G.speed = 4600; G.position = Math.max(0, Math.round(w.z0 - PLAYER_Z)); G.bgOffset = 0;
+    G.playerX = laneCenterX(spec, G.practiceWorld.lane); G.steerVis = 0;
+    G.camHy = 0; G.camRoll = 0; G.turboCharge = 0; G.turboActive = false; G.crash = 0; G.grace = 0;
+    const sg = findSegment(G.position + PLAYER_Z);
+    G.sky.prev = G.sky.cur = (sg && sg.view) || 0; G.sky.t = 1;
+    practiceFillTraffic();
+  }
+  function updatePracticeWorld(dt) {
+    const pv = G.practiceWorld;
+    if (!pv) return;
+    const spec = stageSpec();
+    G.speed = 4600;
+    if (G.position + PLAYER_Z >= pv.z1) {
+      // Loop the preview run: snap the skyline for the new spot and refill the
+      // traffic ahead.
+      G.position = Math.max(0, Math.round(pv.z0 - PLAYER_Z));
+      const sg = findSegment(G.position + PLAYER_Z);
+      G.sky.prev = G.sky.cur = (sg && sg.view) || 0; G.sky.t = 1;
+      practiceFillTraffic();
+    } else G.position += G.speed * dt;
+    G.playerX = laneCenterX(spec, pv.lane) + Math.sin(G.timeElapsed * 0.5) * 0.09;
+    const seg = findSegment(G.position + PLAYER_Z);
+    G.bgOffset += stageCurve(seg) * (G.speed / MAX_SPEED) * dt * 78;
+    updateSky(dt);
+  }
+  // Try to race the stage under the cursor. Locked stages only flash a note.
+  function practiceConfirm() {
+    const i = clamp(G.pracRow, 0, STAGE_DEFS.length - 1);
+    G.preview.stage = i;
+    audio.ensure();
+    if (unlockedStages.indexOf(i) < 0) { G.selLockT = 1.8; audio.sfxWarn(); return; }
+    audio.sfxPass();
+    startFromPicker(i);
+  }
+  // Leave STAGE SELECT: the title backdrop then shows the previewed world.
+  function practiceLeave() {
+    G.preview.stage = clamp(G.pracRow, 0, STAGE_DEFS.length - 1);
+    G.practiceWorld = null;
+    audio.ensure(); audio.sfxPass();
+    syncPreviewWorld();
+    G.state = 'title';
   }
   function moveOption(d) {
     G.optRow = mod(G.optRow + d, 7);
@@ -1707,9 +2236,10 @@
   // Confirm and back actions are shared by the keyboard, touch and gamepad.
   function confirmAction() {
     if (G.state === 'intro') endIntro(true);
+    else if (G.state === 'attract') endAttract(true);
     else if (G.state === 'title') activateMenu();
     else if (G.state === 'carselect') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
-    else if (G.state === 'practice') { const l = practiceList(); if (l.length) startFromPicker(l[clamp(G.pracRow, 0, l.length - 1)]); }
+    else if (G.state === 'practice') practiceConfirm();
     else if (G.state === 'options') optionsActivate();
     else if (G.state === 'track') { if (G.trackT > 0.3) beginStage(); }
     else if (G.state === 'standings') { if (G.standT > 0.3) leaveStandings(); }
@@ -1720,9 +2250,10 @@
   }
   function backAction() {
     if (G.state === 'intro') endIntro(true);
+    else if (G.state === 'attract') endAttract(true);
     else if (G.state === 'playing' || G.state === 'paused') togglePause();
     else if (G.state === 'carselect' || G.state === 'options') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
-    else if (G.state === 'practice') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
+    else if (G.state === 'practice') practiceLeave();
     else if (G.state === 'gameover' || G.state === 'win') {
       if (G.finishT > 0.7) { if (G.result && G.result.practice) openPractice(); else returnToTitle(); }
     } else if (G.state === 'stageclear') {
@@ -1803,15 +2334,48 @@
     else if (x > W - 40) cycleCar(1);
     else startGame();
   }
+  // STAGE SELECT layout (shared by the draw and the tap zones): left list
+  // rows start at y 31, pitch 13; preview pane x 122..314, y 31..137 (16:9 live
+  // world view); era chips y 139..150, x 122 + k*48; segment nodes y 152..178;
+  // console 180+.
+  const PS_LIST_Y = 31, PS_ROW_H = 13, PS_PANE_X = 122, PS_PANE_Y = 31, PS_PANE_W = 192, PS_PANE_H = 106;
+  const PS_ERA_Y = 139, PS_ERA_H = 11, PS_SEG_Y = 152, PS_SEG_H = 26, PS_NODE_GAP = 3;
+  // Segment strip node boxes: START and FINISH are narrow, the FORK nodes
+  // share the rest (so 9-letter branch names fit even on the 5-node finale).
+  function segNodeRects(n) {
+    const out = [], endW = 26, gaps = PS_NODE_GAP * (n - 1), forks = Math.max(1, n - 2);
+    const fw = Math.floor((PS_PANE_W - endW * 2 - gaps) / forks);
+    let x = PS_PANE_X;
+    for (let k = 0; k < n; k++) {
+      const w = (k === 0 || k === n - 1) ? endW : fw;
+      out.push({ x: x, w: w });
+      x += w + PS_NODE_GAP;
+    }
+    out[n - 1].w += PS_PANE_X + PS_PANE_W - (x - PS_NODE_GAP);
+    return out;
+  }
   function practiceClick(x, y) {
-    if (y < 31 || y >= 159) { backAction(); return; }
-    const list = practiceList();
-    const col = x < 160 ? 0 : 1;
-    const row = Math.floor((y - 31) / 16);
-    const idx = row * 2 + col;
-    if (row < 0 || row > 7 || idx < 0 || idx >= list.length) return;
-    G.pracRow = idx;
-    startFromPicker(list[idx]);
+    if (x < PS_PANE_X - 2) {
+      if (y < PS_LIST_Y || y >= PS_LIST_Y + STAGE_DEFS.length * PS_ROW_H) return;
+      const i = clamp(Math.floor((y - PS_LIST_Y) / PS_ROW_H), 0, STAGE_DEFS.length - 1);
+      if (i === G.pracRow) practiceConfirm(); else { G.pracRow = i; G.preview.stage = i; G.preview.sec = clamp(G.preview.sec, 0, sectionCount(STAGE_DEFS[i]) - 1); G.selLockT = 0; syncPracticeWorld(); audio.ensure(); audio.sfxPass(); }
+      return;
+    }
+    if (y >= 180) { if (x < PS_PANE_X + PS_PANE_W / 2) practiceConfirm(); else practiceLeave(); return; }
+    if (y >= PS_ERA_Y && y < PS_ERA_Y + PS_ERA_H) {
+      const k = Math.floor((x - PS_PANE_X) / 48);
+      if (k >= 0 && k < ERAS.length) { G.preview.era = ERAS[k].id; syncPracticeWorld(); audio.ensure(); audio.sfxPass(); }
+      return;
+    }
+    if (y >= PS_SEG_Y && y < PS_SEG_Y + PS_SEG_H) {
+      const n = sectionCount(STAGE_DEFS[clamp(G.pracRow, 0, STAGE_DEFS.length - 1)]), rs = segNodeRects(n);
+      for (let k = 0; k < n; k++) {
+        if (x >= rs[k].x && x < rs[k].x + rs[k].w + (k < n - 1 ? PS_NODE_GAP : 0)) { G.preview.sec = k; break; }
+      }
+      audio.ensure(); audio.sfxPass();
+      return;
+    }
+    if (y >= PS_PANE_Y && y < PS_PANE_Y + PS_PANE_H) practiceConfirm();
   }
   function optionsClick(x, y) {
     if (y >= 160) { backAction(); return; }
@@ -1848,6 +2412,9 @@
 
   // ---------------- input ----------------
   const keys = { up: false, down: false, left: false, right: false, gas: false, brake: false };
+  // Number of pressed touch buttons per control. B, C and the D-pad share gas
+  // and brake, so two fingers on one control must not cancel each other.
+  const heldCount = Object.create(null);
   const KEYMAP = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right'
@@ -1938,7 +2505,12 @@
     flashMessage(G.gearLow ? 'GEAR LOW' : 'GEAR HIGH', G.gearLow ? '#8fd8ff' : '#ffe08a', 0.65, 2, 56);
   }
 
-  function clearKeys() { for (const k in keys) keys[k] = false; document.querySelectorAll('#touch-controls .is-held').forEach(el => el.classList.remove('is-held')); }
+  function clearKeys() {
+    for (const k in keys) keys[k] = false;
+    for (const k in heldCount) heldCount[k] = 0;
+    document.querySelectorAll('#touch-controls .is-held').forEach(el => el.classList.remove('is-held'));
+    padClear();
+  }
 
   // Menu navigation with the arrow keys or WASD (first press only).
   function menuKey(code) {
@@ -1963,10 +2535,10 @@
       else if (up) cyclePaint(-1);
       else if (down) cyclePaint(1);
     } else if (G.state === 'practice') {
-      if (left) movePractice(-1);
-      else if (right) movePractice(1);
-      else if (up) movePractice(-2);
-      else if (down) movePractice(2);
+      if (left) cyclePreviewEra(-1);
+      else if (right) cyclePreviewEra(1);
+      else if (up) movePractice(-1);
+      else if (down) movePractice(1);
     } else if (G.state === 'options') {
       if (up) moveOption(-1);
       else if (down) moveOption(1);
@@ -1993,6 +2565,7 @@
     if (btn === 13) { if (menu) menuKey('ArrowDown'); return; }
     if (btn === 14) { if (menu) menuKey('ArrowLeft'); return; }
     if (btn === 15) { if (menu) menuKey('ArrowRight'); return; }
+    if (G.state === 'practice' && (btn === 4 || btn === 5)) { cyclePreviewSec(btn === 4 ? -1 : 1); return; }
     if (btn === 0 || btn === 9) confirmAction();
     else if (btn === 1 || btn === 8) backAction();
   }
@@ -2040,6 +2613,7 @@
       if (SETTINGS.gearbox === 1) { shiftGear(); return; }
       audio.sfxYeehaw(); flashMessage('YEE-HAW!', '#ffe08a', 0.8, 2, 70); return;
     }
+    if (G.state === 'practice' && code === 'Tab') { e.preventDefault(); cyclePreviewSec(e.shiftKey ? -1 : 1); return; }
     if (code === 'Enter' || code === 'Space') confirmAction();
     else if (code === 'KeyP' || code === 'Escape') backAction();
     else if (code === 'KeyM') toggleSound();
@@ -2084,6 +2658,7 @@
     } catch (e) { /* ignore */ }
   }
   function syncFullscreenUI() {
+    fitCanvas();
     if (!fsBtn) return;
     const on = fsActive();
     fsBtn.classList.toggle('is-on', on);
@@ -2097,6 +2672,7 @@
   // it on rotation, the rest wait for the next tap (handled below).
   let wasLandscape = touchLandscape();
   function onViewportChange() {
+    fitCanvas();
     const nowL = touchLandscape();
     if (nowL && !wasLandscape) setTimeout(requestGameFullscreen, 120);
     wasLandscape = nowL;
@@ -2111,6 +2687,7 @@
     requestGameFullscreen();
     const p = canvasPoint(e);
     if (G.state === 'intro') endIntro(true);
+    else if (G.state === 'attract') endAttract(true);
     else if (G.state === 'title') titleClick(p.x, p.y);
     else if (G.state === 'carselect') carSelectClick(p.x, p.y);
     else if (G.state === 'practice') practiceClick(p.x, p.y);
@@ -2122,11 +2699,89 @@
     else if (G.state === 'paused') pauseClick(p.x, p.y);
   });
 
-  const touchButtons = document.querySelectorAll('#touch-controls button');
+  // Touch controls: the face buttons and pills use pointerdown/up, and the
+  // whole D-pad dish is one touch surface that reads an 8-way direction from
+  // where the thumb sits, so a slide steers at once and a diagonal (for
+  // example gas plus right) works with one thumb. A = brake, B and C = gas,
+  // X = gear (manual gearbox only), Y = horn, Z = yee-haw. START pauses or
+  // confirms; FULL toggles full screen. B, C and the D-pad share gas and
+  // brake, so held presses are counted per control.
+  function controlDown(ctrl, isKey) {
+    const st = G.state;
+    if (st === 'intro') { if (ctrl !== 'left' && ctrl !== 'right') endIntro(true); return; }
+    if (st === 'attract') { endAttract(true); return; }
+    if (st === 'title') {
+      if (ctrl === 'left' || ctrl === 'right') {
+        const d = ctrl === 'left' ? -1 : 1;
+        if (G.menuRow === 1) cycleCar(d);
+        else if (G.menuRow === 2) cyclePaint(d);
+        else if (G.menuRow === 3) cycleDifficulty(d);
+        else if (G.menuRow === 6) toggleSound();
+        else moveMenu(d);
+      } else if (ctrl === 'up') moveMenu(-1);
+      else if (ctrl === 'down') moveMenu(1);
+      else if (ctrl === 'gas') activateMenu();
+      else if (ctrl === 'brake') moveMenu(1);
+      return;
+    }
+    if (st === 'practice') {
+      if (ctrl === 'left') cyclePreviewEra(-1);
+      else if (ctrl === 'right') cyclePreviewEra(1);
+      else if (ctrl === 'up') movePractice(-1);
+      else if (ctrl === 'down') movePractice(1);
+      else if (ctrl === 'gas') practiceConfirm();
+      else if (ctrl === 'brake') practiceLeave();
+      return;
+    }
+    if (st === 'options') {
+      if (ctrl === 'left') adjustOption(-1);
+      else if (ctrl === 'right') adjustOption(1);
+      else if (ctrl === 'up') moveOption(-1);
+      else if (ctrl === 'down') moveOption(1);
+      else if (ctrl === 'gas') confirmAction();
+      else if (ctrl === 'brake') menuKey('ArrowDown');
+      return;
+    }
+    if (st === 'carselect') {
+      if (ctrl === 'left') cycleCar(-1);
+      else if (ctrl === 'right') cycleCar(1);
+      else if (ctrl === 'up' || ctrl === 'brake') cyclePaint(-1);
+      else if (ctrl === 'down' || ctrl === 'gas') cyclePaint(1);
+      return;
+    }
+    if (st === 'paused') {
+      if (ctrl === 'up' || ctrl === 'left') movePause(-1);
+      else if (ctrl === 'down' || ctrl === 'right' || ctrl === 'brake') movePause(1);
+      else if (ctrl === 'gas') pauseChoose();
+      return;
+    }
+    if (st === 'gameover' || st === 'win') {
+      if (G.finishT > 0.7 && (ctrl === 'gas' || ctrl === 'up' || ctrl === 'brake' || ctrl === 'down')) confirmAction();
+      return;
+    }
+    if (st === 'stageclear') {
+      if ((ctrl === 'gas' || ctrl === 'up' || ctrl === 'brake' || ctrl === 'down') && G.stageClearT > 0.5) confirmAction();
+      return;
+    }
+    if (st === 'track') {
+      if (ctrl === 'gas' || ctrl === 'up') { if (G.trackT > 0.3) beginStage(); if (G.state === 'playing' && isKey) keys[ctrl] = true; }
+      else if (isKey && ctrl !== 'brake' && ctrl !== 'down') keys[ctrl] = true;
+      return;
+    }
+    if (st === 'standings') {
+      if ((ctrl === 'gas' || ctrl === 'up' || ctrl === 'brake' || ctrl === 'down') && G.standT > 0.3) leaveStandings();
+      return;
+    }
+    if (isKey) keys[ctrl] = true;
+  }
+  // Face buttons and pills: press, run the action, hold the key until release.
+  const touchButtons = document.querySelectorAll('#touch-controls button:not(.dp)');
   touchButtons.forEach(el => {
     const ctrl = el.dataset.control;
+    const isKey = Object.prototype.hasOwnProperty.call(keys, ctrl);
     const down = e => {
       e.preventDefault();
+      if (el.classList.contains('is-held')) return;
       el.classList.add('is-held');
       audio.ensure();
       if (ctrl === 'full') { if (fsActive()) exitGameFullscreen(); else requestGameFullscreen(); return; }
@@ -2135,67 +2790,29 @@
         if (G.state === 'paused' || G.state === 'playing') togglePause();
         else if ((G.state === 'gameover' || G.state === 'win') && G.finishT > 0.7) confirmAction();
         else if (G.state === 'intro') endIntro(true);
+        else if (G.state === 'attract') endAttract(true);
         else if (G.state === 'title') activateMenu();
         else if (G.state === 'stageclear') { if (G.stageClearT > 0.5) confirmAction(); }
         else if (G.state === 'carselect' || G.state === 'practice' || G.state === 'options') backAction();
         return;
       }
       if (ctrl === 'gear') { if (G.state === 'playing' && SETTINGS.gearbox === 1) shiftGear(); return; }
-      if (G.state === 'intro') { if (ctrl === 'gas' || ctrl === 'brake') endIntro(true); return; }
-      if (G.state === 'title') {
-        if (ctrl === 'left' || ctrl === 'right') {
-          const d = ctrl === 'left' ? -1 : 1;
-          if (G.menuRow === 1) cycleCar(d);
-          else if (G.menuRow === 2) cyclePaint(d);
-          else if (G.menuRow === 3) cycleDifficulty(d);
-          else if (G.menuRow === 6) toggleSound();
-          else moveMenu(d);
-        } else if (ctrl === 'gas') { activateMenu(); if (G.state === 'playing') keys.gas = true; }
-        else if (ctrl === 'brake') moveMenu(1);
+      if (ctrl === 'horn') { if (G.state === 'playing') audio.sfxHorn(); return; }
+      if (ctrl === 'taunt') {
+        if (G.state === 'playing' && SETTINGS.gearbox !== 1) { audio.sfxYeehaw(); flashMessage('YEE-HAW!', '#ffe08a', 0.8, 2, 70); }
         return;
       }
-      if (G.state === 'practice') {
-        if (ctrl === 'left') movePractice(-1);
-        else if (ctrl === 'right') movePractice(1);
-        else if (ctrl === 'gas') confirmAction();
-        else if (ctrl === 'brake') backAction();
-        return;
-      }
-      if (G.state === 'options') {
-        if (ctrl === 'left') adjustOption(-1);
-        else if (ctrl === 'right') adjustOption(1);
-        else if (ctrl === 'gas') confirmAction();
-        else if (ctrl === 'brake') menuKey('ArrowDown');
-        return;
-      }
-      if ((G.state === 'gameover' || G.state === 'win') && G.finishT > 0.7) { if (ctrl === 'gas') confirmAction(); return; }
-      if (G.state === 'carselect') {
-        if (ctrl === 'left') cycleCar(-1);
-        else if (ctrl === 'right') cycleCar(1);
-        else if (ctrl === 'brake') cyclePaint(-1);
-        else if (ctrl === 'gas') cyclePaint(1);
-        else { G.state = 'title'; audio.sfxPass(); }
-        return;
-      }
-      if (G.state === 'stageclear') {
-        if (ctrl === 'gas' || ctrl === 'brake') { if (G.stageClearT > 0.5) confirmAction(); }
-        return;
-      }
-      if (G.state === 'track') {
-        if (ctrl === 'gas' || ctrl === 'pause') { if (G.trackT > 0.3) beginStage(); }
-        else if (ctrl !== 'brake') keys[ctrl] = true;
-        return;
-      }
-      if (G.state === 'standings') {
-        if (ctrl === 'gas' || ctrl === 'pause') { if (G.standT > 0.3) leaveStandings(); }
-        return;
-      }
-      keys[ctrl] = true;
+      if (isKey) heldCount[ctrl] = (heldCount[ctrl] || 0) + 1;
+      controlDown(ctrl, isKey);
     };
     const up = e => {
       e.preventDefault();
+      if (!el.classList.contains('is-held')) return;
       el.classList.remove('is-held');
-      if (ctrl !== 'pause') keys[ctrl] = false;
+      if (isKey) {
+        heldCount[ctrl] = Math.max(0, (heldCount[ctrl] || 0) - 1);
+        if (heldCount[ctrl] === 0) keys[ctrl] = false;
+      }
     };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
@@ -2203,6 +2820,94 @@
     el.addEventListener('pointerleave', up);
     el.addEventListener('contextmenu', e => e.preventDefault());
   });
+
+  // D-pad: the round dish is one touch surface. The thumb can land anywhere on
+  // it (or just beside it in the landscape overlay), slide from left to right
+  // to change steer at once, and rest on a diagonal to hold two directions:
+  // up = gas, down = brake, left/right = steer. The four arm buttons only show
+  // the arrows and the pressed glow; menus use the first direction only, so a
+  // rolling thumb cannot pick two menu rows.
+  const dpadEl = document.querySelector('#touch-controls .gen-dpad');
+  const PAD_DIRS = ['up', 'down', 'left', 'right'];
+  const PAD_OFF = { up: false, down: false, left: false, right: false };
+  const padArms = {};
+  const padOn = { up: false, down: false, left: false, right: false };
+  let dpadPointer = null;
+  if (dpadEl) for (const d of PAD_DIRS) padArms[d] = dpadEl.querySelector('.dp.' + d);
+  function padClear() {
+    dpadPointer = null;
+    for (const d of PAD_DIRS) {
+      if (padOn[d] && padArms[d]) padArms[d].classList.remove('is-held');
+      padOn[d] = false;
+      if (keys[d]) keys[d] = false;
+    }
+  }
+  function padSet(next) {
+    // Release first, so a slide from one arm to the next never holds both.
+    for (const d of PAD_DIRS) {
+      if (padOn[d] && !next[d]) {
+        padOn[d] = false;
+        padArms[d].classList.remove('is-held');
+        heldCount[d] = Math.max(0, (heldCount[d] || 0) - 1);
+        if (heldCount[d] === 0) keys[d] = false;
+      }
+    }
+    for (const d of PAD_DIRS) {
+      if (!padOn[d] && next[d]) {
+        padOn[d] = true;
+        padArms[d].classList.add('is-held');
+        heldCount[d] = (heldCount[d] || 0) + 1;
+        controlDown(d, true);
+      }
+    }
+  }
+  function padRead(e) {
+    const r = dpadEl.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    // Small center dead zone: resting on the hub does nothing.
+    if (r.width < 1 || Math.max(ax, ay) < r.width * 0.05) return PAD_OFF;
+    // 8-way read: an axis turns on as soon as it is within about 22 degrees of
+    // a diagonal, so steering while on gas or brake is easy to hold.
+    const t = 0.4142, horiz = ax >= ay * t, vert = ay >= ax * t;
+    return { up: vert && dy < 0, down: vert && dy > 0, left: horiz && dx < 0, right: horiz && dx > 0 };
+  }
+  function padDigest(next) {
+    // Driving takes both directions of a diagonal (gas plus steer). Menus take
+    // one direction per press, so a thumb on a diagonal fires a single key.
+    if (G.state === 'playing' || G.state === 'track') return next;
+    const one = { up: false, down: false, left: false, right: false };
+    for (const d of PAD_DIRS) if (next[d]) { one[d] = true; break; }
+    return one;
+  }
+  if (dpadEl) {
+    dpadEl.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (dpadPointer !== null) return;
+      audio.ensure();
+      requestGameFullscreen();
+      dpadPointer = e.pointerId;
+      try { dpadEl.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+      padSet(padDigest(padRead(e)));
+    });
+    dpadEl.addEventListener('pointermove', e => {
+      if (e.pointerId !== dpadPointer) return;
+      e.preventDefault();
+      // While driving the direction follows the sliding thumb; in menus the
+      // first direction stays latched until release.
+      if (G.state === 'playing' || G.state === 'track') padSet(padRead(e));
+    });
+    const padEnd = e => {
+      if (e.pointerId !== dpadPointer) return;
+      e.preventDefault();
+      dpadPointer = null;
+      padSet(PAD_OFF);
+    };
+    dpadEl.addEventListener('pointerup', padEnd);
+    dpadEl.addEventListener('pointercancel', padEnd);
+    dpadEl.addEventListener('lostpointercapture', padEnd);
+    dpadEl.addEventListener('contextmenu', e => e.preventDefault());
+  }
 
   window.addEventListener('blur', () => {
     clearKeys();
@@ -2275,6 +2980,7 @@
   // Brief crash: a crash costs the player a moment of speed and control, then
   // the car recovers (and the manual gearbox returns to LOW).
   function triggerCrash(kind, other) {
+    if (G.state === 'attract') return;   // demo runs never take a crash
     if (G.crash > 0) return;
     if (SETTINGS.gearbox === 1) G.gearLow = true;
     const dir = G.playerX >= other.offset ? 1 : -1;
@@ -2387,7 +3093,7 @@
               if (laneBlocked(l, car.z) || laneBlocked(l, car.z + 1600)) continue;
               const lx = laneCenterX(specO, l);
               if (Math.abs(lx) > specO.half * 0.9 || laneBusy(car, l, 1900)) continue;
-              if (Math.abs(lx - G.playerX) < specO.laneW * 0.7 && car.z - absZ > 500 && car.z - absZ < 3200) continue;
+              if (Math.abs(lx - G.playerX) < specO.laneW * 0.78 && car.z - absZ > -2200 && car.z - absZ < 5200) continue;
               car.lane = l; car.mergedFor = null; car.yieldTarget = lx; car.yielding = true; car.passT = 3.4;
               break;
             }
@@ -2476,16 +3182,34 @@
       const sway = Math.sin(G.timeElapsed * car.weaveFreq + car.phase) * car.weaveAmp;
       const lim = stageSpec().half * 0.855;
       car.offset = clamp(car.baseOffset + sway + (car.dir > 0 ? car.kick : 0), -lim, lim);
-      // Cars already in a coned lane merge into the next open lane.
+      // Cars already in a coned lane move over to the next open lane: one lane
+      // at a time, steering across smoothly, never across the player's nose,
+      // and only once the target lane is clear of other traffic.
       if (car.dir > 0) {
         for (let zi = 0; zi < G.zones.length; zi++) {
           const zn = G.zones[zi];
           if (zn.type !== 'cones' || car.lane !== zn.lane) continue;
-          if (car.z > zn.z0 - 2800 && car.z < zn.z1 + 100 && car.mergedFor !== zn.z0) {
-            car.mergedFor = zn.z0;
-            const spec = stageSpec();
-            for (let l = spec.onc; l < spec.total; l++) {
-              if (l !== car.lane && !laneBlocked(l, car.z)) { car.lane = l; car.baseOffset = laneCenterX(spec, l); car.chg = null; car.yielding = false; car.yieldTarget = null; break; }
+          const reach = Math.max(5600, car.speed * 1.15);
+          if (car.z > zn.z0 - reach && car.z < zn.z1 + 100 && car.mergedFor !== zn.z0) {
+            const spec = stageSpec(), urgent = car.z > zn.z0 - 1700;
+            const pdz = car.z - absZ;
+            const opts = [car.lane + 1, car.lane - 1, car.lane + 2, car.lane - 2];
+            for (let oi = 0; oi < opts.length; oi++) {
+              const l = opts[oi];
+              if (l < spec.onc || l >= spec.total || laneBlocked(l, car.z) || laneBlocked(l, car.z + reach)) continue;
+              if (!urgent && laneBusy(car, l, 2000)) continue;
+              // Check every lane the car crosses, including the player's lane.
+              const step = l > car.lane ? 1 : -1;
+              let okLane = true;
+              for (let k = car.lane + step; ; k += step) {
+                if (!urgent && k !== l && laneBusy(car, k, 1700)) { okLane = false; break; }
+                if (pdz > -2600 && pdz < 5200 && Math.abs(laneCenterX(spec, k) - G.playerX) < spec.laneW * 0.82) { okLane = false; break; }
+                if (k === l) break;
+              }
+              if (!okLane) continue;
+              car.mergedFor = zn.z0; car.lane = l; car.chg = null;
+              car.yieldTarget = laneCenterX(spec, l); car.yielding = true;
+              break;
             }
           }
         }
@@ -2525,6 +3249,7 @@
   }
 
   function triggerWallCrash(msg, gx, halfW, median) {
+    if (G.state === 'attract') return;   // demo runs never take a crash
     if (G.crash > 0) return;
     const spec = stageSpec();
     if (gx == null) gx = spec.fork;
@@ -2551,6 +3276,7 @@
 
   // Surface hazards under the player: ice patches, flood sheets, cone lines.
   function triggerZoneCrash(zn) {
+    if (G.state === 'attract') return;   // demo runs never take a crash
     if (G.crash > 0) return;
     const spec = stageSpec();
     const c = laneCenterX(spec, zn.lane);
@@ -2782,7 +3508,12 @@
     // The menus (title, car select, practice list, options) keep the title
     // theme playing once the audio context is running.
     if ((G.state === 'title' || G.state === 'carselect' || G.state === 'practice' || G.state === 'options') && audio.ctx && !audio.musicPlaying && !SETTINGS.muted) audio.startMusic(0);
-    if (G.state === 'options' || G.state === 'practice') return;
+    if (G.state === 'practice') {
+      if (G.selLockT > 0) G.selLockT = Math.max(0, G.selLockT - dt);
+      updatePracticeWorld(dt);
+      return;
+    }
+    if (G.state === 'options') { if (G.selLockT > 0) G.selLockT = Math.max(0, G.selLockT - dt); return; }
     if (G.state === 'intro') { G.introT += dt; if (G.introT >= INTRO_DUR) endIntro(false); return; }
     if (G.state === 'track') { G.trackT += dt; if (G.trackT > 3.0) beginStage(); return; }
     if (G.state === 'standings') {
@@ -2798,6 +3529,13 @@
       if (G.position >= loop) G.position -= loop;
       G.playerX = (G.startX || 0) + Math.sin(G.timeElapsed * 0.43) * (G.startX ? 0.09 : 0.3);
       G.steerVis = 0;
+      // The menu backdrop shows the stage, era and segment picked in STAGE
+      // SELECT: the skyline view and the world come from the preview.
+      const pv = previewView(G.preview.sec);
+      if (G.sky.cur !== pv || G.sky.prev !== pv) { G.sky.prev = pv; G.sky.cur = pv; G.sky.t = 1; }
+      if (G.era.cur !== G.preview.era || G.era.prev !== G.preview.era || !G.assets) {
+        G.era.cur = G.preview.era; G.era.prev = G.preview.era; G.era.t = 1; G.assets = eraAssets(G.preview.era);
+      }
       const seg = findSegment(G.position + PLAYER_Z);
       G.bgOffset += stageCurve(seg) * (G.speed / MAX_SPEED) * dt * 78;
       updateSky(dt);
@@ -2855,14 +3593,23 @@
     }
     if (G.grace > 0) G.grace -= dt;
     if (G.fadeT > 0) G.fadeT = Math.max(0, G.fadeT - dt);
+    if (G.eraFlash > 0) G.eraFlash = Math.max(0, G.eraFlash - dt);
     G.shake = Math.max(0, G.shake - dt * 2.8);
 
     const playerSeg = findSegment(G.position + PLAYER_Z);
     updateSky(dt);
     const speedPct = G.speed / MAX_SPEED;
-    const steer = ((keys.right || gpad.r) ? 1 : 0) - ((keys.left || gpad.l) ? 1 : 0);
-    const gas = keys.up || keys.gas || gpad.gas;
-    const brake = keys.down || keys.brake || gpad.brake;
+    const attract = G.state === 'attract';
+    let steer, gas, brake;
+    if (attract) {
+      // Attract demo: the AI driver plans a clear lane and avoids all traffic.
+      const ai = attractDrive(dt);
+      steer = ai.steer; brake = ai.brake; gas = ai.gas;
+    } else {
+      steer = ((keys.right || gpad.r) ? 1 : 0) - ((keys.left || gpad.l) ? 1 : 0);
+      gas = keys.up || keys.gas || gpad.gas;
+      brake = keys.down || keys.brake || gpad.brake;
+    }
     // Wheel view: the steering pose eases in slowly, so the car rolls through
     // five rear-quarter poses one by one like Lotus Turbo Challenge: about 26
     // frames from straight to full lock at 60 Hz (pose 1 after 4 frames, then
@@ -2953,7 +3700,7 @@
         G.turboCharge -= drain;
         if (G.turboCharge <= 0 || off || brake) { G.turboCharge = 0; G.turboActive = false; }
       } else {
-        if (!off && gas && !lowGear && G.speed >= MAX_SPEED * 0.94) {
+        if (!off && gas && !lowGear && G.speed >= MAX_SPEED * 0.94 && !attract) {
           G.turboCharge = Math.min(1, G.turboCharge + dt / TURBO_CHARGE_TIME);
           if (G.turboCharge >= 1) {
             G.turboActive = true;
@@ -2971,6 +3718,14 @@
       G.turboActive = false;
       G.turboCharge = Math.max(0, G.turboCharge - dt * 2.2);
     }
+
+    // Time flux (see decideEra): clean fast driving fills it, crashes and
+    // off-road drain it. Crashes and near misses are counted per section.
+    if (G.crash > 0 || G.offRoad) G.secFlux -= 10 * dt;
+    else if (G.speed > MAX_SPEED * 0.62) G.secFlux += 7 * dt;
+    G.secFlux = clamp(G.secFlux, 0, 100);
+    if (G.runStats.crashes !== G.fluxCrashRef) { G.secCrash += G.runStats.crashes - G.fluxCrashRef; G.fluxCrashRef = G.runStats.crashes; }
+    if (G.runStats.nearMisses !== G.fluxNearRef) { G.secNear += G.runStats.nearMisses - G.fluxNearRef; G.fluxNearRef = G.runStats.nearMisses; }
 
     // Jump physics (log ramps and shortcut ramps).
     if (G.jumpActive) {
@@ -2992,7 +3747,7 @@
     }
     // Bridge parapets and tunnel walls are solid: the deck holds the car in.
     // Touch the side at speed and it costs a crash, like clipping a wall.
-    if (!G.jumpActive && G.crash <= 0 && G.grace <= 0 && playerSeg && (playerSeg.sky || playerSeg.tunnel)) {
+    if (!attract && !G.jumpActive && G.crash <= 0 && G.grace <= 0 && playerSeg && (playerSeg.sky || playerSeg.tunnel)) {
       if (Math.abs(G.playerX) > spec.half - 0.02) {
         triggerWallCrash(playerSeg.sky ? 'BRIDGE RAIL!' : 'TUNNEL WALL!', (G.playerX < 0 ? -1 : 1) * spec.half * 0.82, 0.05, false);
       }
@@ -3039,13 +3794,17 @@
       }
     }
     // Gore noses and the median barrier are solid.
-    if (G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
+    if (!attract && G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
       const surf = findSegment(G.position + PLAYER_Z);
       const hit = goreHit(surf, G.playerX, spec);
       if (hit) triggerWallCrash(hit.median ? 'MEDIAN CRASH!' : 'CRASH!', hit.x, hit.hw, hit.median);
     }
 
-    if (G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
+    if (attract) {
+      // Demo: the car is eased around any traffic it is about to touch, and a
+      // demo run never takes a crash.
+      attractEvade(dt);
+    } else if (G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
       collideCars();
       if (G.crash <= 0) collideSprites(playerSeg);
       knockSigns(playerSeg);
@@ -3082,7 +3841,9 @@
       G.shake = Math.max(G.shake, 0.2);
     }
     G.time -= dt;
-    if (G.time <= 0) { triggerGameOver(); updateParticles(dt); return; }
+    // A demo run that runs out of time restarts on a fresh demo instead of
+    // showing the game over sheet.
+    if (G.time <= 0) { if (attract) { startAttract(false); return; } triggerGameOver(); updateParticles(dt); return; }
     // Last ten seconds: one warning beep on every tick.
     if (G.time <= 10) {
       const sec = Math.ceil(G.time);
@@ -3094,6 +3855,11 @@
     G.bgOffset += stageCurve(playerSeg) * speedPct * dt * 78;
     updateParticles(dt);
 
+    if (attract) {
+      // Attract demo: loop on the same stage at the finish (or after 75 s).
+      if (G.position + PLAYER_Z >= G.finishZ || G.stageT > 75) { startAttract(false); return; }
+      return;
+    }
     if (G.position + PLAYER_Z >= G.finishZ) triggerStageFinish();
   }
 
@@ -3807,11 +4573,25 @@
     }
   }
 
+  let eraMixCv = null, eraMixCtx = null;
   function drawWorld(withCars) {
     // The skyline follows the stage sections: G.sky.cur is the view of the
     // section the car is in, cross-faded in from G.sky.prev over G.sky.t.
-    const sk = G.sky;
-    Art.drawBackdrop(ctx, G.assets, G.bgOffset, G.camHy || 0, G.camRoll || 0, sk.cur, sk.prev, sk.t);
+    // A time jump cross-fades the whole world (sky, skyline and blimps) from
+    // the old era to the new one over SKY_FADE seconds.
+    const sk = G.sky, era = G.era;
+    const hy = G.camHy || 0, roll = G.camRoll || 0, tm = G.timeElapsed || 0;
+    G.stage.palette = eraPalette(G.stage, era.cur);
+    if (era.cur === era.prev || era.t >= 1) {
+      Art.drawBackdrop(ctx, eraAssets(era.cur), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
+    } else {
+      if (!eraMixCv) { eraMixCv = document.createElement('canvas'); eraMixCv.width = W; eraMixCv.height = VIEW_H; eraMixCtx = eraMixCv.getContext('2d'); eraMixCtx.imageSmoothingEnabled = false; }
+      Art.drawBackdrop(eraMixCtx, eraAssets(era.prev), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.prev));
+      ctx.drawImage(eraMixCv, 0, 0);
+      ctx.save(); ctx.globalAlpha = clamp(era.t, 0, 1);
+      Art.drawBackdrop(ctx, eraAssets(era.cur), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
+      ctx.restore();
+    }
     renderRoad();
     if (withCars) drawZoneSurface();
     drawMedianRails();
@@ -4229,7 +5009,7 @@
 
     // ---- centre plate: score, stage and position ----
     Art.drawBigText(ctx, pad(Math.min(999999, G.score), 6), 113, 187, 2, LED_GOLD, 'left', 1, '#1c1208');
-    Art.drawText(ctx, G.bonus ? 'BONUS' : G.practice != null ? 'PRACTICE' : 'STG ' + legNo() + '/' + MAIN_STAGE_COUNT, 113, 202, 1, accent, 'left', { shadow: '#0d1820' });
+    Art.drawText(ctx, G.state === 'attract' ? 'DEMO' : G.bonus ? 'BONUS' : G.practice != null ? 'PRACTICE' : 'STG ' + legNo() + '/' + MAIN_STAGE_COUNT, 113, 202, 1, accent, 'left', { shadow: '#0d1820' });
     if (G.rivals.length) {
       const p = G.place;
       const pfill = p === 1 ? '#ffd45c' : p === 2 ? '#cfdbe2' : p === 3 ? '#e09a62' : '#1b2c3a';
@@ -4247,7 +5027,8 @@
     const timeStr = pad(Math.floor(tsec / 60), 2) + "'" + pad(tsec % 60, 2);
     Art.drawBigText(ctx, timeStr, 310, 187, 2, timeCols, 'right', 1, lowTime ? '#2a0e0a' : '#08140c');
     Art.drawText(ctx, 'TIME', 219, 189, 1, lowTime ? (flash ? '#ffb08a' : '#ff7a5c') : '#8fa6b4', 'left');
-    uiStamp(216, 201, 'FREEWAY 19', accent);
+    // Era stamp: the time-travel world of the current section.
+    { const ei = eraInfo(G.era.cur); uiStamp(216, 201, ei.name, ei.col); }
     const cps = G.checkpoints || [];
     const doneN = cps.reduce((n, cp) => n + (cp.done ? 1 : 0), 0);
     const leftN = doneN < cps.length ? 'CP ' + (doneN + 1) + '/' + cps.length : 'FINISH';
@@ -4389,7 +5170,7 @@
 
   function drawHeadlights() {
     if (!G.stage || !NIGHT_STAGES[G.stage.id]) return;
-    if (G.state !== 'playing' && G.state !== 'paused' && G.state !== 'standings' && G.state !== 'gameover' && G.state !== 'win') return;
+    if (G.state !== 'playing' && G.state !== 'attract' && G.state !== 'paused' && G.state !== 'standings' && G.state !== 'gameover' && G.state !== 'win') return;
     const cx = W / 2 + G.steerVis * 4 - camSwayPx(), y0 = 152, y1 = HORIZON_Y - 2;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -4461,7 +5242,7 @@
       name: def.name,
       sub: def.sub + '  -  ' + (def.oncoming ? '2-WAY' : 'ONE-WAY') + '  -  ' + (def.length / 100).toFixed(1) + ' KM',
       meta: info ? (info.name + '  -  ' + info.desc) : 'OPEN ROAD  -  NO SPECIAL HAZARDS',
-      metaR: cps.length + ' CP  -  CP BONUS +' + bonus + ' PTS',
+      metaR: 'START ERA: PRESENT  -  ' + cps.length + ' CP  +' + bonus + ' PTS',
       strip: { stage: G.stageIndex },
       stripRight: def.forks.length + ' FORKS  -  ' + routeCount(def) + ' ROUTES',
       prompt: 'ENTER OR TAP: START RACE', bar: Math.max(0, 1 - G.trackT / 3.0)
@@ -4674,10 +5455,9 @@
     ctx.fillStyle = '#0b1116'; ctx.fillRect(0, 0, W, VIEW_H);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
-    const savedAssets = G.assets;
-    G.assets = Art.buildTitleAssets();
+    // The backdrop is the preview world: the stage, era and segment picked in
+    // STAGE SELECT (G.assets is set there by syncPreviewWorld and update).
     drawWorld(false);
-    G.assets = savedAssets;
     ctx.restore();
     ctx.fillStyle = 'rgba(12,10,34,0.30)'; ctx.fillRect(0, 0, W, VIEW_H);
     ctx.fillStyle = 'rgba(10,10,28,0.36)'; ctx.fillRect(0, 0, W, 72);
@@ -4689,7 +5469,7 @@
     Art.drawBigText(ctx, '2019', 160, 39, 4, rows2019, 'center', 5, '#0c1c34');
     Art.drawText(ctx, '4 MAIN + 4 BONUS  -  60 ROUTES  -  1 FINISH LINE', 160, 68, 1, '#fff0d0', 'center', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     Art.drawText(ctx, 'HI ' + pad(bestScore, 6), 8, 78, 1, '#ffd36a', 'left', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
-    Art.drawText(ctx, 'V3.56', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
+    Art.drawText(ctx, 'V3.60', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     // Accent bars at the sides of the title block.
     ctx.fillStyle = '#ff8a5c'; ctx.fillRect(10, 84, 3, 22); ctx.fillRect(307, 84, 3, 22);
     ctx.fillStyle = '#ffd36a'; ctx.fillRect(15, 92, 2, 14); ctx.fillRect(303, 92, 2, 14);
@@ -4700,6 +5480,17 @@
     const top = 106 + Math.round(Math.sin(G.timeElapsed * 5.5) * 1.4);
     drawShadow(160, top + ch - 1, 43, 4, 0.32);
     ctx.drawImage(car.canvas, Math.round(160 - cw / 2), top, cw, ch);
+
+    // Next stop: the stage and era shown behind the menu (STAGE SELECT sets it).
+    {
+      const d = STAGE_DEFS[clamp(G.preview.stage, 0, STAGE_DEFS.length - 1)], e = eraInfo(G.preview.era);
+      const label = 'NEXT STOP: ' + d.name + ' - ' + e.name;
+      const tw = Art.textWidth(label, 1);
+      const bx = Math.round(160 - tw / 2 - 6), by = 147;
+      ctx.fillStyle = 'rgba(6,14,24,0.84)'; ctx.fillRect(bx, by, tw + 12, 11);
+      ctx.fillStyle = e.col; ctx.fillRect(bx, by, 2, 11);
+      Art.drawText(ctx, label, 160, by + 2, 1, '#fff2d0', 'center', { shadow: '#0d1820' });
+    }
 
     // hint strip above the console
     const blink = Math.floor(G.timeElapsed * 2.4) % 2 === 0;
@@ -4762,44 +5553,164 @@
     }
   }
 
-  // Stage picker: every main stage reached in race mode is listed as practice,
-  // and each cleared main stage unlocks its bonus stage as a full bonus race.
+  // ---------------- stage select ----------------
+  // Every stage is listed on the left (locked stages can be previewed but not
+  // raced). The right side shows how the stage looks: a live preview of the
+  // chosen era and segment (real backdrop, road and car), era chips and the
+  // segment strip (START, FORK nodes with branch names, FINISH).
+  function unlockStageName(i) {
+    const d = STAGE_DEFS[i];
+    if (!d) return '';
+    const src = d.bonus ? STAGE_DEFS[i - MAIN_STAGE_COUNT] : STAGE_DEFS[i - 1];
+    return src ? src.name : '';
+  }
+  function secHeadText(def, sec) {
+    const n = sectionCount(def);
+    return sec <= 0 ? 'START' : sec >= n - 1 ? 'FINISH' : 'FORK ' + sec;
+  }
+  function secTitleText(def, sec) {
+    const n = sectionCount(def);
+    if (sec <= 0) return 'SEGMENT: START';
+    if (sec >= n - 1) return 'SEGMENT: FINISH';
+    return 'FORK ' + sec + ': ' + (def.forkNames[sec - 1] || []).join(' / ');
+  }
+  // Live preview window: the real game renderer draws the previewed world
+  // (skyline, blimps, road, roadside, hazards, traffic and the player's own
+  // car) scaled into the pane.
+  function drawPracticeWorld(x, y, w, h) {
+    if (!G.practiceWorld) return;
+    const sc = Math.min(w / W, h / VIEW_H);
+    const vw = Math.round(W * sc), vh = Math.round(VIEW_H * sc);
+    const ox = x + Math.floor((w - vw) / 2), oy = y + Math.floor((h - vh) / 2);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = '#04090f'; ctx.fillRect(x, y, w, h);
+    ctx.translate(ox, oy); ctx.scale(sc, sc);
+    ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
+    drawWorld(true);
+    drawPlayer();
+    ctx.fillStyle = 'rgba(4,9,16,0.28)'; ctx.fillRect(0, 0, W, 16);
+    ctx.restore();
+  }
   function drawPractice() {
-    const list = practiceList();
+    const idx = clamp(G.pracRow, 0, STAGE_DEFS.length - 1);
+    const def = STAGE_DEFS[idx], n = sectionCount(def);
+    const sec = clamp(G.preview.sec | 0, 0, n - 1);
+    const era = G.preview.era, ei = eraInfo(era);
+    const t = G.timeElapsed, blink = Math.floor(t * 2.6) % 2 === 0;
+    const unlocked = unlockedStages.indexOf(idx) >= 0;
     ctx.fillStyle = '#070f16'; ctx.fillRect(0, 0, W, 224);
     ctx.fillStyle = 'rgba(120,170,200,0.04)';
-    for (let x = 0; x < W; x += 16) ctx.fillRect(x, 0, 8, 160);
+    for (let x = 0; x < W; x += 16) ctx.fillRect(x, 0, 8, 180);
     const rows = ['#fffbe0', '#ffe46a', '#ffc04a', '#f59a38', '#e56c2c', '#d8553a', '#b84434'];
-    Art.drawBigText(ctx, 'STAGE SELECT', 160, 4, 2, rows, 'center', 2, '#2f1c14');
-    Art.drawText(ctx, 'UNLOCKED ' + list.length + ' OF ' + STAGE_DEFS.length, 10, 21, 1, '#9fd0c8', 'left');
-    Art.drawText(ctx, 'LEVEL ' + DIFFS[G.difficulty].name, 310, 21, 1, '#9fd0c8', 'right');
-    ctx.fillStyle = '#ffd36a'; ctx.fillRect(24, 30, 272, 1);
-    // Two columns of slots, read left to right, above the hint strip.
-    for (let i = 0; i < list.length; i++) {
-      const col = i % 2, row = (i / 2) | 0;
-      const x = col === 0 ? 10 : 164, y = 33 + row * 16, w = 146, h = 15;
-      const d = STAGE_DEFS[list[i]], on = i === G.pracRow;
-      if (on) {
-        uiFill(x, y, w, h, 3, '#17304a');
-        ctx.fillStyle = '#ffe07a'; ctx.fillRect(x + 5, y, w - 10, 1);
-        ctx.fillStyle = '#ffd36a'; ctx.fillRect(x + 3, y + 4, 2, 7);
-      } else {
-        uiFill(x, y, w, h, 3, i % 2 ? '#0d1a25' : '#0b1620');
-        ctx.fillStyle = d.accent; ctx.fillRect(x + 3, y + 4, 2, 7);
-      }
-      Art.drawText(ctx, d.name, x + 10, y + 1, 1, on ? '#fff6d8' : '#c8d2d8', 'left');
-      Art.drawText(ctx, d.bonus ? 'BONUS' : 'PRAC', x + w - 5, y + 1, 1, d.bonus ? '#ffd45c' : '#8fa8b4', 'right');
-      Art.drawText(ctx, d.sub, x + 10, y + 8, 1, d.accent, 'left');
-    }
-    ctx.fillStyle = 'rgba(5,12,20,0.94)'; ctx.fillRect(0, 160, W, 20);
-    ctx.fillStyle = '#22384a'; ctx.fillRect(0, 160, W, 1);
-    const idx = list.length ? clamp(G.pracRow, 0, list.length - 1) : -1;
-    const sel = idx >= 0 ? list[idx] : null;
-    ctx.fillStyle = sel != null ? STAGE_DEFS[sel].accent : '#ffd36a'; ctx.fillRect(12, 160, 24, 1);
-    const msg = sel != null ? (STAGE_DEFS[sel].bonus ? 'BONUS RACE' : 'PRACTICE') + ' - ENTER OR TAP TO START   ESC: BACK' : 'ESC: BACK';
-    Art.drawText(ctx, msg, 160, 167, 1, '#d8e8e0', 'center', { shadow: '#0d1820' });
-  }
+    Art.drawBigText(ctx, 'STAGE SELECT', 8, 3, 2, rows, 'left', 2, '#2f1c14');
+    Art.drawText(ctx, 'UNLOCKED ' + practiceList().length + '/' + STAGE_DEFS.length, 312, 4, 1, '#9fd0c8', 'right');
+    Art.drawText(ctx, 'V3.60', 312, 14, 1, '#5f7c8e', 'right');
+    ctx.fillStyle = def.accent; ctx.fillRect(8, 24, 304, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(8, 25, 304, 1);
 
+    // ---- left: stage list (all stages, locked ones marked) ----
+    for (let i = 0; i < STAGE_DEFS.length; i++) {
+      const d = STAGE_DEFS[i], on = i === idx, rowY = PS_LIST_Y + i * PS_ROW_H, h = PS_ROW_H - 1;
+      const open = unlockedStages.indexOf(i) >= 0;
+      if (on) {
+        uiFill(6, rowY, 112, h, 3, '#17304a');
+        ctx.fillStyle = '#ffe07a'; ctx.fillRect(10, rowY, 104, 1);
+        ctx.fillStyle = '#ffd36a'; ctx.fillRect(8, rowY + 3, 2, 6);
+      } else {
+        uiFill(6, rowY, 112, h, 3, i % 2 ? '#0d1a25' : '#0b1620');
+        ctx.fillStyle = d.accent; ctx.fillRect(8, rowY + 3, 2, 6);
+      }
+      Art.drawText(ctx, d.name, 13, rowY + 3, 1, on ? '#fff6d8' : (open ? '#c8d2d8' : '#7f93a2'), 'left', { shadow: '#0d1820' });
+      const tag = d.bonus ? (open ? 'BONUS' : 'LOCKED') : (open ? 'PRAC' : 'LOCKED');
+      Art.microText(ctx, tag, 114, rowY + 4, 1, open ? (d.bonus ? '#ffd45c' : '#8fa8b4') : '#5f7280', 'right');
+    }
+
+    // ---- right: live preview of the chosen stage, era and segment ----
+    uiBox(PS_PANE_X, PS_PANE_Y, PS_PANE_W, PS_PANE_H, { cut: 3, line: '#2c4a5e', fill: '#04090f' });
+    drawPracticeWorld(PS_PANE_X + 2, PS_PANE_Y + 2, PS_PANE_W - 4, PS_PANE_H - 4);
+    {
+      // corner tags: era at the left, segment at the right
+      const tag = ei.name, tw = Art.microWidth(tag, 1) + 8;
+      ctx.fillStyle = 'rgba(4,10,16,0.86)'; ctx.fillRect(PS_PANE_X + 4, PS_PANE_Y + 4, tw, 9);
+      ctx.fillStyle = ei.col; ctx.fillRect(PS_PANE_X + 4, PS_PANE_Y + 4, 2, 9);
+      Art.microText(ctx, tag, PS_PANE_X + 9, PS_PANE_Y + 6, 1, ei.col, 'left');
+      const sTag = secHeadText(def, sec), sw = Art.microWidth(sTag, 1) + 8;
+      ctx.fillStyle = 'rgba(4,10,16,0.86)'; ctx.fillRect(PS_PANE_X + PS_PANE_W - sw - 4, PS_PANE_Y + 4, sw, 9);
+      Art.microText(ctx, sTag, PS_PANE_X + PS_PANE_W - sw - 1, PS_PANE_Y + 6, 1, '#e8f2f6', 'right');
+      if (!unlocked) {
+        const lw = Art.textWidth('LOCKED', 1) + 10;
+        ctx.fillStyle = 'rgba(6,10,16,0.84)'; ctx.fillRect(Math.round(PS_PANE_X + PS_PANE_W / 2 - lw / 2), PS_PANE_Y + 18, lw, 11);
+        Art.drawText(ctx, 'LOCKED', PS_PANE_X + PS_PANE_W / 2, PS_PANE_Y + 20, 1, '#ff9a62', 'center');
+      }
+    }
+    // ---- era chips: PAST | PRESENT | GOOD FUTURE | BAD FUTURE ----
+    for (let k = 0; k < ERAS.length; k++) {
+      const e = ERAS[k], cx = PS_PANE_X + k * 48, on = e.id === era;
+      uiBox(cx, PS_ERA_Y, 45, PS_ERA_H, { cut: 2, line: on ? e.col : '#254052', fill: on ? '#15304a' : 'rgba(8,18,28,0.9)' });
+      if (on) { ctx.fillStyle = e.col; ctx.fillRect(cx + 4, PS_ERA_Y, 37, 1); }
+      Art.microText(ctx, e.name, cx + 23, PS_ERA_Y + 3, 1, on ? '#fff6dc' : '#8fa8b8', 'center');
+    }
+
+    // ---- segment strip: START, FORK nodes with branch names, FINISH ----
+    {
+      const strip = segStripData(idx), rs = segNodeRects(n);
+      for (let k = 0; k < n; k++) {
+        const nd = rs[k], on = k === sec, acc = def.accent, cx = nd.x + nd.w / 2;
+        uiBox(nd.x, PS_SEG_Y, nd.w, PS_SEG_H, { cut: 2, line: on ? acc : '#22394a', fill: on ? 'rgba(17,38,56,0.96)' : 'rgba(8,18,28,0.94)' });
+        ctx.fillStyle = on ? acc : '#2e4a5e'; ctx.fillRect(nd.x + 3, PS_SEG_Y, nd.w - 6, 1);
+        const head = k === 0 ? 'START' : k === n - 1 ? 'FINISH' : 'FORK ' + k;
+        Art.fitText(ctx, head, cx, PS_SEG_Y + 6, nd.w - 2, on ? '#fff6dc' : (k === 0 || k === n - 1 ? '#ffd36a' : acc), 'center', { maxH: 7 });
+        const br = strip[k].branches;
+        if (br.length) {
+          for (let b = 0; b < br.length && b < 3; b++) {
+            Art.fitText(ctx, br[b], cx, PS_SEG_Y + 13 + b * 5, nd.w - 2, on ? '#ffe9b8' : '#c8d2d8', 'center', { maxH: 5 });
+          }
+        } else if (k === 0) {
+          Art.microText(ctx, 'GO', cx, PS_SEG_Y + 15, 1, on ? '#8fe08a' : '#5f8a78', 'center');
+        } else {
+          const fx = Math.round(cx - 6), fy = PS_SEG_Y + 13;
+          for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) { ctx.fillStyle = (a + b) % 2 ? '#ffffff' : '#12181e'; ctx.fillRect(fx + a * 3, fy + b * 3, 3, 3); }
+        }
+        if (k < n - 1) { ctx.fillStyle = on ? acc : '#3d5a70'; ctx.fillRect(nd.x + nd.w, PS_SEG_Y + 12, PS_NODE_GAP, 1); }
+      }
+    }
+
+    // ---- console: stage name, lock state and key hints ----
+    dashBase();
+    Art.drawText(ctx, def.name, 10, 184, 2, '#fff6dc', 'left', { shadow: '#0d1820' });
+    Art.drawText(ctx, def.sub, 10, 201, 1, def.accent, 'left', { shadow: '#0d1820' });
+    Art.microText(ctx, def.forks.length + ' FORKS - ' + routeCount(def) + ' ROUTES - ' + (def.length / 100).toFixed(1) + ' KM', 10, 211, 1, '#8fa8b8', 'left');
+    if (!unlocked) {
+      const locked = G.selLockT > 0;
+      Art.drawText(ctx, 'LOCKED', 310, 186, 1, locked ? (blink ? '#ff9a62' : '#ffd45c') : '#c97a5a', 'right', { shadow: '#0d1820' });
+      Art.fitText(ctx, 'CLEAR ' + unlockStageName(idx) + ' FIRST', 310, 199.5, 164, '#ffe0b0', 'right', { maxH: 7 });
+      Art.microText(ctx, 'PREVIEW ONLY - NOT OPEN YET', 310, 208, 1, '#8fa8b8', 'right');
+    } else {
+      Art.drawText(ctx, ei.name, 310, 186, 1, ei.col, 'right', { shadow: '#0d1820' });
+      Art.fitText(ctx, secTitleText(def, sec), 310, 199.5, 164, '#e8f2f6', 'right', { maxH: 7 });
+      Art.microText(ctx, (def.bonus ? 'BONUS RACE' : 'PRACTICE RUN') + ' - TIME ATTACK', 310, 208, 1, '#8fa8b8', 'right');
+    }
+    Art.microText(ctx, 'UP/DOWN: STAGE   LEFT/RIGHT: ERA   TAB: SEGMENT   ENTER: RACE   ESC: BACK', 160, 217, 1, unlocked ? (blink ? '#fff0c0' : '#c9d8de') : '#9fb2be', 'center');
+  }
+  // Attract mode overlay: the demo race runs under this banner until the
+  // player presses START (or ENTER, or taps).
+  function drawAttractOverlay() {
+    const t = G.timeElapsed, blink = Math.floor(t * 2.2) % 2 === 0;
+    const d = G.stage, e = eraInfo(G.era.cur);
+    const top = 'DEMO RACE: ' + d.name + ' - ' + e.name;
+    const tw = Art.textWidth(top, 1) + 12, tx = Math.round(160 - tw / 2);
+    ctx.fillStyle = 'rgba(5,10,18,0.74)'; ctx.fillRect(tx, 5, tw, 11);
+    ctx.fillStyle = e.col; ctx.fillRect(tx, 5, 2, 11);
+    Art.drawText(ctx, top, 160, 7, 1, '#fff2d0', 'center', { shadow: '#0d1820' });
+    // PRESS START banner over the sky, with an accent underline
+    ctx.fillStyle = 'rgba(4,9,16,0.80)'; ctx.fillRect(0, 22, W, 27);
+    ctx.fillStyle = e.col; ctx.fillRect(0, 22, W, 1); ctx.fillRect(0, 48, W, 1);
+    const rowsOn = ['#fffdf0', '#fff2b0', '#ffe07a', '#ffc04a', '#f59a38', '#e56c2c', '#d8553a'];
+    const rowsOff = ['#ffe9b0', '#ffe08a', '#f4c24e', '#e8a83a', '#d88a2c', '#c86a24', '#b8502c'];
+    Art.drawBigText(ctx, 'PRESS START', 160, 28, 2, blink ? rowsOn : rowsOff, 'center', 1, '#2a1030');
+  }
+  // Options panel: volume, screen shake, reduced flashing, gearbox and radio.
   // Options panel: volume, screen shake, reduced flashing, gearbox and radio.
   function drawOptions() {
     ctx.fillStyle = '#070f16'; ctx.fillRect(0, 0, W, 224);
@@ -5122,13 +6033,14 @@
     if (stormA > 0.02 && G.state !== 'paused') drawLightning(t, stormA, G.state === 'playing');
   }
 
-  // Film-shader pass: a soft half-res bloom
+  // Film-shader pass: a gentle half-res bloom
   // screen-blended over the frame, a warm-top / cool-bottom colour grade, live
   // film grain from three noise tiles, and a soft tube vignette. Sun, lamps
-  // and lit windows glow a little and the pixel art gets a light 35 mm finish
-  // without blurring the sprite edges. While racing it reacts to the throttle:
-  // bloom, grain, vignette, scan rays and a light sweep grow with speed and
-  // acceleration, so the screen lifts when the car is pushed hard.
+  // and lit windows glow a little and the pixel art gets a light 35 mm finish.
+  // The layers stay light so sprite edges, text and far traffic keep their
+  // contrast and clarity on every screen. While racing it reacts to the
+  // throttle: bloom, grain, vignette, scan rays and a light sweep grow with
+  // speed and acceleration, so the screen lifts when the car is pushed hard.
   let filmA = null, filmB = null, filmGrain = [], filmGrade = null, filmVig = null, filmSpeedVig = null;
   function initFilm() {
     if (filmA) return;
@@ -5145,17 +6057,17 @@
       filmGrain.push(ctx.createPattern(g, 'repeat'));
     }
     filmGrade = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
-    filmGrade.addColorStop(0, 'rgba(255,168,84,0.34)');
-    filmGrade.addColorStop(0.52, 'rgba(255,226,182,0.08)');
-    filmGrade.addColorStop(1, 'rgba(18,40,106,0.40)');
+    filmGrade.addColorStop(0, 'rgba(255,168,84,0.20)');
+    filmGrade.addColorStop(0.52, 'rgba(255,226,182,0.045)');
+    filmGrade.addColorStop(1, 'rgba(18,40,106,0.24)');
     filmVig = ctx.createRadialGradient(160, 108, 68, 160, 112, 200);
     filmVig.addColorStop(0, 'rgba(4,8,18,0)');
-    filmVig.addColorStop(0.70, 'rgba(4,8,18,0.08)');
-    filmVig.addColorStop(1, 'rgba(3,6,14,0.40)');
+    filmVig.addColorStop(0.70, 'rgba(4,8,18,0.035)');
+    filmVig.addColorStop(1, 'rgba(3,6,14,0.24)');
     filmSpeedVig = ctx.createRadialGradient(160, 100, 78, 160, 104, 200);
     filmSpeedVig.addColorStop(0, 'rgba(6,10,22,0)');
     filmSpeedVig.addColorStop(0.60, 'rgba(6,10,22,0)');
-    filmSpeedVig.addColorStop(1, 'rgba(6,10,22,0.62)');
+    filmSpeedVig.addColorStop(1, 'rgba(6,10,22,0.46)');
   }
   // Scan rays: soft light beams fanning up from the horizon point, like sun
   // rays through haze. They lengthen and brighten with speed and acceleration.
@@ -5174,7 +6086,7 @@
       const wd = 0.03 + 0.017 * ((i + 1) % 3);
       const x1 = cx + Math.cos(a - wd) * len, y1 = cy + Math.sin(a - wd) * len * 0.9;
       const x2 = cx + Math.cos(a + wd) * len, y2 = cy + Math.sin(a + wd) * len * 0.9;
-      ctx.globalAlpha = clamp((0.05 + 0.13 * k * fl) * (0.7 + 0.3 * fl), 0, 0.28);
+      ctx.globalAlpha = clamp((0.03 + 0.075 * k * fl) * (0.7 + 0.3 * fl), 0, 0.16);
       ctx.fillStyle = i % 3 === 0 ? '#fff3d2' : i % 3 === 1 ? '#c7e8ff' : '#ffe2ae';
       ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
     }
@@ -5199,7 +6111,7 @@
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = 0.22 + 0.10 * dyn;
+    ctx.globalAlpha = 0.10 + 0.06 * dyn;
     ctx.drawImage(filmA, 0, 0, 80, 56, 0, 0, W, H);
     ctx.restore();
     // scan rays and a slow slanted light sweep, both lifted by the throttle
@@ -5209,7 +6121,7 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
     ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = 'rgba(255,244,214,' + (0.026 + 0.04 * dyn).toFixed(3) + ')';
+    ctx.fillStyle = 'rgba(255,244,214,' + (0.018 + 0.025 * dyn).toFixed(3) + ')';
     ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx + 40, 0); ctx.lineTo(bx + 40 - 96, VIEW_H); ctx.lineTo(bx - 96, VIEW_H); ctx.closePath(); ctx.fill();
     ctx.restore();
     // colour grade: warm light top, cool shadow bottom, soft-light blend
@@ -5219,14 +6131,14 @@
     ctx.restore();
     // film grain: steps every frame when pushing hard, else every other frame
     ctx.save();
-    ctx.globalAlpha = 0.44 + 0.08 * dyn;
+    ctx.globalAlpha = 0.20 + 0.05 * dyn;
     ctx.fillStyle = filmGrain[(G.frame >> (dyn > 0.6 ? 0 : 1)) % 3]; ctx.fillRect(0, 0, W, H);
     ctx.restore();
     // soft tube vignette, with an extra ring of speed vignette under throttle
     ctx.fillStyle = filmVig; ctx.fillRect(0, 0, W, H);
     if (dyn > 0.02) {
       ctx.save();
-      ctx.globalAlpha = clamp(0.34 * dyn, 0, 0.5);
+      ctx.globalAlpha = clamp(0.20 * dyn, 0, 0.32);
       ctx.fillStyle = filmSpeedVig; ctx.fillRect(0, 0, W, H);
       ctx.restore();
     }
@@ -5322,11 +6234,18 @@
       ctx.fillStyle = '#fff6e0'; ctx.fillRect(0, 0, W, VIEW_H);
       ctx.globalAlpha = 1;
     }
+    // Time travel flash: a short white pulse when the world jumps era.
+    if (G.state === 'playing' && G.eraFlash > 0) {
+      ctx.globalAlpha = clamp(G.eraFlash / 0.7, 0, 1) * (SETTINGS.flash ? 0.55 : 0.22);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.globalAlpha = 1;
+    }
     drawMessage();
     drawStageIntro();
     drawForkPrompt();
     drawRaceInfo();
     drawHUD();
+    if (G.state === 'attract') drawAttractOverlay();
 
     if (G.state === 'track') drawTrackSheet();
     else if (G.state === 'standings') drawStandings();
@@ -5336,7 +6255,7 @@
     else if (G.state === 'paused') drawPause();
 
     drawFilmPass();
-    const live = G.state === 'playing';
+    const live = G.state === 'playing' || G.state === 'attract';
     audio.updateEngine(G.speed / MAX_SPEED, G.turboActive, G.offRoad && G.speed > 500, live);
     audio.updateSiren(live ? G.siren : 0, G.timeElapsed);
     audio.updateAmbience(weatherLayers(), live, G.timeElapsed);
@@ -5356,14 +6275,20 @@
     let steps = 0;
     while (G.acc >= STEP && steps < 5) {
       update(STEP);
+      // The attract demo runs at double speed: two sim steps per frame.
+      if (G.state === 'attract') update(STEP);
       G.acc -= STEP;
       steps++;
     }
     if (G.acc > STEP) G.acc = 0;
     render();
+    present();
     requestAnimationFrame(frame);
   }
 
+  fitCanvas();
+  window.addEventListener('resize', fitCanvas);
+  if (window.ResizeObserver) { try { new ResizeObserver(fitCanvas).observe(canvas); } catch (e) { /* size checks fall back to resize */ } }
   applyOptions();
   initAttract();
   // Small read-only state hook for smoke checks (no cheats or shortcuts).
@@ -5409,7 +6334,18 @@
     get zones() { return G.zones.length; },
     get practice() { return G.practice; },
     get opt() { return { music: SETTINGS.music, sfx: SETTINGS.sfx, shake: SETTINGS.shake, flash: SETTINGS.flash, gearbox: SETTINGS.gearbox, radio: SETTINGS.radio }; },
-    get unlocked() { return practiceList(); }
+    get unlocked() { return practiceList(); },
+    get era() { return G.era.cur; },
+    get eras() { return G.eras.slice(); },
+    get secIdx() { return G.secIdx; },
+    get flux() { return Math.round(G.secFlux); },
+    get preview() { return { stage: G.preview.stage, era: G.preview.era, sec: G.preview.sec }; },
+    get pracRow() { return G.pracRow; },
+    get attr() { return G.attr ? { lane: G.attr.lane } : null; },
+    get worldKey() { return G.worldsKey; },
+    get lockT() { return G.selLockT; },
+    get crashes() { return G.runStats.crashes; },
+    get stageT() { return G.stageT; }
   };
   requestAnimationFrame(frame);
 })();
