@@ -3,7 +3,7 @@
 A 16-bit highway racer that runs in the browser. No libraries, no build step.
 All art, code and music are made in code.
 
-Current version: **V3.56**
+Current version: **V3.60**
 
 ## Play
 
