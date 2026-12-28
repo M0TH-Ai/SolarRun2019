@@ -132,15 +132,15 @@
   const ERAS = [
     { id: 'past', name: 'PAST', col: '#ffb46a' },
     { id: 'present', name: 'PRESENT', col: '#ffd36a' },
-    { id: 'good', name: 'GOOD FUTURE', col: '#7fe8d8' },
+    { id: 'good', name: 'GOOD FUTURE', col: '#7fe8a0' },
     { id: 'bad', name: 'BAD FUTURE', col: '#ff6a6a' }
   ];
   function eraIndex(id) { for (let i = 0; i < ERAS.length; i++) if (ERAS[i].id === id) return i; return 1; }
   function eraInfo(id) { return ERAS[eraIndex(id)]; }
   // ---------------- era ground palettes ----------------
   // The skyline and sky change with the era; the ground and water are tinted
-  // to match, so a BAD FUTURE road sits on dead earth and a PAST road on dusty
-  // ground. basePalette keeps the authored palette of each stage.
+  // to match, so a BAD FUTURE road sits on night-blue ground and a PAST road on
+  // dusty ground. basePalette keeps the authored palette of each stage.
   function eraMixCol(hex, f, sat, tr, tg, tb, amt) {
     const n = parseInt(String(hex).slice(1), 16);
     let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
@@ -152,6 +152,19 @@
     b = Math.max(0, Math.min(255, Math.round(b * f)));
     return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
   }
+  // Per-stage ground tints per era. [light factor, saturation, tint r/g/b, tint amount]
+  // so a BAD FUTURE road in the desert is rust, the refinery port is olive and
+  // the storm coast is cold teal, and every GOOD FUTURE road takes its own light.
+  const ERA_TINT = {
+    coralbay:      { past: [1.0, 0.88, 236, 200, 128, 0.22], good: [1.08, 1.16, 206, 250, 186, 0.10], bad: [0.60, 0.55, 40, 34, 120, 0.56] },
+    coast:      { past: [1.0, 0.90, 244, 180, 112, 0.28], good: [1.08, 1.10, 255, 214, 150, 0.16], bad: [0.60, 0.60, 70, 28, 104, 0.52] },
+    skyway:     { past: [0.92, 0.82, 120, 120, 190, 0.34], good: [1.04, 1.10, 190, 240, 250, 0.12], bad: [0.58, 0.50, 34, 32, 112, 0.58] },
+    paradox:    { past: [0.98, 0.86, 226, 170, 130, 0.26], good: [1.08, 1.12, 255, 236, 170, 0.16], bad: [0.58, 0.62, 54, 30, 116, 0.55] },
+    mesa:       { past: [1.0, 0.86, 236, 176, 108, 0.30], good: [1.08, 1.06, 255, 226, 140, 0.16], bad: [0.66, 0.56, 118, 54, 40, 0.50] },
+    harbor:     { past: [1.0, 0.86, 236, 190, 118, 0.26], good: [1.06, 1.08, 255, 204, 170, 0.14], bad: [0.58, 0.52, 58, 70, 48, 0.55] },
+    ridge:      { past: [0.98, 0.86, 220, 182, 130, 0.24], good: [1.06, 1.10, 214, 244, 255, 0.16], bad: [0.66, 0.48, 86, 58, 118, 0.48] },
+    stormcoast: { past: [0.90, 0.78, 150, 160, 190, 0.26], good: [1.08, 1.16, 200, 250, 196, 0.12], bad: [0.58, 0.54, 28, 74, 88, 0.55] }
+  };
   const eraPalCache = {};
   function eraPalette(def, era) {
     const base = def.basePalette || def.palette;
@@ -160,7 +173,8 @@
     if (eraPalCache[k]) return eraPalCache[k];
     const P = Object.assign({}, base);
     // [light factor, saturation, tint r/g/b, tint amount]
-    const gs = era === 'bad' ? [0.58, 0.42, 168, 82, 48, 0.5] : era === 'past' ? [1.0, 0.86, 236, 190, 118, 0.26] : [1.08, 1.12, 196, 252, 226, 0.09];
+    const tint = ERA_TINT[(def.world && def.world.art) || 'coralbay'] || ERA_TINT.coralbay;
+    const gs = tint[era] || (era === 'bad' ? [0.62, 0.52, 44, 34, 122, 0.56] : era === 'past' ? [1.0, 0.86, 236, 190, 118, 0.26] : [1.08, 1.16, 206, 250, 186, 0.10]);
     for (const key of ['groundLight', 'groundDark', 'water', 'waterDark']) {
       if (P[key]) P[key] = eraMixCol(P[key], gs[0], gs[1], gs[2], gs[3], gs[4], gs[5]);
     }
@@ -187,8 +201,8 @@
   // start, branch and finish pieces.
   const STAGE_DEFS = [
     {
-      id: 'tokyo', name: 'CORAL BAY 19', sub: 'INTERSTATE', theme: 0, track: 1, lanes: 5, oncoming: true, startX: 0.55,
-      accent: '#f0b24a', world: { art: 'tokyo', weather: ['clear', 'clear', 'clear', 'fog', 'leaves'] },
+      id: 'coralbay', name: 'CORAL BAY 19', sub: 'INTERSTATE', theme: 0, track: 1, lanes: 5, oncoming: true, startX: 0.55,
+      accent: '#f0b24a', world: { art: 'coralbay', weather: ['clear', 'clear', 'clear', 'fog', 'leaves'] },
       traffic: { density: 0.95, fast: 1.0, slow: 1.0 }, rule: null,
       length: 24600, forks: [2, 2], forkNames: [['BAY LOOP', 'SKY BRIDGE'], ['HARBOR', 'CANAL']],
       recipes: [0, 4, 7, 5, 3, 6], finishRecipe: 0,
@@ -204,8 +218,8 @@
       palette: { groundLight: '#9a8c50', groundDark: '#8a7c46', roadLight: '#4d525b', roadDark: '#42474f', rumbleLight: '#cf4a3a', rumbleDark: '#f4e8cc', laneLight: '#f4e8cc', laneDark: '#d6c8a8', base: '#2a7a92', water: '#2f7f95', waterDark: '#267086', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#2f3338', rampRumbleDark: '#e8b63e', rampLane: '#f4ecd4' }
     },
     {
-      id: 'skyway', name: 'SKYWAY 19', sub: 'NIGHT INTERSTATE', theme: 2, track: 3, lanes: 5, oncoming: true, startX: 0.55,
-      accent: '#7fc8bc', world: { art: 'skyway', weather: ['rain', 'rain', 'fog', 'clear', ['rain', 'storm']] },
+      id: 'skyway', name: 'SKYWAY 19', sub: 'HARBOR SKYWAY', theme: 2, track: 3, lanes: 5, oncoming: true, startX: 0.55,
+      accent: '#7fc8bc', world: { art: 'skyway', weather: ['clear', 'rain', 'fog', ['clear', 'rain'], 'clear'] },
       traffic: { density: 0.95, fast: 1.15, slow: 1.0 }, rule: 'night',
       length: 25000, forks: [2, 2, 2], forkNames: [['LOWER DECK', 'UPPER DECK'], ['EAST LOOP', 'WEST LOOP'], ['TUNNEL', 'RIVER']],
       recipes: [5, 6, 0, 3, 4, 7], finishRecipe: 5,
@@ -213,7 +227,7 @@
     },
     {
       id: 'paradox', name: 'PARADOX CITY', sub: 'FINAL HORIZON', theme: 3, track: 4, oncoming: false, startX: -0.275,
-      accent: '#ffb347', world: { art: 'paradox', weather: ['fog', 'clear', 'fog', 'rain', ['clear', 'fog']] },
+      accent: '#ffb347', world: { art: 'paradox', weather: ['clear', 'fog', ['clear', 'storm'], 'rain', 'fog'] },
       traffic: { density: 1.0, fast: 1.1, slow: 0.95 }, rule: 'storm',
       length: 25200, forks: [3, 2, 2], forkNames: [['CLOCKWORK', 'MIDTOWN', 'STAR GATE'], ['ECHO ROAD', 'SKY RING'], ['TIME CORE', 'OLD WORLD']],
       recipes: [6, 5, 4, 0, 3, 1, 7], finishRecipe: 6,
@@ -233,7 +247,7 @@
     {
       id: 'harbor', name: 'DUSK HARBOR', sub: 'TWILIGHT DOCKS', theme: 5, track: 6, lanes: 4, oncoming: false, startX: -0.275, bonus: true,
       coast: { side: 1, sandLight: '#b9aa8a', sandDark: '#a19070', foam: '#dfeaf0' },
-      accent: '#7fc4ff', world: { art: 'harbor', weather: ['fog', 'clear', ['clear', 'fog'], 'fog', 'rain'] },
+      accent: '#7fc4ff', world: { art: 'harbor', weather: ['clear', 'rain', ['clear', 'leaves'], 'fog', 'clear'] },
       traffic: { density: 0.95, fast: 1.05, slow: 1.0 }, rule: 'night',
       length: 22600, forks: [3, 2], forkNames: [['QUAY', 'WAREHOUSE', 'BEACON'], ['PIER', 'CANAL']],
       recipes: [3, 5, 2, 7, 0, 1, 4], finishRecipe: 3,
@@ -250,7 +264,7 @@
     {
       id: 'stormcoast', name: 'STORM COAST', sub: 'THUNDER BAY LHD', theme: 7, track: 8, lanes: 5, oncoming: true, leftHand: true, startX: -0.55, bonus: true,
       coast: { side: 1, sandLight: '#c2bda6', sandDark: '#a9a48c', foam: '#e8f2f4' },
-      accent: '#9fe8ff', world: { art: 'stormcoast', weather: ['storm', 'storm', ['storm', 'rain'], 'rain', 'storm'] },
+      accent: '#9fe8ff', world: { art: 'stormcoast', weather: ['storm', 'storm', 'rain', ['clear', 'storm'], 'fog'] },
       traffic: { density: 1.0, fast: 1.05, slow: 1.0 }, rule: 'storm',
       length: 23000, forks: [3, 2, 2], forkNames: [['CLIFF WAY', 'BEACH', 'BEACON'], ['PIER', 'BAY'], ['STORM GATE', 'HARBOR']],
       recipes: [7, 2, 5, 3, 6, 0, 4], finishRecipe: 7,
@@ -351,36 +365,36 @@
   // Each stage runs its own road recipe: [enter, hold, leave, curve, height].
   // Different mixes of sweepers, switchbacks and crests keep the stages apart.
   const STAGE_PATTERNS = [
-    // 0 CORAL BAY 19: long interstate sweepers over small rises
+    // 0 INTERSTATE SWEEPERS: long sweepers over small rises (CORAL BAY 19)
     [[58, 80, 58, 0, 0], [48, 85, 48, 2.6, 26], [42, 70, 42, -3.0, -10], [34, 58, 34, -3.4, 8], [34, 58, 34, 3.4, 26], [40, 68, 40, 0, -28], [34, 60, 34, 2.2, -22]],
-    // 1 SUNSET COAST: rolling seaside hills and soft S-bends
+    // 1 COAST HILLS: rolling seaside hills and soft S-bends (SUNSET COAST)
     [[72, 72, 72, 0, 0], [52, 96, 52, 2.2, 24], [46, 82, 46, -2.8, -22], [56, 66, 56, 1.6, 28], [44, 84, 44, -2.4, -12], [42, 72, 42, 2.0, -18]],
-    // 2 RED MESA: tight canyon switchbacks and steep shelves
+    // 2 CANYON SWITCHBACKS: tight bends and steep shelves (RED MESA)
     [[46, 56, 46, 0, 0], [26, 56, 26, 3.8, 30], [20, 40, 20, -4.4, 0], [24, 50, 24, 3.0, -30], [28, 52, 28, -3.6, 18], [16, 36, 16, 0, -18], [30, 60, 30, 2.6, 0]],
-    // 3 DUSK HARBOR: flat dockside straight, lazy left-right sweepers and a rise
+    // 3 DOCKSIDE SWEEPERS: flat straight, lazy left-right bends and a rise (DUSK HARBOR)
     [[80, 90, 80, 0, 0], [60, 108, 60, 2.4, 22], [50, 88, 50, -2.8, -24], [48, 84, 48, 0, 30], [40, 74, 40, 2.2, -16], [52, 90, 52, -2.2, -12]],
-    // 4 GOLD RIDGE: blind crests and quick left-right flicks
+    // 4 RIDGE CRESTS: blind crests and quick left-right flicks (GOLD RIDGE)
     [[56, 70, 56, 0, 0], [38, 78, 38, 2.6, 34], [30, 56, 30, -3.2, -26], [46, 80, 46, 2.4, 30], [32, 60, 32, -2.8, -22], [36, 64, 36, 3.0, -16]],
-    // 5 SKYWAY 19: fast night sweepers with cambered dips
+    // 5 NIGHT SWEEPERS: fast bends with cambered dips (SKYWAY 19)
     [[50, 60, 50, 0, 0], [30, 54, 30, 3.6, 28], [24, 46, 24, -4.0, -12], [28, 56, 28, 3.2, -28], [38, 68, 38, -3.4, 20], [22, 44, 22, 0, -8], [34, 62, 34, -2.7, 0]],
-    // 6 NEON DISTRICT: tight city blocks with square 90-degree sweeper corners
+    // 6 CITY CORNERS: tight blocks with square 90-degree sweeper corners (PARADOX CITY)
     [[38, 46, 38, 0, 0], [18, 42, 18, 4.2, 12], [22, 50, 22, -3.8, -14], [16, 36, 16, 3.6, 10], [28, 58, 28, -3.0, 16], [16, 34, 16, 2.8, -8]],
-    // 7 STORM COAST: long rolling coastal sweepers and a sudden crest dip
+    // 7 COASTAL ROLLERS: long rolling sweepers and a sudden crest dip (STORM COAST)
     [[50, 62, 50, 0, 0], [28, 58, 28, 3.0, 30], [24, 48, 24, -3.8, -22], [30, 60, 30, 3.4, 26], [22, 44, 22, -3.0, -16], [34, 64, 34, 2.6, 12]]
   ];
 
-  // Roadside themes for the four stages (0 CORAL BAY 19, 1 SUNSET COAST,
-  // 2 SKYWAY 19, 3 PARADOX CITY).
+  // Roadside themes, one per stage in STAGE_DEFS order:
+  // main stage themes (0 CORAL BAY 19, 1 SUNSET COAST, 2 SKYWAY 19, 3 PARADOX CITY)
+  // and bonus stage themes (4 RED MESA, 5 DUSK HARBOR, 6 GOLD RIDGE, 7 STORM COAST).
   // Every stage billboard list is eight boards long and carries several
   // FREEWAY boards (north, south, east, west, exit, next exit), so roadside
   // boards change from one to the next along the whole route.
   const THEMES = [
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billTOKYO', 'billINTERSTATE', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyE', 'billFwyExit', 'billFwyNext'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryTokyo', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billCORAL', 'billINTERSTATE', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyE', 'billFwyExit', 'billFwyNext'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryCoral', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
     { lamps: ['lampSodium', 'lampWarm'], lampEvery: 34, billEvery: 58, bills: ['billCOAST', 'billROUTE19', 'billSUNSET', 'billSERVICE', 'billFwyS', 'billFwyE', 'billLIMIT', 'billFwyNext'], props: ['palm', 'palmWarm', 'treeLight', 'rockSand'], arches: { every: 430, start: 170, keys: ['gantryCoast', 'gantryVsl', 'gantryRoute19', 'gantryVsl'] } },
     { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE', 'billFwyS', 'billFwyW', 'billFwyNext', 'billFwyExit'], props: ['pylonSteel', 'treeDark', 'pylonStriped', 'pylonConcrete'], arches: { every: 220, start: 130, keys: ['gantrySkyway', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantrySkywayB', 'gantryTwoWay'] } },
     { lamps: ['lampCool', 'lampSodium'], lampEvery: 22, billEvery: 48, bills: ['billPARADOX', 'billTIME', 'billSERVICE', 'billLIMIT', 'billFwyE', 'billFwyW', 'billFwyExit', 'billFwyS'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 220, start: 130, keys: ['gantryParadox', 'gantryVsl', 'gantryParadoxB', 'gantryVsl', 'gantryI19', 'gantryParadox'] } },
-    // Bonus themes (4 RED MESA, 5 DUSK HARBOR, 6 GOLD RIDGE, 7 STORM COAST).
-    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyExit', 'billTOKYO', 'billFwyNext'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
+    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyExit', 'billCORAL', 'billFwyNext'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
     { lamps: ['lampCool', 'lampSodium'], lampEvery: 26, billEvery: 58, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE', 'billFwyW', 'billFwyNext', 'billFwyExit', 'billFwyS'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 250, start: 140, keys: ['gantryHarbor', 'gantryVsl', 'gantryI19', 'gantryVsl', 'gantryHarborB'] } },
     { lamps: ['lampWarm', 'lampSodium'], lampEvery: 32, billEvery: 60, bills: ['billROUTE19', 'billCOAST', 'billSUNSET', 'billLIMIT', 'billFwyE', 'billFwyNext', 'billFwyS', 'billSERVICE'], props: ['tree', 'treeDark', 'treeLight', 'rockSand'], arches: { every: 420, start: 170, keys: ['gantryRidge', 'gantryVsl', 'gantryRidgeB', 'gantryVsl'] } },
     { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billCOAST', 'billINTERSTATE', 'billSERVICE', 'billFwyS', 'billFwyW', 'billFwyExit', 'billFwyNext'], props: ['palm', 'palmWarm', 'pylonSteel', 'rockSand'], arches: { every: 280, start: 150, keys: ['gantryStorm', 'gantryVsl', 'gantryStormB', 'gantryVsl'] } }
@@ -1169,7 +1183,10 @@
       if (zn.type === 'cones') {
         addZoneSprite(zn.z0 - 6000, 'signClosed', lx, 0.62);
         let k2 = 0;
-        for (let z = zn.z0 + 120; z < zn.z1; z += 220, k2++) addZoneSprite(z, 'cone', lx + (k2 % 2 ? 0.035 : -0.035), 0.105);
+        for (let z = zn.z0 + 120; z < zn.z1; z += 220, k2++) {
+          if (zn.down && zn.down.indexOf(z) >= 0) continue;
+          addZoneSprite(z, 'cone', lx + (k2 % 2 ? 0.035 : -0.035), 0.105);
+        }
       } else if (zn.log) addZoneSprite(zn.z0 - 150, 'logRamp', lx + (zn.lanes.length > 1 ? spec.laneW * 0.5 : 0), 0.62);
     }
     for (const p of G.pickups) {
@@ -1343,7 +1360,7 @@
     position: 0, playerX: 0, speed: 0, time: START_TIME, score: 0,
     timeElapsed: 0, goT: 0, lastWarnSec: -1,
     turboCharge: 0, turboPrime: 0, turboActive: false, turboFlash: 0,
-    crash: 0, crashMax: 0.9, spinDir: 1, grace: 0,
+    crash: 0, crashMax: 0.9, spinDir: 1, grace: 0, coneSlow: 0,
     jumpH: 0, jumpVy: 0, jumpActive: false, lastRampId: -1,
     fadeT: 0, forkZ: 1e9, interZ: 1e9, finishZ: 1e9,
     plan: null, routeMeta: null, oncomingCut: false, continues: 0, gearLow: false, weather: 'clear',
@@ -1352,7 +1369,7 @@
     starts: 0, endingT: 0, endingStarted: false, newRecord: false,
     glide: null,
     bgOffset: 0, skyPan: 0, shake: 0, steerVis: 0, offRoad: false, camHy: 0, camRoll: 0,
-    cars: [], particles: [], msg: null,
+    cars: [], particles: [], flyCones: [], msg: null,
     introT: 0, stageClearT: 0, finishT: 0, pendingExtend: 0, result: null,
     acc: 0, frame: 0, dustT: 0, newBest: false,
     carIndex: 0, colorIndex: 0, menuRow: 0, route: null, routeChoice: 0, routeT: 0, routeLog: [], siren: 0,
@@ -1745,7 +1762,7 @@
     if (!G.zoneMap) G.zoneMap = new Map();
     let arr = G.zoneMap.get(idx);
     if (!arr) { arr = []; G.zoneMap.set(idx, arr); }
-    const item = { key: key, offset: xWorld / spec.half, worldW: worldW * ROAD_KEEP };
+    const item = { key: key, offset: xWorld / spec.half, worldW: worldW * ROAD_KEEP, z: z };
     arr.push(item);
     return item;
   }
@@ -1844,7 +1861,7 @@
         }
       }
     }
-    // SKYWAY 19 at night: oil slicks and wet patches.
+    // SKYWAY 19 at dusk: oil slicks and wet patches.
     if (rule === 'night') {
       for (let i = 0; i < 4; i++) place('oil', 10);
       for (let i = 0; i < 3; i++) place('water', 12);
@@ -2083,7 +2100,7 @@
     G.position = 0; G.playerX = def.startX || 0; G.startX = def.startX || 0; G.bgOffset = 0; G.skyPan = 0; G.fadeT = 0;
     G.sky.prev = 0; G.sky.cur = 0; G.sky.t = 1;
     G.jumpActive = false; G.jumpH = 0; G.jumpVy = 0; G.lastRampId = -1;
-    G.crash = 0; G.grace = 0; G.steerVis = 0; G.shake = 0; G.offRoad = false; G.camHy = 0; G.camRoll = 0; G.glide = null; G.accelFx = 0;
+    G.crash = 0; G.grace = 0; G.coneSlow = 0; G.flyCones = []; G.steerVis = 0; G.shake = 0; G.offRoad = false; G.camHy = 0; G.camRoll = 0; G.glide = null; G.accelFx = 0;
     G.turboCharge = 0; G.turboPrime = 0; G.turboActive = false; G.particles = []; G.dustT = 0; G.lastWarnSec = -1;
     G.cars = []; G.route = null; G.siren = 0;
     G.msg = null; G.bustMsg = false;
@@ -2113,13 +2130,17 @@
     G.preview = { stage: 0, era: 'present', sec: 0 };
     syncPreviewWorld();
     // The boot intro plays first, then it hands over to the attract demo.
-    G.state = 'intro'; G.introT = 0;
+    G.state = 'intro'; G.introT = 0; G.introMusic = false; G.introWait = false;
+    // Try to unlock sound at once (works in the Android WebView). If the
+    // browser blocks autoplay, update() holds the first card until the first
+    // key or tap, then plays the splash fanfare from the top.
+    if (!SETTINGS.muted) audio.ensure();
   }
   // ---------------- time travel worlds ----------------
   // World assets of a stage for one era, built on demand and cached.
   function eraAssets(era, stageDef) {
     const def = stageDef || G.stage || STAGE_DEFS[0];
-    const key = (def.world && def.world.art) || 'tokyo';
+    const key = (def.world && def.world.art) || 'coralbay';
     const e = era || 'present';
     if (G.worldsKey !== key) { G.worldsKey = key; G.worlds = {}; }
     if (!G.worlds[e]) G.worlds[e] = Art.buildEraAssets(key, e);
@@ -2331,7 +2352,7 @@
   }
   function applyRoadDynamics() {
     const segs = G.segments || [], spec = stageSpec();
-    for (let i = 0; i < segs.length; i++) { const s = segs[i]; s.xl = 0; s.xr = 0; s.xnL = 0; s.xnR = 0; s.tolm = 0; s.tolA = ''; s.tolB = ''; s.xg = 0; s.srS = 0; s.srE1 = 0; s.srE2 = 0; s.srW1 = 0; s.srW2 = 0; s.srG1 = 0; s.srG2 = 0; s.sr2S = 0; s.sr2E1 = 0; s.sr2E2 = 0; s.sr2W1 = 0; s.sr2W2 = 0; s.sr2G1 = 0; s.sr2G2 = 0; s.mbar = null; s.mzip = 0; }
+    for (let i = 0; i < segs.length; i++) { const s = segs[i]; s.xl = 0; s.xr = 0; s.xnL = 0; s.xnR = 0; s.tolm = 0; s.tolA = ''; s.tolB = ''; s.xg = 0; s.srS = 0; s.srE1 = 0; s.srE2 = 0; s.srW1 = 0; s.srW2 = 0; s.srG1 = 0; s.srG2 = 0; s.sr2S = 0; s.sr2E1 = 0; s.sr2E2 = 0; s.sr2W1 = 0; s.sr2W2 = 0; s.sr2G1 = 0; s.sr2G2 = 0; s.mbar = null; s.mzip = 0; s.work = 0; }
     if (!G.dyn) return;
     // Passing lanes: extra lanes added on the right shoulder.
     for (const d of G.dyn.wide) {
@@ -2397,6 +2418,12 @@
     // Movable barrier zones stamp last: every widen / ramp / gate state is
     // already reset and restamped above.
     if (G.dyn.mbar && G.dyn.mbar.length) stampMovableBarriers(segs, spec);
+    // Construction zones: road-work stretches stamped from G.dyn.work (see
+    // initRoadDynamics). Scenery only: barriers and signs, no road change.
+    for (const q of (G.dyn.work || [])) {
+      const k1 = Math.min(segs.length - 1, q.k1);
+      for (let i = Math.max(1, q.k0); i <= k1; i++) segs[i].work = 1;
+    }
   }
   // Movable barrier zones: stamp the zipper barrier x (fraction of the road
   // half) on every segment of a zone. The barrier runs on the median line,
@@ -2460,7 +2487,7 @@
     }
     G.dyn = null;
     applyRoadDynamics();
-    G.dyn = { wide: [], over: [], xing: [], signs: [], ramps: [], mbar: [] };
+    G.dyn = { wide: [], over: [], xing: [], signs: [], ramps: [], mbar: [], work: [] };
     G.featMap = new Map();
     initTimeGates(minOpenZ);
     const meta = G.routeMeta, def = G.stage, spec = laneSpec(def);
@@ -2707,6 +2734,61 @@
         }
       }
     }
+    // 7) Construction zones: a few road-work stretches in every stage, marked
+    // by striped work barriers in place of the guardrail, shoulder cones and
+    // ROAD WORK / END ROAD WORK boards. Scenery only: the lanes, the road
+    // width and the hazards never change. Stretches stay clear of junctions,
+    // ramps, overpasses, crossings, toll lanes, the movable barrier, checkpoints
+    // and hazards.
+    const workHard = (i) => {
+      const s = segs[i];
+      if (!s || segNoWiden(s) || s.mbar != null || s.xl > 0 || s.xr > 0 || s.tolm > 0 || s.xg > 0) return true;
+      const z = i * SEG_LEN;
+      if (cps.some(cp => cp.z > z - 2400 && cp.z < z + 2400)) return true;
+      if (forks.some(f => z > f.promptZ - 4000 && z < f.goreZ + 17000)) return true;
+      if (ramps.some(rp => z > rp.z - 9000 && z < rp.z + 38000)) return true;
+      if (tolls.some(g => z > g.passZ - 9000 && z < g.z1 + 9000)) return true;
+      if ((G.zones || []).some(zn => z > zn.z0 - 6000 && z < zn.z1 + 2500)) return true;
+      if ((G.pickups || []).some(p => Math.abs(p.z - z) < 2000)) return true;
+      if (G.dyn.wide.some(w => z > w.z0 - 5000 && z < w.z1 + 5000)) return true;
+      if (G.dyn.over.some(o => Math.abs(o.z - z) < 8000)) return true;
+      if (G.dyn.xing.some(x => Math.abs(x.z - z) < 7000)) return true;
+      if (G.dyn.ramps.some(q => z > q.z - 52 * SEG_LEN && z < q.z + ((q.span || RAMP_SPAN) + 40) * SEG_LEN)) return true;
+      if (G.dyn.mbar.some(q => z > q.za - 4000 && z < q.zd + 4000)) return true;
+      return false;
+    };
+    // A sign on the verge needs that side of the road clear of roadside props.
+    const workSignSide = (k, side) => {
+      if (k < 1 || k >= segs.length - 1) return 0;
+      for (const s of segs[k].sprites) if (s.offset * side > 0 && Math.abs(Math.abs(s.offset) - 1.32) < 0.8) return 0;
+      const arr = G.zoneMap.get(k);
+      if (arr) for (const it of arr) if (it.offset * side > 0 && Math.abs(Math.abs(it.offset) - 1.32) < 0.7) return 0;
+      return side;
+    };
+    const placeWork = () => {
+      const span = 34 + Math.floor(r() * 18);
+      const lo = 90, hi = Math.floor(G.finishZ / SEG_LEN) - 150;
+      if (hi - lo < span + 60) return false;
+      for (let tries = 0; tries < 90; tries++) {
+        const k0 = lo + Math.floor(r() * (hi - lo - span));
+        if (G.dyn.work.some(q => k0 < q.k1 + 70 && k0 + span > q.k0 - 70)) continue;
+        let ok = true;
+        for (let i = k0 - 10; i <= k0 + span + 8 && ok; i++) if (workHard(i)) ok = false;
+        if (!ok) continue;
+        G.dyn.work.push({ k0: k0, k1: k0 + span });
+        const s0 = workSignSide(k0 - 9, 1) || workSignSide(k0 - 9, -1);
+        if (s0) addDynSign((k0 - 9) * SEG_LEN, 'signWork', s0 * (spec.half + 0.22), 0.95);
+        const s1 = workSignSide(k0 + span + 6, 1) || workSignSide(k0 + span + 6, -1);
+        if (s1) addDynSign((k0 + span + 6) * SEG_LEN, 'signWorkEnd', s1 * (spec.half + 0.22), 0.95);
+        for (let j = 2; j < span - 1; j += 5) {
+          const cs = (j / 5 | 0) % 2 ? 1 : -1;
+          addDynSign((k0 + j) * SEG_LEN, 'cone', cs * spec.half * 1.035, 0.11);
+        }
+        return true;
+      }
+      return false;
+    };
+    for (let n = 0; n < 3; n++) placeWork();
     applyRoadDynamics();
   }
 
@@ -2989,9 +3071,17 @@
   function endIntro(sfx) {
     if (G.state !== 'intro') return;
     clearKeys();
-    G.introT = 0;
+    if (G.introWait) {
+      // First key or tap on a browser that blocks autoplay: unlock sound and
+      // let update() start the splash cards from the top with their music.
+      audio.ensure();
+      return;
+    }
+    audio.stopSplash();
+    G.introT = 0; G.introMusic = false;
+    audio.ensure();
     startAttract(false);
-    if (sfx) { audio.ensure(); audio.sfxPass(); }
+    if (sfx) audio.sfxPass();
   }
 
   function returnToTitle() {
@@ -3166,7 +3256,7 @@
     G.practiceWorld = { z0: w.z0, z1: w.z1, lane: practiceLane(w.z0, w.z1), x: pvGate ? pvGate.laneX : null };
     G.speed = 4600; G.position = Math.max(0, Math.round(w.z0 - PLAYER_Z)); G.bgOffset = 0;
     G.playerX = G.practiceWorld.x != null ? G.practiceWorld.x : laneCenterX(spec, G.practiceWorld.lane); G.steerVis = 0;
-    G.camHy = 0; G.camRoll = 0; G.turboCharge = 0; G.turboPrime = 0; G.turboActive = false; G.crash = 0; G.grace = 0;
+    G.camHy = 0; G.camRoll = 0; G.turboCharge = 0; G.turboPrime = 0; G.turboActive = false; G.crash = 0; G.grace = 0; G.coneSlow = 0; G.flyCones = [];
     const sg = findSegment(G.position + PLAYER_Z);
     G.sky.prev = G.sky.cur = (sg && sg.view) || 0; G.sky.t = 1;
     G.skyPan = (sg && sg.skyPan) || 0;
@@ -4856,29 +4946,65 @@
     return null;
   }
 
-  // Surface hazards under the player: ice patches, flood sheets, cone lines.
-  function triggerZoneCrash(zn) {
-    if (G.state === 'attract') return;   // demo runs never take a crash
-    if (G.crash > 0) return;
+  // Surface hazards under the player: ice patches, flood sheets and cone lines.
+  // A cone hit knocks the cone off the road and slows the car for a moment:
+  // the car keeps control and never stops, so a cone line costs time.
+  const CONE_SLOW_T = 1.1, CONE_SPEED_CAP = 0.42;
+  function hitCone(zn, coneZ) {
+    if (G.state === 'attract') return;   // demo runs never take a hit
     const spec = stageSpec();
     const c = laneCenterX(spec, zn.lane);
     const dir = G.playerX >= c ? 1 : -1;
-    const push = spec.laneW * 0.5 + 0.24;
-    // Throw the car into the next lane, but keep it on our side of the road and
-    // on the asphalt: never into oncoming lanes, the median or the roadside.
-    const lo = oncomingNow() && !spec.leftHand ? spec.divider + 0.3 : -spec.half + 0.2;
-    const hi = oncomingNow() && spec.leftHand ? spec.divider - 0.3 : spec.half - 0.2;
-    let px = c + dir * push;
-    if (px < lo || px > hi) px = clamp(c - dir * push, lo, hi);
-    G.crash = G.crashMax = Math.max(0.6, DIFFS[G.difficulty].crash - 0.1); G.spinDir = dir;
-    G.speed = Math.max(MAX_SPEED * 0.12, G.speed * 0.3);
-    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.shake = 1; G.slideX = 0;
-    G.playerX = px;
-    G.runStats.crashes++;
-    anHot('c', G.position + PLAYER_Z);
-    spawnSparks(W / 2, 152, 20);
-    audio.sfxCrash();
-    flashMessage('CONES!', '#ffb04a', 0.95, 2, 64);
+    if (!zn.down) zn.down = [];
+    zn.down.push(coneZ);
+    // knock the cone sprite off the road; rebuildZoneMaps keeps it down
+    if (G.zoneMap) {
+      const arr = G.zoneMap.get(Math.floor(coneZ / SEG_LEN));
+      if (arr) for (const it of arr) if (it.key === 'cone' && Math.abs(it.z - coneZ) < 1) it.knocked = true;
+    }
+    G.speed = Math.min(G.speed, Math.max(MAX_SPEED * 0.26, G.speed * 0.72));
+    G.coneSlow = CONE_SLOW_T;
+    G.turboActive = false; G.turboPrime = 0; G.turboCharge = Math.max(0, G.turboCharge - 0.12);
+    G.shake = Math.max(G.shake, 0.5);
+    // one small shove per cone line, so a long line never walks the car off
+    // its lane or into the median
+    if (!zn.nudged) { zn.nudged = true; G.playerX = clamp(G.playerX + dir * 0.03, -spec.half + 0.12, spec.half - 0.12); }
+    for (let k = 0; k < 2 && G.flyCones.length < 8; k++) {
+      G.flyCones.push({
+        x: W / 2 + dir * (4 + Math.random() * 9) + (Math.random() * 10 - 5), y: 148 + Math.random() * 6,
+        vx: dir * (24 + Math.random() * 66) + (Math.random() * 20 - 10), vy: -(132 + Math.random() * 84),
+        rot: Math.random() * 6.28, vr: dir * (6 + Math.random() * 8), sc: 1.7 + Math.random() * 0.9,
+        life: 1.15 + Math.random() * 0.25, bounces: 0
+      });
+    }
+    spawnSparks(W / 2 + dir * 6, 152, 8);
+    audio.sfxCone();
+    flashMessage('CONES! SLOWED', '#ffb04a', 0.85, 2, 64);
+  }
+  // Knocked cones tumble up over the car, bounce twice and fade.
+  function updateFlyCones(dt) {
+    const arr = G.flyCones;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const f = arr[i];
+      f.life -= dt;
+      f.vy += 520 * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt;
+      if (f.y > 170 && f.vy > 0 && f.bounces < 2) { f.y = 170; f.vy *= -0.36; f.vx *= 0.62; f.vr *= 0.55; f.bounces++; }
+      if (f.life <= 0 || f.y > 205 || f.x < -28 || f.x > W + 28) arr.splice(i, 1);
+    }
+  }
+  function drawFlyCones() {
+    const spr = Art.SPR.cone, arr = G.flyCones;
+    if (!spr || !arr.length) return;
+    for (let i = 0; i < arr.length; i++) {
+      const f = arr[i], w = Math.round(8 * f.sc), h = Math.round(12 * f.sc);
+      ctx.save();
+      ctx.globalAlpha = clamp(f.life / 0.3, 0, 1);
+      ctx.translate(Math.round(f.x), Math.round(f.y));
+      ctx.rotate(f.rot);
+      ctx.drawImage(spr.canvas, -(w >> 1), -(h >> 1), w, h);
+      ctx.restore();
+    }
   }
   // Pickups (time and turbo on storm stages).
   function updatePickups(absZ) {
@@ -4927,8 +5053,16 @@
     if (G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
       for (const zn of G.zones) {
         if (zn.type !== 'cones') continue;
-        if (absZ < zn.z0 || absZ > zn.z1) continue;
-        if (Math.abs(G.playerX - laneCenterX(spec, zn.lane)) < spec.laneW * 0.5 + 0.02) { triggerZoneCrash(zn); break; }
+        if (absZ < zn.z0 - 40 || absZ > zn.z1 + 40) continue;
+        if (Math.abs(G.playerX - laneCenterX(spec, zn.lane)) > spec.laneW * 0.5 + 0.02) continue;
+        // the first cone still standing at the nose of the car goes flying
+        let hit = 0;
+        for (let z = zn.z0 + 120; z < zn.z1; z += 220) {
+          if (zn.down && zn.down.indexOf(z) >= 0) continue;
+          const dz = absZ - z;
+          if (dz >= -40 && dz < 300) { hit = z; break; }
+        }
+        if (hit) { hitCone(zn, hit); break; }
       }
     }
   }
@@ -5001,7 +5135,7 @@
     const routePlan = { stage: G.stageIndex, choices: G.plan.choices.slice(), taken: G.plan.taken.slice() };
     // Only this stage's picks (stage name and fork names) for the clear sheet.
     const stageRoute = G.routeLog.slice(Math.max(0, G.routeLog.lastIndexOf(def.name)));
-    G.jumpActive = false; G.jumpH = 0; G.jumpVy = 0; G.crash = 0; G.grace = 0;
+    G.jumpActive = false; G.jumpH = 0; G.jumpVy = 0; G.crash = 0; G.grace = 0; G.coneSlow = 0; G.flyCones = [];
     G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.msg = null; G.siren = 0; G.chase = null; G.bustMsg = false;
     if (G.stageT > 0.5) G.runStats.stageTimes.push(G.stageT);
     // Clearing a main stage in a race run unlocks the matching bonus stage.
@@ -5094,6 +5228,9 @@
     // The menus (title, car select, practice list, options) keep the title
     // theme playing once the audio context is running.
     if ((G.state === 'title' || G.state === 'carselect' || G.state === 'practice' || G.state === 'options') && audio.ctx && !audio.musicPlaying && !SETTINGS.muted) audio.startMusic(0);
+    // The attract demo keeps the stage theme once sound is live (for example
+    // when the audio context resumes after the demo has already started).
+    if (G.state === 'attract' && audio.isLive() && !audio.musicPlaying && !SETTINGS.muted && (SETTINGS.radio | 0) <= audio.trackCount) { audio.setPaused(false); stageMusicStart(); }
     if (G.state === 'practice') {
       if (G.selLockT > 0) G.selLockT = Math.max(0, G.selLockT - dt);
       updatePracticeWorld(dt);
@@ -5102,7 +5239,16 @@
     // STAGE MAP is a still screen: the clock runs for blink, nothing else.
     if (G.state === 'map') return;
     if (G.state === 'options') { if (G.selLockT > 0) G.selLockT = Math.max(0, G.selLockT - dt); return; }
-    if (G.state === 'intro') { G.introT += dt; if (G.introT >= INTRO_DUR) endIntro(false); return; }
+    if (G.state === 'intro') {
+      // Boot splash: if sound is not unlocked yet, hold the first card until
+      // the first key or tap (or run silently when muted or with no Web Audio).
+      if (!G.introMusic && !SETTINGS.muted) {
+        if (audio.isLive()) { G.introMusic = true; G.introWait = false; G.introT = 0; audio.startSplash(); }
+        else if (audio.ctx) { G.introWait = true; return; }
+        else { G.introMusic = true; }
+      }
+      G.introT += dt; if (G.introT >= INTRO_DUR) endIntro(false); return;
+    }
     if (G.state === 'track') { G.trackT += dt; if (G.trackT > 3.0) beginStage(); return; }
     if (G.state === 'standings') {
       G.standT += dt; updateParticles(dt); G.shake = Math.max(0, G.shake - dt * 2.8);
@@ -5180,6 +5326,7 @@
       if (G.crash <= 0) { G.crash = 0; G.grace = 0.45; }
     }
     if (G.grace > 0) G.grace -= dt;
+    if (G.coneSlow > 0) G.coneSlow = Math.max(0, G.coneSlow - dt);
     if (G.fadeT > 0) G.fadeT = Math.max(0, G.fadeT - dt);
     if (G.eraFlash > 0) G.eraFlash = Math.max(0, G.eraFlash - dt);
     G.shake = Math.max(0, G.shake - dt * 2.8);
@@ -5254,6 +5401,9 @@
     const manual = SETTINGS.gearbox === 1;
     const lowGear = manual && G.gearLow;
     let top = G.turboActive ? BOOST_MAX : (lowGear ? MAX_SPEED * LOW_GEAR : MAX_SPEED);
+    // Cone slowdown: the cap starts at 58% of top speed and eases back to 100%
+    // over CONE_SLOW_T seconds.
+    if (G.coneSlow > 0) top = Math.min(top, MAX_SPEED * (1 - CONE_SPEED_CAP * Math.min(1, G.coneSlow / CONE_SLOW_T)));
     if (G.crash > 0) {
       G.speed -= MAX_SPEED * 1.3 * dt;
       if (G.speed < 0) G.speed = 0;
@@ -5455,6 +5605,7 @@
 
     G.bgOffset += stageCurve(playerSeg) * speedPct * dt * 78;
     updateParticles(dt);
+    updateFlyCones(dt);
 
     if (attract) {
       // Attract demo: loop on the same stage at the finish (or after 75 s).
@@ -5486,7 +5637,7 @@
     3: { hi: '#b0e8b6', hi2: '#98dba2', mid: '#3f9a5a', mid2: '#348a4e', lo: '#1f6a3a', post: '#154d2a', cap: '#dcf4de' },
     4: { hi: '#f0ede2', hi2: '#e0dccd', mid: '#b9b3a2', mid2: '#a8a291', lo: '#7c7666', post: '#5c574b', cap: '#f2efe4' }
   };
-  const RAIL_RUNS = { tokyo: [3, 1, 2, 1, 3], coast: [2, 1, 3, 2, 4], skyway: [2, 1, 4, 2, 3], paradox: [4, 1, 2, 4, 3], mesa: [4, 1, 4, 3], harbor: [2, 4, 1, 2], ridge: [1, 3, 4, 1], stormcoast: [2, 4, 3, 1] };
+  const RAIL_RUNS = { coralbay: [3, 1, 2, 1, 3], coast: [2, 1, 3, 2, 4], skyway: [2, 1, 4, 2, 3], paradox: [4, 1, 2, 4, 3], mesa: [4, 1, 4, 3], harbor: [2, 4, 1, 2], ridge: [1, 3, 4, 1], stormcoast: [2, 4, 3, 1] };
   const RAIL_RUN_LEN = 26;
   function railStyleAt(seg) {
     const pat = RAIL_RUNS[G.stage && G.stage.id] || [1, 1, 3];
@@ -5849,6 +6000,29 @@
     const dash = (seg.index % 4) < 2;
     drawRoadExtras(seg, spec, parity, laneCol, C, x1, y1, w1, x2, y2, w2, exL1, exL2, exR1, exR2, dash);
     drawMedianToll(seg, spec, x1, y1, w1, x2, y2, w2);
+    // Construction zone: orange and white striped work barriers stand in for
+    // the guardrail on both road edges (edgeRailOk skips these segments), with
+    // an amber marker lamp on every other segment.
+    if (seg.work) {
+      const bw1 = Math.max(1, w1 * 0.034), bw2 = Math.max(1, w2 * 0.034), bh1 = w1 * 0.1, bh2 = w2 * 0.1;
+      const top1 = parity ? '#ff8a3a' : '#f6f0e0', low1 = parity ? '#f6f0e0' : '#ff8a3a', low2 = parity ? '#d8d2c0' : '#e2621e';
+      for (const sd of [-1, 1]) {
+        const xa = x1 + sd * (w1 + Math.max(1, w1 / 8)), xb = x2 + sd * (w2 + Math.max(1, w2 / 8));
+        if (w1 > 5) poly(ctx, xa - bw1, y1 + 1, xa + bw1, y1 + 1, xb + bw2, y2 + 1, xb - bw2, y2 + 1, 'rgba(20,26,32,0.5)');
+        poly(ctx, xa - bw1, y1 - bh1, xa + bw1, y1 - bh1, xb + bw2, y2 - bh2, xb - bw2, y2 - bh2, top1);
+        poly(ctx, xa - bw1, y1 - bh1 * 0.52, xa + bw1, y1 - bh1 * 0.52, xb + bw2, y2 - bh2 * 0.52, xb - bw2, y2 - bh2 * 0.52, low1);
+        poly(ctx, xa - bw1, y1 - bh1 * 0.22, xa + bw1, y1 - bh1 * 0.22, xb + bw2, y2 - bh2 * 0.22, xb - bw2, y2 - bh2 * 0.22, low2);
+        if (parity) {
+          const pw = Math.max(1, w1 * 0.02);
+          poly(ctx, xa - pw, y1, xa + pw, y1, xa + pw, y1 - bh1 * 1.08, xa - pw, y1 - bh1 * 1.08, '#3a3f46');
+          if ((seg.index & 3) < 2 && w1 > 6) {
+            const lw = Math.max(2, Math.round(w1 * 0.04));
+            ctx.fillStyle = '#ffd257';
+            ctx.fillRect(Math.round(xa - lw / 2), Math.round(y1 - bh1 * 1.08 - lw), lw, lw);
+          }
+        }
+      }
+    }
     // Skyway parapets: low white walls with a blue steel guard band and pale
     // posts on both sides of the high deck, river-bridge style.
     if (seg.sky) {
@@ -6370,7 +6544,20 @@
     drawClipped(ctx, spr, destX, p1.y - destH - up, destW, destH, seg.clip);
   }
 
+  // Queue lamp boxes (in screen pixels) for the glow pass after the weather.
+  function queueLamps(specBoxes, spr, dx, dy, destW, type, phase) {
+    const k = destW / spr.w, boxes = [];
+    for (let i = 0; i < specBoxes.length; i++) {
+      const b = specBoxes[i];
+      boxes.push([dx + b[0] * k, dy + b[1] * k, Math.max(1, b[2] * k), Math.max(1, b[3] * k)]);
+    }
+    lampQueue.push({ t: type, boxes: boxes, phase: phase || 0 });
+  }
+
   function drawSceneSprites(withCars) {
+    if (withCars) lampQueue.length = 0;
+    const CL = withCars ? carLightState() : null;
+    const wantLight = !!CL && CL.light > 0.02, wantHaz = !!CL && CL.hazard;
     const baseIdx = findSegment(G.position).index;
     const spec = stageSpec();
     const carMap = withCars ? buildCarBuckets() : null;
@@ -6393,6 +6580,11 @@
               if (destW > 560 || destW < 1.0) continue;
               const dx = sx + sw * rv.offset / spec.half - destW / 2, dy = sy - destH;
               drawClipped(ctx, spr, dx, dy, destW, destH, seg.clip);
+              // Rival tail lamps glow when the lights are on.
+              if (wantLight && destW > 6 && seg.clip > dy + destH * 0.62) {
+                const rfam = Art.CARS[rv.car] ? Art.CARS[rv.car].family : 0;
+                queueLamps(Art.heroTailRects(rfam), spr, dx, dy, destW, 'tail', 0);
+              }
               if (destW > 13) {
                 const tw = rv.name.length * 6 - 1;
                 const tx = Math.round(clamp(dx + destW / 2, tw / 2 + 2, W - tw / 2 - 2));
@@ -6409,6 +6601,17 @@
             if (destW > 560 || destW < 1.0) continue;
             const cdx = sx + sw * car.offset / spec.half - destW / 2;
             drawClipped(ctx, spr, cdx, sy - destH, destW, destH, seg.clip);
+            // Weather lights: tail lamps and oncoming headlamps come on when
+            // visibility drops; slow vehicles (vans, pickups, buses, trucks)
+            // also blink their hazard flashers in fog and bad weather.
+            if (destW > 6 && seg.clip > sy - destH * 0.36) {
+              const lamps = Art.carLampSpec(car.spriteKey);
+              if (lamps) {
+                const front = car.dir < 0, view = front ? lamps.front : lamps.rear;
+                if (wantLight) queueLamps(front ? view.head : view.tail, spr, cdx, sy - destH, destW, front ? 'head' : 'tail', 0);
+                if (wantHaz && lamps.slow) queueLamps(view.haz, spr, cdx, sy - destH, destW, 'haz', car.phase);
+              }
+            }
             // Amber blinker on the right rear corner while this car signals
             // and eases over to the right-hand lane.
             if (car.chg && destW > 7 && ((G.frame >> 2) & 1) === 0) {
@@ -6451,6 +6654,7 @@
         const zl = G.zoneMap.get(idx);
         if (zl) for (let i = 0; i < zl.length; i++) {
           const s = zl[i];
+          if (s.knocked) continue;
           const spr = Art.SPR[s.key];
           // Zone boards use the same clip as the road, so a lane-closed board
           // on a crest segment peeks over the crest with the road.
@@ -6584,7 +6788,7 @@
   // over the road edge.
   function edgeRailOk(seg) {
     return !seg.sky && !seg.tunnel && !seg.bridge && !seg.finish && !seg.ramp && !seg.forkSplit &&
-      !(seg.merge > 0) && !(seg.split > 0) && !(seg.conv > 0) && !seg.srS && !seg.sr2S && !(seg.xg > 0);
+      !(seg.merge > 0) && !(seg.split > 0) && !(seg.conv > 0) && !seg.srS && !seg.sr2S && !(seg.xg > 0) && !seg.work;
   }
   function drawEdgeRails() {
     const baseIdx = findSegment(G.position).index;
@@ -6655,49 +6859,71 @@
     }
   }
 
+  // Per-stage era air: haze, tint and motes keyed by stage art, so the air of
+  // each stage's PAST, GOOD FUTURE and BAD FUTURE matches its own sky.
+  // past: [wash, bottom shade, mote colour]. good: [top wash, bottom wash, mote colour].
+  // bad: [top smog, bottom shade, ember1 rgb, ember2 rgb, ash colour].
+  const ERA_AIR = {
+    coralbay:      { past: ['rgba(255,214,150,0.08)', 'rgba(40,30,20,0.14)', 'rgba(255,240,200,0.55)'], good: ['rgba(255,250,210,0.10)', 'rgba(150,160,90,0.08)', 'rgba(255,252,226,0.80)'], bad: ['rgba(110,16,26,0.22)', 'rgba(18,6,10,0.34)', [255, 150, 84], [255, 88, 62], 'rgba(206,156,140,0.16)'] },
+    coast:      { past: ['rgba(255,150,80,0.10)', 'rgba(70,32,8,0.18)', 'rgba(255,226,170,0.55)'], good: ['rgba(255,204,120,0.16)', 'rgba(190,110,50,0.12)', 'rgba(255,244,212,0.80)'], bad: ['rgba(92,16,84,0.26)', 'rgba(20,6,30,0.34)', [255, 120, 170], [255, 90, 110], 'rgba(220,150,200,0.14)'] },
+    skyway:     { past: ['rgba(120,120,210,0.12)', 'rgba(10,12,36,0.22)', 'rgba(255,226,160,0.55)'], good: ['rgba(140,220,255,0.10)', 'rgba(40,80,110,0.10)', 'rgba(200,255,240,0.80)'], bad: ['rgba(70,14,40,0.26)', 'rgba(12,6,18,0.36)', [255, 130, 80], [255, 80, 60], 'rgba(190,150,180,0.14)'] },
+    paradox:    { past: ['rgba(255,160,150,0.09)', 'rgba(50,24,34,0.16)', 'rgba(255,230,200,0.55)'], good: ['rgba(255,236,170,0.12)', 'rgba(110,130,70,0.08)', 'rgba(255,246,206,0.80)'], bad: ['rgba(64,16,110,0.26)', 'rgba(12,6,26,0.36)', [95, 230, 214], [200, 90, 230], 'rgba(170,170,220,0.14)'] },
+    mesa:       { past: ['rgba(255,160,60,0.12)', 'rgba(70,28,10,0.18)', 'rgba(255,230,180,0.55)'], good: ['rgba(255,220,140,0.14)', 'rgba(160,120,60,0.10)', 'rgba(255,248,216,0.80)'], bad: ['rgba(110,44,14,0.26)', 'rgba(24,10,8,0.36)', [255, 150, 70], [255, 104, 54], 'rgba(206,160,130,0.16)'] },
+    harbor:     { past: ['rgba(255,170,140,0.09)', 'rgba(40,26,44,0.16)', 'rgba(255,230,190,0.55)'], good: ['rgba(255,170,150,0.14)', 'rgba(110,60,120,0.12)', 'rgba(255,232,212,0.80)'], bad: ['rgba(70,64,12,0.26)', 'rgba(10,12,8,0.38)', [255, 170, 70], [230, 200, 70], 'rgba(190,180,130,0.16)'] },
+    ridge:      { past: ['rgba(255,196,150,0.07)', 'rgba(30,26,30,0.16)', 'rgba(255,236,206,0.55)'], good: ['rgba(220,240,255,0.10)', 'rgba(70,110,150,0.10)', 'rgba(240,250,255,0.80)'], bad: ['rgba(70,26,80,0.24)', 'rgba(12,8,22,0.34)', [255, 150, 200], [190, 170, 255], 'rgba(220,196,230,0.16)'] },
+    stormcoast: { past: ['rgba(150,170,210,0.10)', 'rgba(14,24,34,0.20)', 'rgba(220,230,240,0.50)'], good: ['rgba(200,255,220,0.10)', 'rgba(60,130,120,0.08)', 'rgba(236,255,240,0.80)'], bad: ['rgba(10,44,56,0.26)', 'rgba(4,10,16,0.38)', [190, 240, 255], [255, 232, 130], 'rgba(160,200,215,0.16)'] }
+  };
+
   // Era air: a colour grade and drifting motes that make the warm PAST, the
   // clean bright GOOD future and the scorched BAD future read apart at a
-  // glance, in a race and in every stage preview.
+  // glance, in a race and in every stage preview. Each stage uses its own
+  // colours (ERA_AIR), so the air does not flatten the eight stage worlds.
   function drawEraAir() {
     const era = G.era.cur;
     if (era === 'present') return;
+    const key = (G.stage && G.stage.world && G.stage.world.art) || 'coralbay';
+    const A = ERA_AIR[key] || ERA_AIR.coralbay;
     const tm = G.timeElapsed || 0, hy = clamp(HORIZON_Y + (G.camHy || 0), 0, VIEW_H);
     const span = Math.max(20, VIEW_H - hy);
     if (era === 'past') {
-      ctx.fillStyle = 'rgba(255,176,88,0.10)'; ctx.fillRect(0, 0, W, VIEW_H);
-      ctx.fillStyle = 'rgba(70,32,8,0.16)'; ctx.fillRect(0, VIEW_H - 22, W, 22);
-      ctx.fillStyle = 'rgba(255,230,176,0.55)';
+      ctx.fillStyle = A.past[0]; ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.fillStyle = A.past[1]; ctx.fillRect(0, VIEW_H - 22, W, 22);
+      ctx.fillStyle = A.past[2];
       for (let i = 0; i < 26; i++) {
         const sx = (i * 53.7 + tm * (7 + (i % 5) * 2.3)) % W, sy = hy + 8 + ((i * 37.1 + Math.sin(tm * 0.6 + i) * 9 + span * 4) % span);
         if (i % 2 === 0) ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
       }
     } else if (era === 'good') {
-      // Good Future air: copper-bronze haze (matches the graded copper world).
+      // Good Future air: clean light haze and rising motes in the stage colours.
       const gr = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-      gr.addColorStop(0, 'rgba(255,214,158,0.14)'); gr.addColorStop(0.45, 'rgba(255,214,158,0)'); gr.addColorStop(1, 'rgba(150,82,38,0.13)');
+      gr.addColorStop(0, A.good[0]); gr.addColorStop(0.45, 'rgba(255,255,255,0)'); gr.addColorStop(1, A.good[1]);
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.fillStyle = A.good[2];
       for (let i = 0; i < 24; i++) {
         const sx = (i * 61.3 + Math.sin(tm * 0.5 + i * 1.7) * 14 + W * 4) % W;
         const sy = VIEW_H - ((i * 41.7 + tm * (11 + (i % 4) * 3)) % (VIEW_H + 20)) + 4;
         const tw = (Math.sin(tm * 3 + i * 2.1) + 1) * 0.5;
-        if (tw > 0.35) { ctx.fillStyle = 'rgba(255,236,190,' + (0.35 + tw * 0.5).toFixed(2) + ')'; const q = tw > 0.8 ? 2 : 1; ctx.fillRect(Math.round(sx), Math.round(sy), q, q); }
+        if (tw > 0.35) { ctx.globalAlpha = 0.35 + tw * 0.5; const q = tw > 0.8 ? 2 : 1; ctx.fillRect(Math.round(sx), Math.round(sy), q, q); ctx.globalAlpha = 1; }
       }
     } else {
-      // bad future: ash-red haze, dark corners and drifting embers
+      // Bad future air: smog gradient, dark corners, embers and ash in the
+      // stage colours (red for the capital, yellow-green for the refinery,
+      // cyan for the storm barrage and so on).
       const gr = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-      gr.addColorStop(0, 'rgba(124,20,26,0.28)'); gr.addColorStop(0.4, 'rgba(92,16,22,0.08)'); gr.addColorStop(1, 'rgba(22,6,10,0.36)');
+      gr.addColorStop(0, A.bad[0]); gr.addColorStop(0.4, 'rgba(0,0,0,0)'); gr.addColorStop(1, A.bad[1]);
       ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VIEW_H);
-      const sd = ctx.createLinearGradient(0, 0, W, 0);
-      sd.addColorStop(0, 'rgba(14,4,8,0.36)'); sd.addColorStop(0.22, 'rgba(14,4,8,0)'); sd.addColorStop(0.78, 'rgba(14,4,8,0)'); sd.addColorStop(1, 'rgba(14,4,8,0.36)');
-      ctx.fillStyle = sd; ctx.fillRect(0, 0, W, VIEW_H);
-      for (let i = 0; i < 30; i++) {
-        const sx = (i * 47.9 + Math.sin(tm * 0.9 + i * 1.3) * 16 + tm * (9 + (i % 6) * 2) + W * 8) % W;
-        const sy = VIEW_H - ((i * 33.3 + tm * (16 + (i % 5) * 4)) % (VIEW_H + 20)) + 6;
-        const fl = 0.45 + 0.55 * Math.abs(Math.sin(tm * 5 + i * 1.9)), q = i % 4 === 0 ? 2 : 1;
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,172,92,' + (fl * 0.85).toFixed(2) + ')' : 'rgba(255,98,66,' + (fl * 0.7).toFixed(2) + ')';
-        ctx.fillRect(Math.round(sx), Math.round(sy), q, q);
+      for (let e = 0; e < 2; e++) {
+        const col = A.bad[2 + e];
+        for (let k = 0; k < 15; k++) {
+          const id = k * 2 + e;
+          const sx = (id * 47.9 + Math.sin(tm * 0.9 + id * 1.3) * 16 + tm * (9 + (id % 6) * 2) + W * 8) % W;
+          const sy = VIEW_H - ((id * 33.3 + tm * (16 + (id % 5) * 4)) % (VIEW_H + 20)) + 6;
+          const fl = 0.45 + 0.55 * Math.abs(Math.sin(tm * 5 + id * 1.9)), q = k % 4 === 0 ? 2 : 1;
+          ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (fl * 0.8).toFixed(2) + ')';
+          ctx.fillRect(Math.round(sx), Math.round(sy), q, q);
+        }
       }
-      ctx.fillStyle = 'rgba(206,176,164,0.16)';
+      ctx.fillStyle = A.bad[4];
       for (let i = 0; i < 10; i++) {
         const sx = (i * 97.3 + tm * 26) % (W + 80) - 40, sy = hy + 10 + ((i * 23.7) % Math.max(1, VIEW_H - hy - 20));
         ctx.fillRect(Math.round(sx), Math.round(sy), 14, 1);
@@ -6800,12 +7026,24 @@
   // three-quarter view as the steering eases through each turn level: the side
   // of the car rolls in frame by frame in a left or right turn, then settles
   // back to the straight rear view.
+  // Per-frame lamp data: traffic lamps are queued while the scene sprites are
+  // drawn and lit in drawCarLamps() after the weather layer; playerLamp holds
+  // the player car's frame so the headlight beam and lamps follow the sprite.
+  let playerLamp = null;
+  const lampQueue = [];
   const PLAYER_SCALE = 1.22;
+  // Headlight beam layer: the cones go to this scratch canvas, the player's
+  // car shape is cut out of it, and the result is added over the weather.
+  const beamCv = document.createElement('canvas'); beamCv.width = W; beamCv.height = VIEW_H;
+  const beamCtx = beamCv.getContext('2d');
+  beamCtx.imageSmoothingEnabled = false;
 
   function drawPlayer() {
+    playerLamp = null;
     const sc = PLAYER_SCALE;
     const carH = Art.CAR_H * sc;
     const baseTop = VIEW_H - carH - 2;
+    const fam = (CARS[G.carIndex] && CARS[G.carIndex].family) | 0;
     // Follow the camera sway so the car stays on the lane center at its depth.
     const carX = W / 2 + G.steerVis * 3 - camSwayPx();
     const jumping = G.jumpH > 0.5;
@@ -6832,7 +7070,10 @@
       const dir = lean === 0 ? 'C' : (G.spinDir < 0 ? 'L' : 'R');
       const spr = Art.carSprite(G.carIndex, G.colorIndex, '_' + dir + lean + '_0');
       const hop = Math.sin(prog * Math.PI) * 10;
-      ctx.drawImage(spr.canvas, Math.round(carX - anchorX(spr) * sc), Math.round(baseTop + 1 - hop), Math.round(spr.canvas.width * sc), Math.round(spr.canvas.height * sc));
+      const cdx = Math.round(carX - anchorX(spr) * sc), cdy = Math.round(baseTop + 1 - hop);
+      const cw = Math.round(spr.canvas.width * sc), ch = Math.round(spr.canvas.height * sc);
+      ctx.drawImage(spr.canvas, cdx, cdy, cw, ch);
+      playerLamp = { dx: cdx, dy: cdy, dw: cw, dh: ch, sc: sc, lean: lean, dir: dir, fam: fam, spr: spr };
       return;
     }
 
@@ -6844,16 +7085,19 @@
     const spr = Art.carSprite(G.carIndex, G.colorIndex, '_' + dir + lean + '_' + tire);
     const swing = lean === 0 ? 0 : (vis < 0 ? -1 : 1) * lean;
     const dx = Math.round(carX - anchorX(spr) * sc + swing), dy = Math.round(baseTop - rattle - G.jumpH);
-    ctx.drawImage(spr.canvas, dx, dy, Math.round(spr.canvas.width * sc), Math.round(spr.canvas.height * sc));
+    const dw = Math.round(spr.canvas.width * sc), dh = Math.round(spr.canvas.height * sc);
+    ctx.drawImage(spr.canvas, dx, dy, dw, dh);
+    playerLamp = { dx: dx, dy: dy, dw: dw, dh: dh, sc: sc, lean: lean, dir: dir, fam: fam, spr: spr };
 
     // Turn signals. NVintage Class cars sweep the three blocks of their tail
     // light bar from the inner block to the outer block as sequential
     // indicators (inner, inner+middle, all three, dark gap). Classic Class cars
-    // keep the corner-lamp blink.
-    const fam = CARS[G.carIndex] && CARS[G.carIndex].family;
-    if (G.state === 'playing' && Math.abs(vis) > 0.06 && fam === 1) {
+    // keep the corner-lamp blink. They stand down while the weather hazard
+    // flashers are on (both corners flash together instead).
+    const hazWx = carLightState().hazard;
+    if (G.state === 'playing' && !hazWx && Math.abs(vis) > 0.06 && fam === 1) {
       Art.drawNvSignal(ctx, dx, dy, sc, lean, vis < 0 ? -1 : 1, G.timeElapsed);
-    } else if (G.state === 'playing' && Math.abs(vis) > 0.06 && (G.timeElapsed % 0.56) < 0.30) {
+    } else if (G.state === 'playing' && !hazWx && Math.abs(vis) > 0.06 && (G.timeElapsed % 0.56) < 0.30) {
       const rwL = lean === 0 ? 72 : [0, 67, 64, 60][lean], kk = rwL / 72;
       const lr = lean === 0 ? (vis < 0 ? -31 : 28) : (vis < 0 ? (-rwL / 2 + 5 * kk) : (rwL / 2 - 8 * kk));
       const lx = Math.round(dx + (anchorX(spr) + lr) * sc), lyy = Math.round(dy + 21.6 * sc);
@@ -7080,14 +7324,14 @@
     glass: 'rgba(6,14,22,0.90)', line: '#1f3648', lineHi: '#3d5a6e',
     gold: '#ffd36a', green: '#9fe08a', cream: '#fff3d6', dim: '#7f97a6', red: '#ff7a5c'
   };
-  const LED_GREEN = ['#e8ffd4', '#c8f6a8', '#aaea8a', '#98e07a', '#89d66e', '#7bca62', '#6ebc58'];
   const LED_GOLD = ['#fff6d2', '#ffe9a2', '#ffdc78', '#ffd160', '#f7c350', '#e9b242', '#d8a036'];
   const LED_RED = ['#fff0dc', '#ffd0a8', '#ffb07c', '#ff8f62', '#f57452', '#e25c44', '#cc4a3a'];
 
   // ---------------- car-colour HUD theme ----------------
-  // The dash trim, speed LED and boost arc take the colour of the selected car
-  // paint, so the cockpit always matches the car on the road. Grey, silver and
-  // black cars get a chrome ice-blue tint so the trim stays visible.
+  // Every cockpit colour comes from the selected car paint: trim lines, dial
+  // rims and needles, the POWER pips, the lit indicator box, the floor rail
+  // and the digits. Grey, silver and black cars get a chrome ice-blue tint so
+  // the dash stays visible.
   function hexRgb(hex) {
     const n = parseInt(String(hex).replace('#', ''), 16) || 0;
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -7108,22 +7352,22 @@
     };
     return 'rgb(' + f(0) + ',' + f(8) + ',' + f(4) + ')';
   }
-  let hudThemeKey = '', hudTheme = null;
+  // LED digit gradient rows: [saturation factor, lightness] for the car colour.
+  const HUD_LED = [[0.65, 0.92], [0.8, 0.85], [0.92, 0.79], [1, 0.72], [1, 0.66], [1, 0.6], [0.95, 0.54]];
   function carTheme() {
-    const idx = (G.carIndex | 0) + ':' + (G.colorIndex | 0);
-    if (idx === hudThemeKey && hudTheme) return hudTheme;
     const paint = CARS[G.carIndex] && CARS[G.carIndex].paints[G.colorIndex];
-    const hsl = rgbHsl.apply(null, hexRgb((paint && paint.swatch) || '#ffb24a'));
+    const rgb = hexRgb((paint && paint.swatch) || '#ffb24a');
+    const hsl = rgbHsl(rgb[0], rgb[1], rgb[2]);
     const grey = hsl[1] < 0.22;
     const h = grey ? 205 : hsl[0];
     const s = grey ? 0.26 : clamp(hsl[1] * 1.2 + 0.16, 0.58, 0.95);
-    hudTheme = {
+    return {
       glow: hslCss(h, s * 0.8, 0.86), hi: hslCss(h, s, 0.72), mid: hslCss(h, s, grey ? 0.68 : clamp(hsl[2] + 0.2, 0.5, 0.6)),
       lo: hslCss(h, s * 0.85, 0.4), deep: hslCss(h, s * 0.7, 0.16), dark: hslCss(h, s * 0.7, 0.09),
-      led: [0.45, 0.7, 0.9, 1, 1, 1, 0.95].map((f, i) => hslCss(h, s * f, [0.96, 0.87, 0.79, 0.72, 0.66, 0.6, 0.54][i]))
+      face: hslCss(h, s * 0.6, 0.065), face2: hslCss(h, s * 0.62, 0.13), rail: hslCss(h, s * 0.58, 0.105),
+      ink: hslCss(h, s * 0.3, 0.9), inkDim: hslCss(h, s * 0.42, 0.68),
+      led: HUD_LED.map(p => hslCss(h, s * p[0], p[1]))
     };
-    hudThemeKey = idx;
-    return hudTheme;
   }
 
   function uiFill(x, y, w, h, cut, col) {
@@ -7141,10 +7385,6 @@
     if (opt.line) uiFill(x, y, w, h, cut, opt.line);
     const i = opt.line ? 1 : 0;
     uiFill(x + i, y + i, w - i * 2, h - i * 2, Math.max(0, cut - i), opt.fill || UI.glass);
-    if (opt.top) {
-      ctx.fillStyle = opt.top;
-      ctx.fillRect(Math.round(x) + cut, Math.round(y) + i, Math.round(w) - cut * 2, 1);
-    }
   }
   function uiKey(x, y, label, col) {
     const w = Art.textWidth(label, 1) + 8;
@@ -7189,119 +7429,206 @@
     ctx.fillStyle = th.hi; ctx.fillRect(0, top + 2, W, 1);
     ctx.globalAlpha = 0.3; ctx.fillStyle = th.hi; ctx.fillRect(0, top + 3, W, 2); ctx.globalAlpha = 1;
   }
-  // In-race cockpit: speed and power on the left (Lotus), score, stage and
-  // position in the middle, clock and checkpoint bars on the right (OutRun 2019).
-  // The trim and gauges of the left pod follow the selected car paint (carTheme).
-  function drawHUD() {
-    const C = G.stage, accent = C.accent;
-    const th = carTheme();
-    dashBase();
-    uiBox(4, 186, 100, 34, { cut: 3, line: th.lo, top: th.mid, fill: 'rgba(4,10,16,0.86)' });
-    uiBox(108, 186, 102, 34, { cut: 3, line: UI.line, top: th.lo, fill: 'rgba(4,10,16,0.86)' });
-    uiBox(214, 186, 102, 34, { cut: 3, line: UI.line, top: th.lo, fill: 'rgba(4,10,16,0.86)' });
 
-    // ---- left plate: speed pod, rainbow POWER gauge and white TURBO band ----
-    // OutRun 2019 style: green speed digits, a segmented rainbow gauge that
-    // fills with speed, then a white TURBO band that fires the rocket.
-    const boosting = G.turboActive;
-    const flash = (G.frame >> 2) % 2 === 0;
-    Art.drawBigText(ctx, pad(Math.round(speedKmh()), 3), 10, 188, 2, boosting ? (flash ? '#fffbe8' : '#d8f4ff') : LED_GREEN, 'left', 1, boosting ? '#102a3a' : '#08140c');
-    Art.drawText(ctx, 'KM/H', 47, 188, 1, boosting ? '#bfeaff' : '#8fe0a0', 'left');
-    // gear window at the right of the top row: AUTO, or LOW / HIGH in manual
-    if (SETTINGS.gearbox === 1) {
-      Art.drawText(ctx, G.gearLow ? 'LOW' : 'HIGH', 99, 188, 1, G.gearLow ? '#8fd8ff' : '#ffe08a', 'right', { shadow: '#0d1820' });
-    } else {
-      Art.drawText(ctx, 'AUTO', 99, 188, 1, '#5f7684', 'right');
+  // ---------------- in-race dashboard ----------------
+  // The housing is one continuous frame shaped like the layout sketch: a low
+  // clock block on the left, a wedge pod whose top edge climbs to the right
+  // with a row of oval POWER pips rising along it, a raised roof box over the
+  // wedge end, a readout plate on the right with the round needle gauges
+  // standing proud of it, and a floor rail under everything. All colours come
+  // from the player car paint (carTheme).
+
+  // Pixel-crisp disc and oval fills (no anti-aliasing blur on the 320 px canvas).
+  function hudDisc(cx, cy, r, col) {
+    cx = Math.round(cx); cy = Math.round(cy);
+    ctx.fillStyle = col;
+    for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) {
+      const hw = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)) + 0.35);
+      ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1);
     }
-    let pwr = 'CHARGE', pcol = '#6f8796';
-    if (boosting) { pwr = 'BOOST!'; pcol = flash ? '#fffbe8' : '#bfeaff'; }
-    else if (G.turboPrime > 0.001) { pwr = 'ROCKET'; pcol = flash ? '#ffffff' : '#bfeaff'; }
-    else if (G.turboCharge >= 0.999) { pwr = 'READY'; pcol = flash ? th.glow : th.hi; }
-    else if (G.turboCharge > 0.05) { pwr = 'CHARGING'; pcol = th.hi; }
-    Art.drawText(ctx, 'POWER', 9, 201, 1, th.hi, 'left');
-    Art.drawText(ctx, pwr, 99, 201, 1, pcol, 'right');
-    // Rainbow band: twelve spectrum pips that fill with speed.
-    const N_RAINBOW = 12;
-    const RAINBOW_COLS = ['#3a8cff', '#2ed4ff', '#37e6a2', '#74ef58', '#c8f24a', '#ffe15a', '#ffc04a', '#ff9840', '#ff6a3a', '#ff4e6a', '#ff58c8', '#c06aff'];
-    for (let i = 0; i < N_RAINBOW; i++) {
-      const x = 10 + i * 6, y = 214;
-      const amt = clamp(G.turboCharge * N_RAINBOW - i, 0, 1);
-      ctx.fillStyle = '#101e2a'; ctx.fillRect(x, y, 5, 4);
-      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x, y + 3, 5, 1);
-      if (amt > 0) {
-        const fw = Math.max(1, Math.round(5 * amt));
-        ctx.fillStyle = boosting ? (flash ? '#ffffff' : '#d8f4ff') : RAINBOW_COLS[i];
-        ctx.fillRect(x, y, fw, 4);
-        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y, fw, 1);
-        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + 3, fw, 1);
+  }
+  function hudOval(cx, cy, rx, ry, col) {
+    ctx.fillStyle = col;
+    for (let dy = -ry; dy <= ry; dy++) {
+      const hw = Math.max(1, Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry + 0.25)))));
+      ctx.fillRect(cx - hw, cy + dy, hw * 2, 1);
+    }
+  }
+  // Round gauge: rim ring, dark face, end-of-sweep colour band, tick dots,
+  // needle with a tail, hub cap. frac 0..1 sweeps clockwise from lower-left
+  // (135 deg) over the top to lower-right (405 deg).
+  function hudGauge(cx, cy, r, frac, th, o) {
+    o = o || {};
+    const start = 135, sweep = 270, rad = Math.PI / 180;
+    hudDisc(cx, cy, r, th.lo);
+    hudDisc(cx, cy, r - 1, th.deep);
+    hudDisc(cx, cy, r - 2, th.face);
+    // rim sheen on the upper-left arc
+    ctx.fillStyle = o.rim || th.hi;
+    for (let a = 196; a <= 252; a += 5) ctx.fillRect(Math.round(cx + Math.cos(a * rad) * (r - 0.4)), Math.round(cy + Math.sin(a * rad) * (r - 0.4)), 1, 1);
+    // colour band at the end of the sweep (the car-coloured "red line")
+    if (o.zone) {
+      ctx.fillStyle = th.hi;
+      const rr = r - 3.1;
+      for (let k = 0; k <= (o.zone[1] - o.zone[0]) * sweep; k += 2.5) {
+        const a = (start + o.zone[0] * sweep + k) * rad;
+        ctx.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1);
       }
     }
-    // Divider and white TURBO band: four pips that fill after the rainbow.
-    ctx.fillStyle = '#2b4254'; ctx.fillRect(83, 213, 1, 6);
-    for (let i = 0; i < 4; i++) {
-      const x = 86 + i * 4, y = 214;
-      const lit = boosting || G.turboPrime * 4 - i > 0.001;
-      ctx.fillStyle = lit ? ((boosting || G.turboPrime >= 0.999) ? (boosting && flash ? '#bfeaff' : '#ffffff') : '#cfe8f6') : '#162a38';
-      ctx.fillRect(x, y, 3, 4);
-      if (lit) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + 3, 3, 1); }
+    // tick dots: majors brighter
+    const nT = o.ticks || 12, majorEvery = o.major || 4;
+    for (let k = 0; k <= nT; k++) {
+      const a = (start + (k / nT) * sweep) * rad, major = k % majorEvery === 0;
+      const rr = major ? r - 3.2 : r - 2.2;
+      ctx.fillStyle = major ? th.ink : th.mid;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1);
     }
-    Art.microText(ctx, 'TURBO', 92, 208, 1, (boosting || G.turboPrime > 0) ? (flash ? '#ffffff' : '#bfeaff') : '#5f7684', 'center');
+    // needle with a dark under-stroke so it reads on any face colour
+    const f = clamp(frac, 0, 1), na = (start + f * sweep) * rad;
+    const L = r - 2.4, nx = cx + Math.cos(na) * L, ny = cy + Math.sin(na) * L;
+    const nw = o.needleW || 1.6;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#000000'; ctx.globalAlpha = 0.5; ctx.lineWidth = nw + 1;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(nx, ny); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = o.needle || th.glow; ctx.lineWidth = nw;
+    ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * 2.2, cy - Math.sin(na) * 2.2); ctx.lineTo(nx, ny); ctx.stroke();
+    ctx.lineCap = 'butt';
+    hudDisc(cx, cy, o.hubR || 1.8, th.hi);
+    ctx.fillStyle = th.face; ctx.fillRect(cx, cy, 1, 1);
+  }
 
-    // ---- centre plate: score, stage and position ----
-    Art.drawBigText(ctx, pad(Math.min(999999, G.score), 6), 113, 187, 2, LED_GOLD, 'left', 1, '#1c1208');
-    Art.drawText(ctx, G.state === 'attract' ? 'DEMO' : G.bonus ? 'BONUS' : G.practice != null ? 'PRACTICE' : 'STG ' + legNo() + '/' + MAIN_STAGE_COUNT, 113, 202, 1, accent, 'left', { shadow: '#0d1820' });
-    if (G.rivals.length) {
-      const p = G.place;
-      const pfill = p === 1 ? '#ffd45c' : p === 2 ? '#cfdbe2' : p === 3 ? '#e09a62' : '#1b2c3a';
-      const pline = p === 1 ? '#fff0c0' : p === 2 ? '#f4fbff' : p === 3 ? '#ffd0a8' : UI.lineHi;
-      uiBox(179, 201, 28, 10, { cut: 2, line: pline, fill: pfill });
-      Art.drawText(ctx, ordinal(p), 193, 203, 1, p <= 3 ? '#101820' : '#dceaf0', 'center');
+  // Housing outline row of the dashboard frame for column x (see drawHUD).
+  function hudFrameTop(x) {
+    if (x <= 64) return 196;                                    // clock block
+    if (x <= 134) return Math.round(196 - (x - 64) * 14 / 70);  // slope 196 -> 182
+    if (x < 147) return 182;                                    // shoulder
+    if (x <= 201) return 180;                                   // roof
+    return 187;                                                 // right readout plate
+  }
+
+  function drawHUD() {
+    const th = carTheme();
+    dashBase();
+    const boosting = G.turboActive, flash = (G.frame >> 2) % 2 === 0;
+    const spd = Math.round(speedKmh());
+
+    // ---- one-piece dashboard housing (silhouette of the layout sketch) ----
+    for (let x = 2; x <= 318; x++) {
+      const t = hudFrameTop(x);
+      ctx.fillStyle = th.lo; ctx.fillRect(x, t, 1, 1);                    // top outline
+      ctx.fillStyle = th.face; ctx.fillRect(x, t + 1, 1, 213 - t - 1);    // face down to the rail
+      if (x > 2 && x < 318 && x !== 201) { ctx.fillStyle = th.deep; ctx.fillRect(x, t + 1, 1, 1); } // inner bevel
     }
-    Art.drawText(ctx, C.name, 113, 211, 1, UI.cream, 'left', { shadow: '#0d1820' });
+    // roof right wall down to the readout plate, and the two inner seams
+    ctx.fillStyle = th.lo; ctx.fillRect(201, 180, 1, 33);        // roof end / plate seam (rows 180..212)
+    ctx.fillStyle = th.deep; ctx.fillRect(202, 189, 1, 24);
+    ctx.fillStyle = th.lo; ctx.fillRect(64, 196, 1, 17);         // clock block right wall
+    ctx.fillStyle = th.hi; ctx.fillRect(3, 197, 4, 1);           // bright tab on the block inner corner
 
-    // ---- right plate: clock, checkpoint bars and route ----
+    // ---- floor rail: base strip across the whole housing ----
+    ctx.fillStyle = th.rail; ctx.fillRect(2, 213, 317, 11);
+    ctx.fillStyle = th.lo;
+    ctx.fillRect(2, 213, 317, 1); ctx.fillRect(2, 223, 317, 1);
+    ctx.fillRect(2, 213, 1, 11); ctx.fillRect(318, 213, 1, 11);
+    ctx.fillRect(66, 214, 1, 9);                                 // era cell | info strip seam
+
+    // ---- clock block (low left block): countdown clock, TIME caption above ----
     const lowTime = G.time <= 10;
-    const timeCols = lowTime ? (flash ? LED_RED : LED_GOLD) : (G.time <= 15 ? LED_GOLD : LED_GREEN);
+    Art.microText(ctx, 'TIME', 5, 190, 1, lowTime ? (flash ? '#ff8a6a' : '#ffc0a0') : th.inkDim, 'left');
+    const timeCols = lowTime ? (flash ? LED_RED : LED_GOLD) : (G.time <= 15 ? LED_GOLD : th.led);
     // Clock as MM'SS: one race clock runs across all four stages.
     const tsec = Math.min(99 * 60 + 59, Math.max(0, Math.ceil(G.time)));
     const timeStr = pad(Math.floor(tsec / 60), 2) + "'" + pad(tsec % 60, 2);
-    Art.drawBigText(ctx, timeStr, 310, 187, 2, timeCols, 'right', 1, lowTime ? '#2a0e0a' : '#08140c');
-    Art.drawText(ctx, 'TIME', 219, 189, 1, lowTime ? (flash ? '#ffb08a' : '#ff7a5c') : '#8fa6b4', 'left');
-    // Era stamp: the time-travel world of the current section.
-    { const ei = eraInfo(G.era.cur); uiStamp(216, 201, ei.name, ei.col); }
+    Art.drawBigText(ctx, timeStr, 4, 199, 2, timeCols, 'left', 1, lowTime ? '#2a0e0a' : th.dark);
+
+    // ---- raised roof box: POWER state annunciator ----
+    let pwr = 'CHARGE', pFill = th.face2, pLine = th.lo, pText = th.mid;
+    if (boosting) { pwr = 'BOOST!'; pFill = flash ? '#fffbe8' : th.glow; pLine = th.ink; pText = th.deep; }
+    else if (G.turboPrime > 0.001) { pwr = 'ROCKET'; pFill = flash ? th.glow : th.hi; pLine = th.ink; pText = th.deep; }
+    else if (G.turboCharge >= 0.999) { pwr = 'READY'; pFill = flash ? th.hi : th.mid; pLine = th.glow; pText = th.dark; }
+    else if (G.turboCharge > 0.05) { pwr = 'CHARGING'; pLine = th.hi; pText = th.glow; }
+    uiBox(147, 181, 54, 13, { line: pLine, fill: pFill });
+    Art.drawText(ctx, pwr, 174, 184, 1, pText, 'center');
+
+    // ---- POWER wedge: caption above the slope, nine oval pips climbing it ----
+    Art.microText(ctx, 'POWER', 67, 186, 1, boosting ? (flash ? th.ink : th.glow) : th.hi, 'left');
+    for (let i = 0; i < 9; i++) {
+      const px = 74 + Math.round(i * 7.5), py = 207 - Math.round(i * 1.5);
+      hudOval(px, py, 3, 4, th.deep);
+      const lit = boosting || G.turboCharge * 9 - i >= 0.5;
+      if (lit) {
+        hudOval(px, py, 2.4, 3.4, boosting ? (flash ? '#fffbe8' : th.glow) : (i < 3 ? th.mid : i < 6 ? th.hi : th.glow));
+        ctx.fillStyle = boosting ? '#ffffff' : th.ink;
+        ctx.fillRect(px - 1, py - 2, 2, 1);
+      } else {
+        hudOval(px, py, 2.2, 3.1, th.face);
+      }
+    }
+
+    // ---- TURBO pips and gear window under the roof ----
+    const turboOn = boosting || G.turboPrime > 0, turboFull = boosting || G.turboPrime >= 0.999;
+    Art.microText(ctx, 'TURBO', 147, 196, 1, turboOn ? (flash ? th.ink : th.glow) : th.inkDim, 'left');
+    for (let i = 0; i < 4; i++) {
+      const x = 147 + i * 5, lit = boosting || G.turboPrime * 4 - i > 0.001;
+      ctx.fillStyle = lit ? (turboFull ? (boosting && flash ? '#fffbe8' : th.glow) : th.mid) : th.deep;
+      ctx.fillRect(x, 203, 4, 5);
+      ctx.fillStyle = lit ? (turboFull ? th.ink : th.hi) : th.face;
+      ctx.fillRect(x, 203, 4, 1);
+    }
+    uiBox(171, 195, 29, 16, { cut: 2, line: th.lo, fill: th.face2 });
+    const manual = SETTINGS.gearbox === 1;
+    Art.drawText(ctx, manual ? (G.gearLow ? 'LOW' : 'HIGH') : 'AUTO', 186, 200, 1, manual ? (G.gearLow ? th.glow : th.hi) : th.inkDim, 'center');
+
+    // ---- readout plate: gauges stand proud of the top edge; speed and score ----
+    const boostNeedle = flash ? th.ink : th.glow;
+    hudGauge(221, 197, 13, spd / TOP_KMH, th, { zone: [0.8, 1], needle: boosting ? boostNeedle : th.glow, needleW: 1.8, hubR: 2.2 });
+    hudGauge(236, 189, 7, boosting ? 1 : G.turboCharge, th, { ticks: 4, major: 1, needle: boosting ? boostNeedle : th.hi, needleW: 1.2, hubR: 1.2, rim: th.mid });
+    // turbo tell-tale lamp: lights when the boost is armed or firing
+    hudDisc(237, 205, 4, th.lo); hudDisc(237, 205, 3, th.face);
+    if (turboOn) hudDisc(237, 205, boosting ? (flash ? 2 : 1.6) : 1.4, boosting ? boostNeedle : th.hi);
+    const spdFlash = flash ? '#fffbe8' : th.glow;
+    Art.drawBigText(ctx, pad(spd, 3), 245, 189, 2, boosting ? Array(7).fill(spdFlash) : th.led, 'left', 1, boosting ? th.deep : th.dark);
+    Art.microText(ctx, 'KM/H', 246, 204, 1, boosting ? th.glow : th.inkDim, 'left');
+    ctx.fillStyle = th.lo; ctx.fillRect(281, 189, 1, 19);
+    Art.drawText(ctx, pad(Math.min(999999, G.score), 6), 283, 190, 1, boosting ? th.ink : th.glow, 'left', { shadow: th.dark });
+    Art.microText(ctx, 'SCORE', 283, 200, 1, th.inkDim, 'left');
+
+    // ---- floor rail: era stamp, mode, stage name, position badge, CP and bar ----
+    const era = eraInfo(G.era.cur);
+    uiStamp(4, 214, era.name, era.col);
+    const modeStr = G.state === 'attract' ? 'DEMO' : G.bonus ? 'BONUS' : G.practice != null ? 'PRACTICE' : 'STG ' + legNo() + '/' + MAIN_STAGE_COUNT;
+    Art.microText(ctx, modeStr, 70, 216, 1, th.hi, 'left');
+    Art.drawText(ctx, G.stage.name, 70 + Art.microWidth(modeStr, 1) + 5, 214, 1, th.ink, 'left', { shadow: th.dark });
+    if (G.rivals.length) {
+      const p = G.place, ord = ordinal(p), bw = Art.textWidth(ord, 1) + 8, bx = 236 - bw;
+      uiBox(bx, 214, bw, 9, { cut: 2, line: p <= 3 ? th.glow : th.lo, fill: p <= 3 ? th.hi : th.face2 });
+      Art.drawText(ctx, ord, bx + 4, 215, 1, p <= 3 ? '#0c0f12' : th.inkDim, 'left');
+    }
     const cps = G.checkpoints || [];
-    const doneN = cps.reduce((n, cp) => n + (cp.done ? 1 : 0), 0);
-    const leftN = doneN < cps.length ? 'CP ' + (doneN + 1) + '/' + cps.length : 'FINISH';
-    Art.drawText(ctx, leftN, 309, 202, 1, doneN < cps.length ? '#8fe08a' : '#ffd45c', 'right');
-    const prog = clamp((G.position + PLAYER_Z) / Math.max(1, G.finishZ), 0, 1);
-    const fz = Math.max(1, G.finishZ);
+    const doneN = cps.filter(cp => cp.done).length, fin = doneN >= cps.length;
+    Art.microText(ctx, fin ? 'FINISH' : 'CP ' + (doneN + 1) + '/' + cps.length, 241, 214, 1, fin ? th.glow : th.hi, 'left');
+    // chequered finish mark at the right end of the CP row
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) { ctx.fillStyle = (a + b) % 2 ? th.lo : th.ink; ctx.fillRect(310 + a * 2, 214 + b * 2, 2, 2); }
+    const fz = Math.max(1, G.finishZ), prog = clamp((G.position + PLAYER_Z) / fz, 0, 1);
     const edges = [0];
     for (const cp of cps) edges.push(clamp(cp.z / fz, 0.02, 0.98));
     edges.push(1);
     for (let i = 1; i < edges.length; i++) if (edges[i] < edges[i - 1]) edges[i] = edges[i - 1];
-    const nSeg = edges.length - 1, gap = 2, barX = 219, barY = 213, barW = 91, barH = 6;
-    const segW = Math.floor((barW - gap * (nSeg - 1)) / nSeg);
-    const used = segW * nSeg + gap * (nSeg - 1);
+    const nSeg = edges.length - 1, gap = 2, barY = 219, barW = 75;
+    const segW = Math.max(2, Math.floor((barW - gap * (nSeg - 1)) / nSeg));
+    const bx0 = 241 + Math.floor((barW - segW * nSeg - gap * (nSeg - 1)) / 2);
     for (let i = 0; i < nSeg; i++) {
-      const sx = barX + Math.floor((barW - used) / 2) + i * (segW + gap);
-      const a = edges[i], b = edges[i + 1];
-      const f = clamp((prog - a) / Math.max(0.0001, b - a), 0, 1);
-      ctx.fillStyle = '#12212c'; ctx.fillRect(sx, barY, segW, barH);
-      ctx.fillStyle = '#22394a'; ctx.fillRect(sx, barY, segW, 1);
+      const sx = bx0 + i * (segW + gap), a = edges[i], b = edges[i + 1], f = clamp((prog - a) / Math.max(0.0001, b - a), 0, 1);
+      ctx.fillStyle = th.dark; ctx.fillRect(sx, barY, segW, 4);
+      ctx.fillStyle = th.lo; ctx.fillRect(sx, barY, segW, 1);
       if (f > 0) {
         const fw = Math.max(1, Math.round(segW * f));
-        const complete = f >= 1;
-        ctx.fillStyle = complete ? '#7fd66a' : th.hi;
-        ctx.fillRect(sx, barY + 1, fw, barH - 2);
-        if (!complete) { ctx.fillStyle = '#fff6dc'; ctx.fillRect(sx + fw - 1, barY, 1, barH); }
-        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(sx, barY + 1, fw, 1);
+        ctx.fillStyle = f >= 1 ? th.glow : th.hi; ctx.fillRect(sx, barY + 1, fw, 3);
+        if (f < 1) { ctx.fillStyle = th.ink; ctx.fillRect(sx + fw - 1, barY + 1, 1, 3); }
       }
-      if (i < nSeg - 1) { ctx.fillStyle = '#ffd36a'; ctx.fillRect(sx + segW, barY - 2, gap, 2); }
+      if (i < nSeg - 1) { ctx.fillStyle = th.mid; ctx.fillRect(sx + segW, barY - 1, gap, 1); }
     }
-    // finish flag pip at the far right
-    ctx.fillStyle = prog >= 1 ? '#fff6dc' : '#ff7a5c';
-    ctx.fillRect(barX + barW - 1, barY - 3, 1, 3);
-    ctx.fillRect(barX + barW - 2, barY - 3, 2, 1);
   }
 
   // ---------------- minimal stage sheet (before start, after finish) ----------------
@@ -7508,17 +7835,96 @@
     });
   }
 
+  // Player headlight cones: on in the dark (NIGHT_STAGES) and whenever the
+  // weather cuts visibility (rain, storm, fog, snow, dust). The light fades
+  // out toward the horizon, is added over the weather layer so it reads
+  // through rain and fog, and the car's own pixels are cut out of it so the
+  // beam follows the body outline and never covers the car.
   function drawHeadlights() {
-    if (!G.stage || !NIGHT_STAGES[G.stage.id]) return;
+    if (!G.stage) return;
     if (G.state !== 'playing' && G.state !== 'attract' && G.state !== 'paused' && G.state !== 'standings' && G.state !== 'gameover' && G.state !== 'win') return;
+    const a = clamp(carLightState().light, 0, 1);
+    if (a <= 0.02) return;
+    let fogA = 0, rainA = 0;
+    for (const [k, w] of weatherLayers()) { if (k === 'fog') fogA = Math.max(fogA, w); else if (k === 'rain' || k === 'storm') rainA = Math.max(rainA, w); }
     const cx = W / 2 + G.steerVis * 4 - camSwayPx(), y0 = 152, y1 = HORIZON_Y - 2;
+    const k = a * (1 + fogA * 0.45 + rainA * 0.18);
+    const wide = 92 + fogA * 30, core = 46 + fogA * 18;
+    const b = beamCtx, al = v => Math.min(0.5, v * k).toFixed(3);
+    b.clearRect(0, 0, W, VIEW_H);
+    // outer beam
+    let g = b.createLinearGradient(0, y1, 0, y0);
+    g.addColorStop(0, 'rgba(255,236,186,0)');
+    g.addColorStop(0.45, 'rgba(255,236,186,' + al(0.10) + ')');
+    g.addColorStop(1, 'rgba(255,236,186,' + al(0.22) + ')');
+    b.fillStyle = g;
+    b.beginPath(); b.moveTo(cx - 26, y0); b.lineTo(cx - wide, y1); b.lineTo(cx + wide, y1); b.lineTo(cx + 26, y0); b.closePath(); b.fill();
+    // hot core where the light is strongest
+    g = b.createLinearGradient(0, y1 + 12, 0, y0);
+    g.addColorStop(0, 'rgba(255,246,214,0)');
+    g.addColorStop(0.45, 'rgba(255,246,214,' + al(0.13) + ')');
+    g.addColorStop(1, 'rgba(255,246,214,' + al(0.28) + ')');
+    b.fillStyle = g;
+    b.beginPath(); b.moveTo(cx - 16, y0); b.lineTo(cx - core, y1 + 12); b.lineTo(cx + core, y1 + 12); b.lineTo(cx + 16, y0); b.closePath(); b.fill();
+    if (playerLamp) {
+      b.globalCompositeOperation = 'destination-out';
+      b.drawImage(playerLamp.spr.canvas, playerLamp.dx, playerLamp.dy, playerLamp.dw, playerLamp.dh);
+      b.globalCompositeOperation = 'source-over';
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(255,238,190,0.12)';
-    ctx.beginPath(); ctx.moveTo(cx - 26, y0); ctx.lineTo(cx - 104, y1); ctx.lineTo(cx + 104, y1); ctx.lineTo(cx + 26, y0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(255,240,200,0.16)';
-    ctx.beginPath(); ctx.moveTo(cx - 22, y0); ctx.lineTo(cx - 62, y1 + 18); ctx.lineTo(cx + 62, y1 + 18); ctx.lineTo(cx + 22, y0); ctx.closePath(); ctx.fill();
+    ctx.drawImage(beamCv, 0, 0);
     ctx.restore();
+  }
+
+  // Additive lamp glow drawn over the weather layer, so tail lamps, oncoming
+  // headlights and hazard flashers stay bright in rain, storm and fog.
+  function glowBoxes(boxes, kind, a, t, phase) {
+    let k = a, col, hi, wide = 2, growF = 0.5;
+    if (kind === 'haz') {
+      k *= Art.hazardLevel(t, phase);
+      if (k <= 0.01) return;
+      col = [255, 150, 40]; hi = [255, 232, 150]; wide = 2; growF = 0.55;
+    } else if (kind === 'head') { col = [255, 226, 166]; hi = [255, 250, 224]; wide = 3; growF = 0.7; }
+    else { col = [255, 56, 40]; hi = [255, 150, 96]; wide = 2; growF = 0.5; }
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      const x = Math.round(b[0]), y = Math.round(b[1]), w = Math.max(1, Math.round(b[2])), h = Math.max(1, Math.round(b[3]));
+      const grow = Math.max(1, Math.round(Math.min(w, h) * growF));
+      ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (0.16 * k).toFixed(3) + ')';
+      ctx.fillRect(x - grow * wide, y - grow * 2, w + grow * wide * 2, h + grow * 4);
+      ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (0.30 * k).toFixed(3) + ')';
+      ctx.fillRect(x - grow, y - grow, w + grow * 2, h + grow * 2);
+      ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + (0.42 * k).toFixed(3) + ')';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = 'rgba(' + hi[0] + ',' + hi[1] + ',' + hi[2] + ',' + (0.5 * k).toFixed(3) + ')';
+      ctx.fillRect(x + (kind === 'haz' ? 0 : 1), y, Math.max(1, w - (kind === 'haz' ? 0 : 2)), Math.max(1, Math.round(h * 0.4)));
+    }
+    ctx.restore();
+  }
+
+  // Lamp pass after the weather: queued traffic and rival lamps (shifted with
+  // the camera shake, like their sprites), then the player car's own
+  // tail-lamp glow and automatic hazard flashers.
+  function drawCarLamps(shx, shy) {
+    const L = carLightState(), t = G.timeElapsed, la = clamp(L.light, 0, 1);
+    if (lampQueue.length) {
+      ctx.save();
+      ctx.translate(shx || 0, shy || 0);
+      for (let i = 0; i < lampQueue.length; i++) {
+        const e = lampQueue[i];
+        if (e.t === 'haz') glowBoxes(e.boxes, 'haz', 1, t, e.phase);
+        else if (la > 0.02) glowBoxes(e.boxes, e.t, la, t, 0);
+      }
+      ctx.restore();
+    }
+    const pl = playerLamp;
+    if (pl) {
+      if (la > 0.02) Art.drawTailGlow(ctx, pl.dx, pl.dy, pl.sc, pl.lean, pl.dir, pl.fam, la);
+      if (L.hazard) Art.drawHazard(ctx, pl.dx, pl.dy, pl.sc, pl.lean, pl.dir, pl.fam, t, 0);
+    }
   }
 
   // Mini stage map: plots the real road curve of the current stage in a box.
@@ -7790,7 +8196,8 @@
     // cinematic bars and skip prompt
     ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, W, 10); ctx.fillRect(0, 170, W, 10);
     ctx.fillStyle = '#1c2a36'; ctx.fillRect(0, 10, W, 1); ctx.fillRect(0, 169, W, 1);
-    if (Math.floor(t * 2.2) % 2 === 0 || t < 1.2) Art.drawText(ctx, 'ENTER OR TAP: SKIP', 160, 172, 1, '#7f97a6', 'center');
+    if (G.introWait) Art.drawText(ctx, 'PRESS ENTER OR TAP TO START', 160, 172, 1, '#ffd36a', 'center');
+    else if (Math.floor(t * 2.2) % 2 === 0 || t < 1.2) Art.drawText(ctx, 'ENTER OR TAP: SKIP', 160, 172, 1, '#7f97a6', 'center');
   }
 
   function drawTitle() {
@@ -7802,8 +8209,8 @@
     drawWorld(false);
     drawEraAir();
     ctx.restore();
-    ctx.fillStyle = 'rgba(12,10,34,0.30)'; ctx.fillRect(0, 0, W, VIEW_H);
-    ctx.fillStyle = 'rgba(10,10,28,0.36)'; ctx.fillRect(0, 0, W, 72);
+    ctx.fillStyle = 'rgba(20,12,38,0.20)'; ctx.fillRect(0, 0, W, VIEW_H);
+    ctx.fillStyle = 'rgba(24,14,36,0.28)'; ctx.fillRect(0, 0, W, 72);
 
     // logo
     const logoRows = ['#fffdf0', '#fff2b0', '#ffe07a', '#ffb63e', '#ff7a30', '#e8403c', '#8a1f5e'];
@@ -7812,7 +8219,7 @@
     Art.drawBigText(ctx, '2019', 160, 39, 4, rows2019, 'center', 5, '#0c1c34');
     Art.drawText(ctx, '4 MAIN + 4 BONUS  -  60 ROUTES  -  1 FINISH LINE', 160, 68, 1, '#fff0d0', 'center', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     Art.drawText(ctx, 'HI ' + pad(bestScore, 6), 8, 78, 1, '#ffd36a', 'left', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
-    Art.drawText(ctx, 'V3.81', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
+    Art.drawText(ctx, 'V3.93', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     // Accent bars at the sides of the title block.
     ctx.fillStyle = '#ff8a5c'; ctx.fillRect(10, 84, 3, 22); ctx.fillRect(307, 84, 3, 22);
     ctx.fillStyle = '#ffd36a'; ctx.fillRect(15, 92, 2, 14); ctx.fillRect(303, 92, 2, 14);
@@ -8178,8 +8585,8 @@
   // ---------------- weather ----------------
   // The air comes from G.weather, rolled for each run (see rollWeather).
   const WX_TINT = {   // [rgb, alpha] colour wash over the view for each kind
-    rain: ['26,48,86', 0.17], storm: ['12,20,42', 0.30], snow: ['150,186,222', 0.12],
-    fog: ['176,186,198', 0.20], dust: ['176,116,66', 0.07], leaves: ['160,92,40', 0.05],
+    rain: ['26,48,86', 0.19], storm: ['12,20,42', 0.34], snow: ['150,186,222', 0.12],
+    fog: ['176,186,198', 0.23], dust: ['176,116,66', 0.07], leaves: ['160,92,40', 0.05],
     glow: ['22,22,58', 0.08], clear: null
   };
   function weatherKinds() {
@@ -8194,6 +8601,29 @@
     return clamp((p - 0.44) / 0.08, 0, 1);
   }
 
+  // Car lighting needs per weather kind: [headlights and tail lamps, hazard
+  // flashers], 0..1. The weather layers blend these, so when the sky changes
+  // mid-race the car's lights come on as visibility drops.
+  const WX_LIGHTS = {
+    storm: [1, 1], rain: [0.85, 0.8], fog: [1, 0.95], snow: [0.8, 0.65],
+    dust: [0.55, 0.3], leaves: [0.15, 0], glow: [0.2, 0], clear: [0, 0]
+  };
+  // Returns the car lighting state for this frame: light 0..1 (headlight beams
+  // and lit tail lamps) and hazard (true while the hazard flashers blink in
+  // bad weather or fog). Night stages keep their lights on in clear air too.
+  // Weather is still visual only: hazards follow the stage rule.
+  function carLightState() {
+    let light = 0, haz = 0;
+    for (const [k, w] of weatherLayers()) {
+      const m = WX_LIGHTS[k];
+      if (!m) continue;
+      if (m[0] * w > light) light = m[0] * w;
+      if (m[1] * w > haz) haz = m[1] * w;
+    }
+    if (G.stage && NIGHT_STAGES[G.stage.id] && light < 0.55) light = 0.55;
+    return { light: clamp(light, 0, 1), hazard: haz >= 0.5 };
+  }
+
   // One weather layer. 'a' scales the whole layer so two weather kinds can
   // cross-fade when the sky changes mid-race.
   function drawWeatherLayer(kind, a, t) {
@@ -8202,23 +8632,40 @@
     const sp = 0.55 + (G.speed / MAX_SPEED) * 0.85;
     if (kind === 'rain' || kind === 'storm') {
       const heavy = kind === 'storm';
-      const n = heavy ? 88 : 60;
+      const n = heavy ? 112 : 70;
+      // Headlight state: drops that cross the player's beam light up warm.
+      const bl = carLightState().light, bcx = W / 2 + (G.steerVis || 0) * 4 - camSwayPx();
       // veil of drizzle behind the drops
-      ctx.fillStyle = 'rgba(150,188,220,' + ((heavy ? 0.10 : 0.06) * a).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(150,188,220,' + ((heavy ? 0.13 : 0.07) * a).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, VIEW_H);
       for (let i = 0; i < n; i++) {
         const farL = i % 3 === 0;
-        const vx = (heavy ? 200 : 150) + (i % 5) * 26, vy = (farL ? 380 : 560) + (i % 4) * 70;
+        const vx = (heavy ? 215 : 150) + (i % 5) * 26, vy = (farL ? 380 : 560) + (i % 4) * 70;
         const x = Math.round(wrap(i * 67 - t * vx * sp, W + 60) - 30);
         const y = Math.round(wrap(i * 53 + t * vy * sp, VIEW_H + 30) - 16);
-        ctx.fillStyle = farL
-          ? 'rgba(170,206,232,' + (0.30 * a).toFixed(3) + ')'
-          : ((i % 4 === 0) ? 'rgba(220,240,252,' + (0.58 * a).toFixed(3) + ')' : 'rgba(176,212,236,' + (0.44 * a).toFixed(3) + ')');
-        if (farL) ctx.fillRect(x, y, 1, 3);
-        else { ctx.fillRect(x, y, 1, 4); ctx.fillRect(x - 1, y + 4, 1, 3); ctx.fillRect(x - 2, y + 7, 1, 2); }
+        const lit = bl > 0.2 && y > HORIZON_Y && y < 150 && Math.abs(x - bcx) < 26 + (152 - y) * 1.1;
+        if (farL) {
+          ctx.fillStyle = lit ? 'rgba(255,238,196,' + (0.46 * a * bl).toFixed(3) + ')' : 'rgba(170,206,232,' + (0.30 * a).toFixed(3) + ')';
+          ctx.fillRect(x, y, 1, 3);
+        } else {
+          ctx.fillStyle = lit ? 'rgba(255,242,206,' + (0.78 * a * (0.55 + bl * 0.45)).toFixed(3) + ')'
+            : ((i % 4 === 0) ? 'rgba(220,240,252,' + (0.58 * a).toFixed(3) + ')' : 'rgba(176,212,236,' + (0.44 * a).toFixed(3) + ')');
+          ctx.fillRect(x, y, 1, 4); ctx.fillRect(x - 1, y + 4, 1, 3); ctx.fillRect(x - 2, y + 7, 1, 2);
+        }
+      }
+      // storm gusts: long wind-driven sheets of rain that race across the view
+      if (heavy) {
+        for (let i = 0; i < 14; i++) {
+          const gy = Math.round(wrap(i * 41 + t * (250 + (i % 4) * 40) * sp, VIEW_H + 40) - 20);
+          const gx = Math.round(wrap(i * 113 - t * (330 + (i % 3) * 60) * sp, W + 90) - 45);
+          const gl = 12 + (i % 4) * 4;
+          ctx.fillStyle = 'rgba(206,230,248,' + ((0.20 + (i % 3) * 0.05) * a).toFixed(3) + ')';
+          for (let s = 0; s < gl; s += 3) ctx.fillRect(gx + s, gy + (s >> 1), 2, 1);
+        }
       }
       // wet tarmac: bright streaks slide down the road toward the camera
-      for (let i = 0; i < 18; i++) {
+      const wsN = heavy ? 24 : 18;
+      for (let i = 0; i < wsN; i++) {
         const ph = wrap(t * (0.85 + (i % 4) * 0.22) * sp + i * 0.37, 1);
         const y = Math.round(122 + ph * ph * 52);
         const wd = 5 + Math.round(ph * 26), x = Math.round(wrap(i * 97 + 31, W) - ph * 18 + (i % 2 ? 3 : -3));
@@ -8226,7 +8673,8 @@
         ctx.fillRect(x, y, wd, 1);
       }
       // rain splashes popping on the road
-      for (let i = 0; i < 16; i++) {
+      const spN = heavy ? 20 : 16;
+      for (let i = 0; i < spN; i++) {
         const rate = 1.6 + (i % 3) * 0.5;
         const cyc = Math.floor(t * rate + i * 0.41);
         const ph = (t * rate + i * 0.41) - cyc;
@@ -8237,7 +8685,7 @@
         ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 1, y + 1, 1, 1); ctx.fillRect(x + 1, y + 1, 1, 1);
       }
       // a low haze band along the horizon
-      ctx.fillStyle = 'rgba(180,204,224,' + ((heavy ? 0.16 : 0.10) * a).toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(180,204,224,' + ((heavy ? 0.22 : 0.12) * a).toFixed(3) + ')';
       ctx.fillRect(0, HORIZON_Y - 4, W, 10);
     } else if (kind === 'snow') {
       ctx.fillStyle = 'rgba(206,224,242,' + (0.26 * a).toFixed(3) + ')';   // horizon haze
@@ -8256,13 +8704,14 @@
       }
     } else if (kind === 'fog') {
       // thick horizon haze and soft banks drifting across the road
-      ctx.fillStyle = 'rgba(188,196,208,' + (0.30 * a).toFixed(3) + ')'; ctx.fillRect(0, HORIZON_Y - 12, W, 20);
-      for (let i = 0; i < 5; i++) {
-        const y = HORIZON_Y - 16 + i * 15 + Math.round(Math.sin(t * 0.4 + i) * 3);
-        const wd = 170 + i * 26, x = Math.round(wrap(i * 137 + t * (9 + i * 3) * sp, W + wd) - wd);
+      ctx.fillStyle = 'rgba(196,204,216,' + (0.10 * a).toFixed(3) + ')'; ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.fillStyle = 'rgba(188,196,208,' + (0.38 * a).toFixed(3) + ')'; ctx.fillRect(0, HORIZON_Y - 14, W, 24);
+      for (let i = 0; i < 7; i++) {
+        const y = HORIZON_Y - 18 + i * 13 + Math.round(Math.sin(t * 0.4 + i) * 3);
+        const wd = 150 + i * 26, x = Math.round(wrap(i * 137 + t * (9 + i * 3) * sp, W + wd) - wd);
         ctx.fillStyle = 'rgba(198,206,218,' + ((0.10 + (i % 2) * 0.05) * a).toFixed(3) + ')';
-        ctx.fillRect(x, y, wd, 7 + (i % 2) * 3);
-        ctx.fillStyle = 'rgba(226,232,240,' + (0.06 * a).toFixed(3) + ')';
+        ctx.fillRect(x, y, wd, 8 + (i % 2) * 4);
+        ctx.fillStyle = 'rgba(226,232,240,' + (0.07 * a).toFixed(3) + ')';
         ctx.fillRect(x + 14, y + 1, wd - 28, 2);
       }
     } else if (kind === 'leaves') {
@@ -8565,12 +9014,14 @@
     drawWorld(true);
     ctx.restore();
 
-    drawHeadlights();
     drawSpeedLines();
     drawPlayer();
     drawWeather();
+    drawHeadlights();
+    drawCarLamps(shx, shy);
     drawParticles();
     drawEraAir();
+    drawFlyCones();
     if (G.fadeT > 0) {
       ctx.globalAlpha = clamp(G.fadeT / 0.18, 0, 1) * 0.42;
       ctx.fillStyle = '#fff6e0'; ctx.fillRect(0, 0, W, VIEW_H);
@@ -8705,6 +9156,8 @@
       return out;
     },
     get hazards() { return G.zones.map(zn => ({ type: zn.type, z0: zn.z0, z1: zn.z1, lane: zn.lane, lanes: zn.lanes.slice(), log: !!zn.log })); },
+    get cones() { return { slow: Math.round(G.coneSlow * 100) / 100, fly: G.flyCones.length, down: G.zones.reduce((n, zn) => n + (zn.down ? zn.down.length : 0), 0) }; },
+    get work() { return G.dyn && G.dyn.work ? G.dyn.work.map(q => ({ k0: q.k0, k1: q.k1, z0: q.k0 * SEG_LEN, z1: (q.k1 + 1) * SEG_LEN, working: G.segments.slice(q.k0, q.k1 + 1).every(s => s.work === 1) })) : []; },
     get tolls() { return (G.timeGates || []).map(g => ({ z: g.z, passZ: g.passZ, z0: g.z0, z1: g.z1, laneX: g.laneX, done: !!g.done })); },
     get pickups() { return G.pickups.map(p => ({ z: p.z, x: Math.round(p.x * 1000) / 1000, kind: p.kind, taken: !!p.taken })); },
     get traffic() {
@@ -8726,6 +9179,7 @@
     get crashes() { return G.runStats.crashes; },
     get stageT() { return G.stageT; },
     get weather() { return G.weather; },
+    get carLights() { const L = carLightState(); return { light: Math.round(L.light * 100) / 100, hazard: L.hazard }; },
     get skyPan() { return G.skyPan || 0; },
     get bgOffset() { return G.bgOffset; },
     get secs() { return G.routeMeta && G.routeMeta.secs ? G.routeMeta.secs.map(s => ({ sec: s.sec, z0: s.z0, z1: s.z1 })) : null; },

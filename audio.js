@@ -1,19 +1,72 @@
-/* OVERDRIVE 2019 — trance and drum & bass music and sound effects (Web Audio). */
+/* SOLAR RUN 2019 — Solar Drive soundtrack and sound effects (Web Audio). */
 (function () {
   'use strict';
 
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
-  // ---------- OR2019-style soundtrack: ten original uplifting trance songs ----------
-  // Every track is upbeat, bright trance with four-on-the-floor kicks, offbeat
-  // rolling bass, supersaw and pluck hooks, open hats, claps, pad breakdowns and
-  // a two-semitone key lift for the second half. Keys are major or bright minor,
-  // with anthemic European trance chord changes (VI-IV-I-V, I-V-VI-IV) instead of
-  // minor-pentatonic or oriental-flavoured lines. Every hook is original.
-  // Track order: 0 TITLE, 1..4 MAIN STAGES, 5..8 BONUS STAGES, 9 ENDING.
+  // Next chord tones above a melody note: n = 1 is the next tone, n = 2 the one
+  // after. Used by the brass fanfare answer (the second-melody layer).
+  function chordStep(v, m, n) {
+    let cur = m;
+    for (let k = 0; k < n; k++) {
+      let best = Infinity;
+      for (let i = 0; i < v.length; i++) {
+        const c = v[i] + 12 * Math.ceil((cur + 1 - v[i]) / 12);
+        if (c > cur && c < best) best = c;
+      }
+      cur = best;
+    }
+    return cur;
+  }
+
+  // ---------- Solar Drive: our own genre, grown from the OutRun 2019 study ----------
+  // V3.85: the thirteen songs are brand-new compositions written for this game.
+  // OutRun 2019 (Mega Drive, 1993) was only a study for feel; no melody, chord
+  // progression or score data from it is used. The arrangement follows what we
+  // learned from that study:
+  //   - Drums: kick on 1 and 3 with 16th pushes, snare on 2 and 4 or on the
+  //     offbeat 8ths, tom fills, light hats.
+  //   - Bass: FM bass on the title and the ending, slap bass on the stage themes.
+  //   - A 16th-note chord arpeggio runs all the time; the lead bus echoes it an
+  //     8th note later through a warm feedback loop.
+  //   - Melody: one lead voice per song (FM square, detuned saw, brass-style
+  //     'harsh' or our wide supersaw). Long notes get a lower brass fanfare
+  //     answer on the chord (the second-melody layer). Breakdowns hand the tune
+  //     to a solo saw voice over the pad swell; strings carry the chord bed in
+  //     every section, and a brass chord call opens each section.
+  //   - V3.86 fanfare direction: the FM bell, pluck and flute layers are gone
+  //     (no xylophone-like timbres anywhere), every 16th arp uses the saw
+  //     voice, peaks double the hook with brass an octave below, and the
+  //     title and HIGH COUNTRY use the brass-style lead.
+  //   - V3.86 SEGA sound pass: the music bus runs through a soft-clip WaveShaper
+  //     (tanh drive, 2x oversampling) for YM2612 grit; voices are brighter (higher
+  //     cutoffs and FM index, an FM square layer in the saw lead); kick, snare,
+  //     hats and crash are punchier; sound effects are FM saw hits with noise and
+  //     sub thumps instead of square beeps.
+  //   - V3.87 composition: each song is built from 8-bar parts, and each part has
+  //     its own chord progression, bass line, arpeggio set and drum kit (intro,
+  //     verse, pre-chorus, chorus, bridge, solo, lifted final chorus, outro).
+  //     Every track has its own form and length: 15 to 27 parts (3:43 to 5:55).
+  //     Bridges (progs b / b2) and final choruses (prog f) have their own richer
+  //     progressions: seventh and ninth chords (7, 9, 13, maj7, m7, m9), longer
+  //     root paths. Chords are triads, sevenths and ninths; the melody sits
+  //     diatonically on top. A second melody (counterTone / counterGain) plays a
+  //     diatonic harmony line, mostly a third below the lead, on the long notes of
+  //     the chorus, solo and final-chorus hooks: the "Melody 2" layer of the Mega
+  //     Drive racing scores. The three time-travel themes (10-12) are three
+  //     era mixes of one original theme, SOLAR RUN: OLD SUN is the slow, stripped
+  //     PAST mix, LUMINA the bright, full GOOD FUTURE mix, BLACK SUN the fast,
+  //     minor BAD FUTURE mix (the Sonic CD Past / Good Future / Bad Future idea).
+  //   - Two-semitone key lift for the final chorus of every song.
+  // There is also a separate four-bar boot splash fanfare (startSplash) in D
+  // major, 155 bpm = 6.19 s, timed to the two boot cards.
+  // Track order: 0 TITLE, 1..4 MAIN STAGES, 5..8 BONUS STAGES, 9 ENDING,
+  // 10..12 TIME TRAVEL (PAST, GOOD FUTURE, BAD FUTURE).
   // A motif is two bars of a 16th-note lead line in scale degrees of the song
   // key: 0 = root, 1 = 2nd, 2 = 3rd, 3 = 4th, 4 = 5th, 5 = 6th, 6 = 7th,
   // 7 = octave, 8 = 9th, 9 = 10th; '-' = rest; '=' holds the previous note.
+  // Chord voicings as semitone offsets from the root. A plain 'm' uses the m7
+  // voicing (minor 7th included), as it has since V3.85.
   const CHORDS = {
     m: [0, 3, 7, 10, 12, 15], m7: [0, 3, 7, 10, 12, 15], m9: [0, 3, 7, 10, 14, 15],
     maj: [0, 4, 7, 11, 12, 16], maj7: [0, 4, 7, 11, 14, 16], maj9: [0, 4, 7, 11, 14, 18],
@@ -23,10 +76,12 @@
   };
   const NOTE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function parseChord(sym) {
+    if (!(sym[0] in NOTE_PC)) throw new Error('unknown chord "' + sym + '"');
     let pc = NOTE_PC[sym[0]], i = 1;
     if (sym[1] === '#') { pc += 1; i = 2; } else if (sym[1] === 'b') { pc -= 1; i = 2; }
     pc = ((pc % 12) + 12) % 12;
-    const iv = CHORDS[sym.slice(i)] || CHORDS.maj;
+    const iv = CHORDS[sym.slice(i) || 'maj'];
+    if (!iv) throw new Error('unknown chord "' + sym + '"');
     return { pc: pc, v: iv.map(function (n) { return 60 + pc + n; }) };
   }
   const DEGREES = {
@@ -36,16 +91,29 @@
 
   // Drum kits: 16-step patterns. x = hit, X = accent, g = ghost, o = open hat,
   // t / T = high / low tom. 'stab' drives the FM brass chord stabs, 'fill'
-  // plays on the last bar of every 8-bar section.
+  // plays on the last bar of every 8-bar section. The kits follow our own
+  // Solar Drive grid: a kick on 1 and 3 with 16th pushes, snare on 2 and 4 or
+  // on the offbeat 8ths, tom fills and light hats.
   const DRUM_KITS = {
-    drive: { kick: 'x...x...x.x.x...', snare: '....x.......x...', hat: 'x.xxx.x.x.xxx.x.', open: '..............x.', clap: '................', ride: '................', stab: 'x.....x...x..x..', fill: '...........g..tt' },
-    four: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '................', ride: '................', stab: 'x..x..x...x..x..', fill: '..........g...tt' },
-    // Trance kits: four-on-the-floor kick, offbeat open hats, claps on 2 and 4.
-    tintro: { kick: 'x...x...x...x...', snare: '................', hat: '..x...x...x...x.', open: '................', clap: '................', ride: '................', stab: '................', fill: '' },
-    tbuild: { kick: 'x...x...x...x...', snare: '................', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '................', ride: '................', stab: '................', fill: '..............tt' },
-    trance: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '....x.......x...', ride: '................', stab: '................', fill: '..............tt' },
-    trancePeak: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '....x.......x...', ride: 'x...x...x...x...', stab: '..x...x...x...x.', fill: '......x...x.xttT' },
-    tbreak: { kick: '................', snare: '................', hat: '..x...x...x...x.', open: '................', clap: '................', ride: '................', stab: '................', fill: '' }
+    solarIntro: { kick: 'x...x...x...x...', snare: '................', hat: '..x...x...x...x.', open: '................', clap: '................', ride: '................', stab: '................', fill: '' },
+    solarBuild: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '................', clap: '................', ride: '................', stab: '..x...x...x...x.', fill: '..........g..ttT' },
+    // Driving groove: kick 1, 3 and two 16th pushes, snare on the offbeat 8ths.
+    solarDrive: { kick: 'x...x...x..x.x..', snare: '..x...x...x...x.', hat: '................', open: '................', clap: '................', ride: '................', stab: '..x...x...x...x.', fill: '..............tt' },
+    // Peak drop: syncopated kick, gated snare on 2 and 4, 16th hats, open hats.
+    solarPeak: { kick: 'x.x...x.x.x...x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '................', ride: '................', stab: '..x...x...x...x.', fill: '......x...x.xttT' },
+    // Breakdown: no kick or snare; offbeat hats, the pad and the arp carry on.
+    solarBreak: { kick: '................', snare: '................', hat: '..x...x...x...x.', open: '................', clap: '................', ride: '................', stab: '................', fill: '' },
+    // Four-on-the-floor drive with snare on 2 and 4, for the fast themes.
+    solarFour: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '................', ride: '................', stab: '................', fill: '..............tt' },
+    // Funk groove: busier syncopated kick, offbeat snare, brass stab accents.
+    solarFunk: { kick: 'x..x.x..x...x...', snare: '..x...x...x...x.', hat: 'x.x.x.x.x.x.x.x.', open: '................', clap: '................', ride: '................', stab: 'x.....x...x..x..', fill: '......x...x.xttT' },
+    // V3.87 kits.
+    // Half-time ballad groove for the PAST era mix: soft kick, rim-like snare, ghost clap.
+    solarHalf: { kick: 'x.......x.......', snare: '........x.......', hat: '..x...x...x...x.', open: '................', clap: '........x.......', ride: '................', stab: '................', fill: '................' },
+    // Solo section: rolling kick, 16th hats and a ride tick, no brass.
+    solarSolo: { kick: 'x.....x.x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '................', clap: '................', ride: 'x.x.x.x.x.x.x.x.', stab: '................', fill: '..............tt' },
+    // Four-on-the-floor with offbeat open hats and a clap layer: the chorus kit.
+    solarStamp: { kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', open: '..x...x...x...x.', clap: '....x.......x...', ride: '................', stab: '..x...x...x...x.', fill: '......x...x.xttT' }
   };
   Object.keys(DRUM_KITS).forEach(function (k) {
     const kit = DRUM_KITS[k];
@@ -78,605 +146,767 @@
     return bars.map(function (bar) { return bar.map(function (tok) { return (tok === '.' || tok === '-') ? null : parseInt(tok, 10); }); });
   }
 
-  // ---- long-form remix engine ----
-  // The ten soundtrack pieces are extended remixes of the original hooks. Each
-  // remix is built from 8-bar sections (40-44 sections = 8:25 to 10:12), so the
-  // stage tracks last for a whole stage before the playlist moves on.
+  // ---- long-form song engine ----
+  // Each song is built from 8-bar sections (15 to 27 sections, 3:43 to 5:55)
+  // and has its own form; when a track ends the playlist moves on.
   //
-  // A section token is "motifs|kit|harm|pad|shift|bassSet|arpSet|peak":
-  //   motifs  = four motif keys (2 bars each = 8 bars)
-  //   kit     = drum kit name, or one of the short aliases below
-  //   harm    = 1 adds the lower harmony layer, pad = 1 adds the pad swell
-  //   shift   = key lift in semitones (0 or 2)
-  //   bassSet / arpSet pick the 2-bar bass or arpeggio pattern (0 or 1)
-  //   peak    = "p" gives the peak lead doubles (peak kits do this too)
-  const REMIX_KIT = { i: 'tintro', b: 'tbuild', g: 'trance', p: 'trancePeak', k: 'tbreak', f: 'four', d: 'drive' };
-  const REMIX_PEAK_KIT = { trancePeak: 1 };
+  // A section token is:
+  //   "motifs|kit|harm|pad|shift|bassSet|arpSet|peak|progKey|counterForm"
+  //   motifs      = four motif keys (2 bars each = 8 bars)
+  //   kit         = drum kit name, or one of the short aliases below
+  //   harm        = 1 adds the lower harmony layer, pad = 1 adds the pad swell
+  //   shift       = key lift in semitones (0 or 2)
+  //   bassSet / arpSet pick the 2-bar bass or arpeggio pattern (any index)
+  //   peak        = "p" gives the peak lead doubles (peak kits do this too)
+  //   progKey     = which 8-bar chord progression (from `progs`) this part uses
+  //   counterForm = four motif keys for the second melody, or "-" for none
+  // Aliases, in order: intro, build, groove, peak, breakdown, four-on-the-floor,
+  // funk, half-time, solo, stamp. A song can swap any alias for another kit with
+  // its own `kits` table.
+  const REMIX_KIT = { i: 'solarIntro', b: 'solarBuild', g: 'solarDrive', p: 'solarPeak', k: 'solarBreak', f: 'solarFour', d: 'solarFunk', h: 'solarHalf', s: 'solarSolo', t: 'solarStamp' };
+  const REMIX_PEAK_KIT = { solarPeak: 1 };
   function makeRemix(o) {
     const mode = o.mode || 'major';
+    // Chord progressions: named 8-bar progressions (o.progs) or the legacy o.prog.
+    // Every section picks one with its progKey, so each part can change harmony.
+    const progSrc = o.progs || { main: o.prog };
+    const progSets = {};
+    Object.keys(progSrc).forEach(function (k) {
+      const names = Array.isArray(progSrc[k]) ? progSrc[k] : String(progSrc[k]).trim().split(/\s+/);
+      if (names.length !== 8) throw new Error(o.name + ' prog ' + k + ' needs 8 chords, has ' + names.length);
+      progSets[k] = names.map(function (c) { return parseChord(c); });
+    });
+    const progKeys = Object.keys(progSets);
     const sections = o.sections.map(function (line, si) {
       const p = String(line).split('|');
       const form = p[0];
       if (!form || form.length !== 4) throw new Error(o.name + ' section ' + si + ' needs 4 motif keys');
       for (let i = 0; i < 4; i++) if (!o.motifs[form[i]]) throw new Error(o.name + ' has no motif "' + form[i] + '"');
-      const kit = REMIX_KIT[p[1]] || p[1];
+      const kit = (o.kits && o.kits[p[1]]) || REMIX_KIT[p[1]] || p[1];
       if (!DRUM_KITS[kit]) throw new Error(o.name + ' section ' + si + ' has no drum kit "' + p[1] + '"');
       const flag = (v, d) => v == null || v === '' ? d : (parseInt(v, 10) ? 1 : 0);
+      const progKey = p[8] && p[8] !== '' ? p[8] : progKeys[0];
+      if (!progSets[progKey]) throw new Error(o.name + ' section ' + si + ' has no prog "' + progKey + '"');
+      const ctr = p[9] && p[9] !== '-' ? p[9] : '';
+      if (ctr) {
+        if (ctr.length !== 4) throw new Error(o.name + ' section ' + si + ' counter form needs 4 motif keys');
+        for (let i = 0; i < 4; i++) if (!o.motifs[ctr[i]]) throw new Error(o.name + ' has no counter motif "' + ctr[i] + '"');
+      }
       return {
         form: form, kit: kit, harm: flag(p[2], 1), pad: flag(p[3], 0),
         shift: p[4] ? parseInt(p[4], 10) : 0,
         bassSet: p[5] ? parseInt(p[5], 10) : 0,
         arpSet: p[6] ? parseInt(p[6], 10) : 0,
-        peak: p[7] === 'p' || !!REMIX_PEAK_KIT[kit]
+        peak: p[7] === 'p' || !!REMIX_PEAK_KIT[kit],
+        progKey: progKey, counter: ctr
       };
     });
     if (!sections.length) throw new Error(o.name + ' needs sections');
     const bars = sections.length * 8;
     const lead = new Array(bars * 16).fill(0);
+    const counter = new Array(bars * 16).fill(0);
     sections.forEach(function (sec, si) {
       for (let slot = 0; slot < 4; slot++) {
         const m = parseMotif(o.motifs[sec.form[slot]], o.root, mode, sec.shift);
         for (let k = 0; k < 32; k++) lead[si * 128 + slot * 32 + k] = m[k];
+        if (sec.counter) {
+          const cm = parseMotif(o.motifs[sec.counter[slot]], o.root, mode, sec.shift);
+          for (let k = 0; k < 32; k++) counter[si * 128 + slot * 32 + k] = cm[k];
+        }
       }
     });
-    const progNames = Array.isArray(o.prog) ? o.prog : String(o.prog).trim().split(/\s+/);
-    const prog = progNames.map(function (c) { return parseChord(c); });
-    if (prog.length !== 8) throw new Error(o.name + ' prog needs 8 chords, has ' + prog.length);
     const chords = new Array(bars);
     for (let b = 0; b < bars; b++) {
-      const sec = sections[Math.floor(b / 8)], c = prog[b % 8], sh = sec.shift;
+      const sec = sections[Math.floor(b / 8)], pg = progSets[sec.progKey], c = pg[b % 8], sh = sec.shift;
       chords[b] = { pc: ((c.pc + sh) % 12 + 12) % 12, v: c.v.map(function (n) { return n + sh; }) };
     }
-    const bassSets = [parseBars(o.bass, 'bass'), parseBars(o.bass2 || o.bass, 'bass')];
-    const arpSets = [parseBars(o.arp, 'arp'), parseBars(o.arp2 || o.arp, 'arp')];
+    const bassSrc = o.bassSets || [o.bass, o.bass2 || o.bass];
+    const arpSrc = o.arpSets || [o.arp, o.arp2 || o.arp];
+    const bassSets = bassSrc.map(function (t) { return parseBars(t, 'bass'); });
+    const arpSets = arpSrc.map(function (t) { return parseBars(t, 'arp'); });
+    const kits = [], harm = [], pad = [], peaks = [], secBass = [], secArp = [];
     sections.forEach(function (sec, si) {
       if (!bassSets[sec.bassSet]) throw new Error(o.name + ' section ' + si + ' has no bass set ' + sec.bassSet);
       if (!arpSets[sec.arpSet]) throw new Error(o.name + ' section ' + si + ' has no arp set ' + sec.arpSet);
+      kits.push(sec.kit); harm.push(sec.harm); pad.push(sec.pad);
+      peaks.push(sec.peak); secBass.push(sec.bassSet); secArp.push(sec.arpSet);
     });
     return {
-      name: o.name, bpm: o.bpm, bars: bars, tone: o.tone || 'super', sub: !!o.sub,
-      lead: lead, bassSets: bassSets, arpSets: arpSets,
-      kits: sections.map(function (s) { return s.kit; }),
-      harm: sections.map(function (s) { return s.harm; }),
-      pad: sections.map(function (s) { return s.pad; }),
-      peaks: sections.map(function (s) { return s.peak; }),
-      secBass: sections.map(function (s) { return s.bassSet; }),
-      secArp: sections.map(function (s) { return s.arpSet; }),
-      arpGain: o.arpGain == null ? 0.03 : o.arpGain, arpOct: o.arpOct == null ? 12 : o.arpOct, arpTone: o.arpTone || 'saw',
+      name: o.name, bpm: o.bpm, bars: bars, tone: o.tone || 'sq', sub: !!o.sub, slap: !!o.slap,
+      lead: lead, counter: counter, bassSets: bassSets, arpSets: arpSets,
+      kits: kits, harm: harm, pad: pad, peaks: peaks, secBass: secBass, secArp: secArp,
+      arpGain: o.arpGain == null ? 0.03 : o.arpGain, arpOct: o.arpOct == null ? 12 : o.arpOct,
       stabGain: o.stabGain == null ? 0.03 : o.stabGain, leadGain: o.leadGain == null ? 0.15 : o.leadGain,
       bassGain: o.bassGain == null ? 0.15 : o.bassGain,
+      counterTone: o.counterTone || 'sq', counterGain: o.counterGain == null ? 0.075 : o.counterGain,
       _chords: chords
     };
   }
 
-  // Extra remix motifs (32-step strings: scale degrees, "-" rest, "=" hold).
-  const RM = {
-    roll: '4-4-5-7-4-4-5-8-4-4-5-7-8-7-5-4-',
-    lift: '7=9=8=7=5=7=8=7=4=5=7=8=9=8=7=5=',
-    arc: '0-4-7-8-9-8-7-4-0-4-7-8-9-7-5-4-',
-    keys: '9===8===7===8===9===7===5===4===',
-    steps: '2-3-4-5-7-8-9-8-7-5-4-3-2-4-5-7-',
-    ring: '7===5===4===5===7===8===9===8===',
-    wave: '0=2=4=5=7=8=7=5=4=2=0=2=4=5=7=9=',
-    climb: '5-7-8-9-8-7-5-4-2-4-5-7-8-7-5-4-',
-    sky: '9=======7=======8=======9=======',
-    bell: '0===0===4===5===7===8===7===5==='
-  };
-  // Second bass/arp pattern sets: each is a two-bar cycle of 16 tokens per bar.
-  const BASS_B = '0 . . 0 . . 0 . 0 . . 0 . . 12 . | 0 . . 0 . . 0 . 0 . 12 . 7 . 12 .';
-  const BASS_C = '0 0 . 12 0 . 12 . 0 0 . 12 7 . 12 . | 0 0 . 12 0 . 12 . 0 12 . 7 0 . 12 .';
-  const BASS_D = '0 0 12 0 0 12 0 12 0 0 12 0 7 12 10 12 | 0 0 12 0 0 12 0 12 0 0 12 0 7 12 7 12';
-  const ARP_B = '0 2 4 1 3 5 2 4 3 5 1 3 4 2 0 2 | 0 3 1 4 2 5 3 4 2 5 1 4 3 2 0 1';
-  const ARP_C = '0 1 2 3 4 5 4 3 2 1 0 2 1 3 2 4 | 5 4 3 2 1 0 1 2 3 4 5 4 3 2 1 0';
-  const ARP_D = '0 2 1 4 3 5 4 2 0 3 2 5 4 3 2 1 | 0 1 3 2 5 4 3 2 1 0 4 3 2 4 3 5';
-  const ARP_E = '0 3 2 5 4 3 2 1 0 2 1 4 3 2 1 0 | 1 4 3 2 5 4 3 2 1 3 2 5 4 3 2 1';
+  // Bass and arpeggio pattern sets. Each is a two-bar cycle of 16 tokens per bar:
+  // bass values are semitone offsets from the chord root; arp values are chord-tone
+  // indexes (0..5). V3.87 adds octave pumps, walking lines, half-time roots,
+  // syncopated funk bass, a disco octave, shimmer and trance arps and a sparse
+  // ballad arp.
+  const BASS_1 = '0 . 0 . 0 . 12 . 0 . 0 . 12 . 0 . | 0 . 0 . 0 . 12 . 0 . 7 . 12 . 0 .';
+  const BASS_2 = '0 . . 0 . 0 12 . 0 . . 0 . 12 0 . | 0 . . 0 . 0 12 . 0 . 7 . 12 . 12 .';
+  const BASS_3 = '. . 0 . . . 0 . . . 0 . . . 12 . | . . 0 . . . 0 . . . 0 . 12 . 7 .';
+  const BASS_4 = '0 . 0 . 0 . 12 . 0 . 0 . 12 . 7 . | 0 . 0 . 0 . 12 . 0 . 7 . 12 . 7 .';
+  const BASS_5 = '0 12 0 12 0 12 0 12 0 12 0 12 0 12 7 12 | 0 12 0 12 0 12 0 12 0 12 0 12 7 12 7 12';
+  const BASS_6 = '0 . . 0 . . 12 . 0 . 7 . 0 . 12 . | 0 . . 0 . . 12 . 0 . 10 . 12 . 7 .';
+  const BASS_7 = '0 . . . . . . . 0 . . . 7 . . . | 0 . . . . . . . 0 . . . 12 . 7 .';
+  const BASS_8 = '0 . 0 . 7 . 0 . 12 . 0 . 7 . 0 . | 0 . 0 . 7 . 0 . 12 . 7 . 0 . 12 .';
+  const BASS_9 = '0 . 12 . 0 . 12 . 0 . 12 . 0 12 0 . | 0 . 12 . 0 . 12 . 0 . 12 . 7 12 7 .';
+  const ARP_1 = '0 1 3 2 4 5 3 2 1 3 4 5 2 4 3 1 | 2 3 5 4 2 1 3 5 0 2 4 3 1 2 4 0';
+  const ARP_2 = '0 4 2 5 1 3 4 0 2 5 3 1 4 2 0 3 | 0 2 5 3 4 1 2 0 3 5 4 2 1 3 5 2';
+  const ARP_3 = '5 4 2 1 3 0 2 4 5 3 1 0 2 4 3 1 | 4 3 1 0 2 5 3 1 4 2 0 1 3 5 2 0';
+  const ARP_4 = '0 2 5 4 3 2 1 3 5 4 2 1 0 2 3 5 | 1 0 2 4 3 5 4 2 0 1 3 5 2 4 3 1';
+  const ARP_5 = '0 2 4 5 4 2 0 2 4 5 4 2 0 2 4 5 | 5 4 2 0 2 4 5 4 2 0 2 4 5 4 2 0';
+  const ARP_6 = '. 0 . 2 . 4 . 5 . 4 . 2 . 4 . 5 | . 1 . 3 . 5 . 4 . 2 . 3 . 5 . 4';
+  const ARP_7 = '0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5 | 5 4 3 2 1 0 1 2 3 4 5 4 3 2 1 0';
+  const ARP_8 = '0 . . . 2 . . . 4 . . . 5 . . . | 4 . . . 2 . . . 0 . . . 2 . . .';
 
-  // The uplifting trance soundtrack: ten long-form remixes. Every track keeps
-  // its original hook motifs and key, and adds a new intro, main grooves, pad
-  // breakdowns, build-ups, alternate bass/arp sets, two key-lifted peak drops,
-  // a bridge and a closing section. Track order: 0 TITLE, 1..4 MAIN STAGES,
-  // 5..8 BONUS STAGES, 9 ENDING.
+  // The V3.87 soundtrack: thirteen brand-new original pieces written for the
+  // game. OutRun 2019 was a study for feel only (YM2612 slap/FM bass, echoing
+  // leads, a second melody layer, breakdowns, key-lift peaks); every melody,
+  // progression, bass line, arpeggio, name and section arc here is new.
+  // Each piece is built from 8-bar parts, and each part has its own chord
+  // progression, bass line and arpeggio set, so a song develops instead of
+  // looping one eight-bar pattern. Every track has its own form and length (15
+  // to 27 parts). Track order: 0 TITLE, 1..4 MAIN STAGES, 5..8 BONUS STAGES,
+  // 9 ENDING, 10..12 TIME TRAVEL (PAST, GOOD FUTURE, BAD FUTURE). Tracks 10-12
+  // are three era mixes of one original theme, SOLAR RUN, in the spirit of
+  // Sonic CD.
   const SONGS = [
-    // 0. TITLE: A minor, 140 bpm. 40 sections = 320 bars (9:09). Am F C G rises
-    // into Bm G D A with a full supersaw hook, pad breakdowns and three peaks.
+    // 0. HELIOS RISING: D major, 140 bpm, 20 sections = 160 bars (4:34).
+    // Form: intro, verse, pre-chorus, chorus, bridge, solo, final chorus, outro.
     makeRemix({
-      name: 'SOLAR IGNITION', bpm: 140, root: 57, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Am F C G Am F C G',
+      // Title theme: a rising-sun fanfare in twenty parts, with one chorus and a lifted finale.
+      name: 'HELIOS RISING', bpm: 140, root: 62, mode: 'major', tone: 'harsh', sub: true,
+      progs: {
+        i: 'D A Bm G D A Bm A',
+        v: 'D A Bm7 G D A G A',
+        p: 'G A F#m Bm7 Em7 G A A',
+        c: 'G A Em7 Bm7 G A D D',
+        f: 'G A7 Em9 Bm7 Em7 A7 D Dmaj7',
+        b: 'Bm7 Em7 A7 D Gmaj7 A7 F#m7 A7',
+        s: 'D G Bm7 A D G A A',
+        o: 'G A D D G A D D',
+      },
       motifs: {
-        a: '4===5===4===2===0===2===4===5===', b: '7===8===7===5===4===5===4===2===',
-        c: '0-2-4-5-7-5-4-2-0-2-4-5-7-8-7-5-', d: '4-5-7-8-9-8-7-5-4-5-7-8-7-5-4-2-',
-        e: '7=======5=======4=======2=======', f: '0=======2=======4=======5=======',
-        g: '7=9=8=7=5=7=8=7=4=5=7=8=9=8=7=5=', h: '9===8===7===8===9===7===5===4===',
-        i: RM.roll, j: RM.keys
+        a: '4===5=4=2-0-2-4-4===0=2=4===2===',
+        b: '5===6=5=4-2-4-5-4=2=0=2=4===0===',
+        c: '2-4-5=4=2-0-1-2-4===5=4=2===0===',
+        d: '6===5=4=5-4-2-4-5===4=2=0===2===',
+        e: '7===8=7=5-4-5-7-8===7=5=4===2===',
+        f: '5===4=5=7-8-7-5-6===4=2=4===5===',
+        g: '4-4-5=4-2-2-4=2-1-1-2=1-0-0-2=0-',
+        h: '6-6-7=6-4-4-6=4-5-5-4=2-5-4-2-0-',
+        i: '4-0-4-2-4-0-4=5-4-0-4-2-4-2-0=2-',
+        j: '5-2-5-4-5-2-5=4-5-4-2-0-2-4-2=0-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5===6=5=--------6===5=3=2===0===',
+        y: '3===2=3=--------4===2=0=2===3===',
+        z: '----3=------2=------0=------0=--',
+        w: '----5=------4=------2=----------'
       },
       sections: [
-        'aaaa|i|0|1|0', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0', 'abci|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|0|1', 'cdab|g|1|0|0|1|1',
-        'eefe|g|0|0|0|0|0', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'igig|b|1|0|0|1|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdcd|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eiei|g|1|0|2|0|1',
-        'eefe|k|0|1|0', 'fefe|k|0|1|0|0|1',
-        'jjii|b|0|1|2', 'jjii|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'cdgh|p|1|0|2|1|1', 'abab|p|1|0|2|1|1',
-        'eiei|f|1|1|0|0|1', 'fefe|f|1|1|0|0|1',
-        'jeje|k|0|1|2|0|1', 'jjjj|k|0|1|2',
-        'jiji|b|0|1|2', 'jiji|b|1|0|2|0|1',
-        'abcd|p|1|0|2|1|1', 'ghgh|p|1|0|2|1|1',
-        'iijj|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdef|g|1|0|2|0|1', 'ghij|g|1|0|2|1|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'cdcd|b|1|0|0|1|1||p|-', 'cddc|b|1|0|0|1|1||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'ghgh|k|0|1|0|3|3||b|-', 'ghgh|k|0|1|0|3|3||b|-',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'ijij|i|1|0|0|0|3||o|-', 'ijij|b|1|0|0|0|3||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . . 0 . | . . 0 . . . 0 . . . 0 . . 12 0 .', bass2: BASS_B,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_B,
-      arpGain: 0.033, arpOct: 12, arpTone: 'saw', stabGain: 0.032, bassGain: 0.15, leadGain: 0.16
+      bassSets: [BASS_1, BASS_2, BASS_8, BASS_7],
+      arpSets: [ARP_1, ARP_2, ARP_6, ARP_8],
+      counterTone: 'sq', counterGain: 0.076, arpGain: 0.032, arpOct: 12, stabGain: 0.032, bassGain: 0.155, leadGain: 0.152
     }),
-    // 1. CORAL BAY 19: E minor, 142 bpm. 40 sections = 320 bars (9:01). Em C G D
-    // lifts to F#m D A E; the fastest, brightest drive with three peak drops.
+    // 1. SUNLINE DRIVE: A minor, 146 bpm, 27 sections = 216 bars (5:55).
+    // Form: intro, verse 1, verse 2, pre-chorus, chorus, solo, bridge, second bridge, chorus reprise, final chorus, one-part outro.
     makeRemix({
-      name: 'NEON VELOCITY', bpm: 142, root: 64, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Em C G D Em C G D',
+      // Main stage 1: a minor-key highway sprint with a snapping pre-chorus hook.
+      name: 'SUNLINE DRIVE', bpm: 146, root: 57, mode: 'minor', tone: 'sq', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'Am G F G Am G F Am9',
+        v: 'Am F C G Am F C Am7',
+        p: 'F G Am Am F G Fmaj7 Em',
+        c: 'F G C G Am F Dm Am7',
+        f: 'F G C Am7 Dm7 G7 C G',
+        b: 'Dm7 G Cmaj7 F Dm7 G Am7 Em',
+        b2: 'Fmaj7 G C Am7 Dm7 G7 Am7 Em',
+        s: 'Am G F G Am G F Fmaj7',
+        o: 'Am G Am G Am G F Fmaj7',
+      },
       motifs: {
-        a: '4===7===8===7===5===4===5===7===', b: '7===9===8===7===5===7===8===7===',
-        c: '0-2-4-5-7-5-4-2-0-2-4-5-7-8-7-5-', d: '2-4-5-7-8-7-5-4-2-4-5-7-8-9-8-7-',
-        e: '7=======8=======9=======8=======', f: '0=======2=======4=======7=======',
-        g: '7=9=8=7=5=7=8=7=4=5=7=8=9=8=7=5=', h: '9===8===7===8===9===8===7===5===',
-        i: RM.wave, j: RM.keys
+        a: '0==02=0=4-2-0-2-4===5=4=2===0===',
+        b: '5===6=5=4-2-4-2-0=2=4=5=4===2===',
+        c: '0-2-4=5=4-2-4-2-0-2-4=5=6-5-4-2-',
+        d: '7-7-6=5-4-2-4=5-4-2-0=2-4-2-0-2-',
+        e: '0==24=0=5-4-2-4-6===5=4=5===7===',
+        f: '7===8=7=6-5-4-5-4=2=0=2=4===2===',
+        g: '4===4=2=0-2-4-5-6===5=4=4===2===',
+        h: '2===4=5=7-6-5-4-5===4=2=0===2===',
+        i: '0-0-4-0-2-2-4-2-0-0-4-0-2-0-2=4-',
+        j: '4-4-7-4-5-5-7-5-4-4-7-4-5-4-2=0-',
+        k: '2-2-4=5-4-4-5=6-5-5-4=2-0-0-2=4-',
+        l: '7-7-8=7-6-6-7=5-4-4-2=0-0-0-2=4-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '0==-2=0=--------4===3=2=3===5===',
+        y: '5===6=5=--------2=0=0=0=2===0===',
+        z: '2===2=0=--------4===3=2=2===0===',
+        w: '0===2=3=--------3===2=0=0===0==='
       },
       sections: [
-        'aaaa|i|0|0|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|1|0|0|0|1', 'acac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'cdab|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'efef|k|0|1|0|0|1', 'eiei|k|0|1|0|0|1',
-        'igig|b|0|1|0|0|1', 'ijij|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'abcd|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eefe|g|0|0|2|0|0',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'eiei|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|f|1|0|0|0|0||v|-', 'abcd|f|1|0|0|0|0||v|-',
+        'abab|g|1|0|0|1|0||v|-', 'abcd|g|1|0|0|1|0||v|-',
+        'klkl|b|1|0|0|2|1||p|-', 'klkl|b|1|0|0|2|1||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'klkl|k|0|1|0|3|3||b2|-', 'klkl|k|0|1|0|3|3||b2|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'ijij|i|1|0|0|0|0||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . . 0 . . 7 12 .', bass2: BASS_D,
-      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_C,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.15, leadGain: 0.16
+      bassSets: [BASS_2, BASS_4, BASS_6, BASS_7],
+      arpSets: [ARP_2, ARP_1, ARP_6, ARP_8],
+      counterTone: 'saw', counterGain: 0.07, arpGain: 0.033, arpOct: 12, stabGain: 0.034, bassGain: 0.16, leadGain: 0.15
     }),
-    // 2. SUNSET COAST: G major, 146 bpm. 40 sections = 320 bars (8:46). G D Em C
-    // lifts to A E F#m D with saw-pluck arps and a sunny rolling groove.
+    // 2. GOLDEN TIDE: G major, 142 bpm, 18 sections = 144 bars (4:03).
+    // Form: intro, verse 1, chorus, verse 2, bridge, solo, final chorus (chorus-first form, no outro).
     makeRemix({
-      name: 'TURBO SHORE', bpm: 146, root: 67, mode: 'major', tone: 'super', sub: true,
-      prog: 'G D Em C G D Em C',
+      // Main stage 2: a bright coastal major theme with a rolling bridge in the relative minor.
+      name: 'GOLDEN TIDE', bpm: 142, root: 67, mode: 'major', tone: 'saw', slap: true,
+      progs: {
+        i: 'G D Em7 C G D C D',
+        v: 'G Em7 C D G Em7 C D',
+        c: 'C D Am7 Em C D G G',
+        f: 'C D Am9 Em7 Am7 D7 G G',
+        b: 'Em7 Am7 D7 G Cmaj7 D7 Bm7 Em7',
+        s: 'G C Em D G C D D',
+      },
       motifs: {
-        a: '4-5-7-8-7-5-4-2-0-2-4-5-7-5-4-2-', b: '7===8===9===8===7===5===4===5===',
-        c: '0===2===4===5===7===8===7===5===', d: '2-4-5-7-8-7-5-4-2-4-5-7-9-8-7-5-',
-        e: '9===8===7===8===9===7===8===9===', f: '7=======8=======9=======8=======',
-        g: '7=8=9=8=7=5=7=8=9=8=7=5=4=5=7=8=', h: '9===7===8===9===7===5===4===2===',
-        i: RM.wave, j: RM.sky
+        a: '4===5=4=2-0-2-4-6===5=4=2===4===',
+        b: '5===6=7=6-4-5-6-7=5=4=2=4===5===',
+        c: '0-2-4=5=4-2-4=5-6===4=5=6===4===',
+        d: '7-6-5=4-2-4-5=6-5-4-2=0-2-4-2-0-',
+        e: '7==87=5=4-5-7-8-9===8=7=5===4===',
+        f: '5===6=7=5-4-2-4-6===5=4=5===2===',
+        g: '4-4=5=4-2-2=4=2-1-1=2=1-0-0=2=0-',
+        h: '6-6=7=6-4-4=6=4-5-5=4=2-0-2=4=5-',
+        i: '4-2-4-5-4-2-0-2-4-2-4-5-7-5-4=2-',
+        j: '5-4-5-6-5-4-2-4-5-4-5-6-7-8-7=5-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-5=3=--------7===6=5=3===2===',
+        y: '3===4=5=--------4===3=2=3===0===',
+        z: '--2=3=----0=2=----0=0=----0=0=--',
+        w: '--4=5=----2=4=----3=2=----0=2=--'
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aabb|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|0|1', 'abgh|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'igig|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'jiji|k|0|1|2|0|1', 'jjjj|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'cdgh|p|1|0|2|1|1', 'abab|p|1|0|2|1|1',
-        'eiei|f|1|1|0|0|1', 'fefe|f|1|1|0|0|1',
-        'fefe|k|0|1|0|0|1', 'eefe|k|0|1|2|0|1',
-        'ijij|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'iijj|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdcd|g|1|0|2|0|1', 'ghij|g|1|0|2|1|1',
-        'eiei|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'abab|f|1|0|0|1|0||v|-', 'abcd|f|1|0|0|1|0||v|-',
+        'ghgh|k|0|1|0|3|3||b|-', 'hghg|k|0|1|0|3|3||b|-',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . 0 . 12 . 7 12 .', bass2: BASS_C,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_E,
-      arpGain: 0.034, arpOct: 12, arpTone: 'pluck', stabGain: 0.032, bassGain: 0.15, leadGain: 0.16
+      bassSets: [BASS_1, BASS_3, BASS_9, BASS_7],
+      arpSets: [ARP_3, ARP_4, ARP_5, ARP_8],
+      counterTone: 'sq', counterGain: 0.072, arpGain: 0.031, arpOct: 12, stabGain: 0.03, bassGain: 0.15, leadGain: 0.152
     }),
-    // 3. SKYWAY 19: B minor, 144 bpm. 40 sections = 320 bars (8:53). Bm G D A
-    // rises to C#m A E B, with long pad breakdowns and a soaring peak lead.
+    // 3. SKYLINE RUNNER: F# minor, 150 bpm, 23 sections = 184 bars (4:54).
+    // Form: intro, verse 1, verse 2, pre-chorus, chorus, solo, bridge, second bridge, final chorus, one-part outro.
     makeRemix({
-      name: 'MIDNIGHT SIGNAL', bpm: 144, root: 59, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Bm G D A Bm G D A',
+      // Main stage 3: a fast night-highway theme with a wide pre-chorus climb.
+      name: 'SKYLINE RUNNER', bpm: 150, root: 66, mode: 'minor', tone: 'harsh', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'F#m D E F#m F#m D E E',
+        v: 'F#m D A E F#m D A Dmaj7',
+        p: 'D E F#m F#m D E F#m7 Dmaj7',
+        c: 'D E A F#m D E A A',
+        f: 'Dmaj7 E7 A F#m7 Bm7 E7 A A',
+        b: 'Bm7 E7 A Dmaj7 Bm7 E7 F#m7 A',
+        b2: 'Dmaj7 E7 A F#m7 Bm7 E7 F#m7 A',
+        s: 'F#m A D E F#m A D E',
+        o: 'F#m D F#m D F#m D E E',
+      },
       motifs: {
-        a: '4===5===7===8===9===8===7===5===', b: '7===8===9===8===7===5===4===2===',
-        c: '0-2-4-5-7-5-4-2-0-2-4-5-7-8-9-8-', d: '4-5-7-8-7-5-4-5-7-8-9-8-7-5-4-2-',
-        e: '9=======8=======7=======5=======', f: '0=======2=======4=======7=======',
-        g: '7=8=9=8=7=5=7=8=9=8=7=5=4=5=7=5=', h: '9===8===9===7===8===9===8===7===',
-        i: RM.arc, j: RM.ring
+        a: '0==24=2=0-4-2-0-4===5=4=2===4===',
+        b: '5===6=7=6-5-4-5-4=2=0=2=5===4===',
+        c: '0-2-4=5-4-2-0=2-0-2-4=5-7-6-5=4-',
+        d: '7-6-5=4-2-4-5=6-7-8-7=6-5-4-2-4=',
+        e: '7==89=8=7-5-4-5-9===8=7=5===7===',
+        f: '4===5=7=6-5-4-5-4=2=0=2=5===2===',
+        g: '0-0=2=4-5-4=2=0-4-4=5=6-7-6=5=4-',
+        h: '5-5=4=2-0-2=4=5-6-6=5=4-2-4=5=4-',
+        i: '0-0-7-0-4-0-2-0-0-0-7-0-4-2-0=2-',
+        j: '2-2-9-2-5-2-4-2-2-2-9-2-5-4-2=4-',
+        k: '2-2-4=5-4-2-4=5-4-4-5=6-5-4-5=4-',
+        l: '7-7-8=7-6-5-6=7-6-6-5=4-2-4-5=4-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-7=6=--------7===6=5=3===5===',
+        y: '2===3=5=--------2=0=0=0=3===0===',
+        z: '--0=0=----2=0=----2=3=----4=3=--',
+        w: '--3=2=----0=2=----4=3=----2=3=--'
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
-        'eefe|g|1|0|0|0|1', 'cdcd|g|1|0|0|1|1',
-        'ghgh|g|1|0|0|1|1', 'efee|g|1|0|0|0|1',
-        'eiei|k|0|1|0|0|1', 'ijij|k|0|1|0|0|1',
-        'ijij|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'abcd|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eefe|g|0|0|2|0|0',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'fefe|f|1|1|0|0|1', 'eiei|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|3||i|-', 'ijij|b|1|0|0|0|3||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'abab|f|1|0|0|1|1||v|-', 'abcd|f|1|0|0|1|1||v|-',
+        'klkl|b|1|0|0|2|2||p|-', 'klkl|b|1|0|0|2|2||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'klkl|k|0|1|0|3|3||b2|-', 'klkl|k|0|1|0|3|3||b2|-',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'ijij|i|1|0|0|0|3||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . . 0 . | . . 0 . . . 0 . . . 0 . . 12 0 .', bass2: BASS_B,
-      arp: '0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_D,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.032, bassGain: 0.15, leadGain: 0.16
+      bassSets: [BASS_2, BASS_1, BASS_5, BASS_7],
+      arpSets: [ARP_1, ARP_3, ARP_7, ARP_6],
+      counterTone: 'sq', counterGain: 0.075, arpGain: 0.032, arpOct: 12, stabGain: 0.036, bassGain: 0.16, leadGain: 0.148
     }),
-    // 4. NEON TEMPEST: F# minor, 150 bpm. 40 sections = 320 bars (8:32). F#m D
-    // A E lifts to G#m E B F# with fast 16th hooks and a storming final peak.
+    // 4. STORM CHASER: E minor, 152 bpm, 21 sections = 168 bars (4:25).
+    // Form: one-part intro, verse 1, verse 2, chorus, bridge, solo, late pre-chorus, final chorus, outro.
     makeRemix({
-      name: 'STORM RUNNER', bpm: 150, root: 66, mode: 'minor', tone: 'super', sub: true,
-      prog: 'F#m D A E F#m D A E',
+      // Main stage 4: a fast supersaw storm run with a four-on-the-floor chorus.
+      name: 'STORM CHASER', bpm: 152, root: 64, mode: 'minor', tone: 'super', slap: true,
+      progs: {
+        i: 'Em C D Em Em C D Cmaj7',
+        v: 'Em C G D Em C G D',
+        p: 'C D Em Em C D Cmaj7 D7',
+        c: 'C D G Em C D G G',
+        f: 'C D7 Em7 Cmaj7 Am7 D7 G D7',
+        b: 'Am D7 G Em7 Cmaj7 D7 Am7 D7',
+        s: 'Em G D C Em G D D',
+        o: 'Em C G D Em C D Em',
+      },
       motifs: {
-        a: '4===7===8===7===5===4===5===7===', b: '7===8===9===8===7===5===7===8===',
-        c: '0-2-4-4-5-4-2-0-0-2-4-5-7-5-4-2-', d: '2-4-5-7-8-7-5-4-2-4-5-7-8-9-8-7-',
-        e: '7-7-8-7-5-7-8-7-4-5-7-8-9-8-7-5-', f: '9-8-7-5-8-7-5-4-7-5-4-2-5-4-2-0-',
-        g: '7=9=8=7=5=7=8=7=4=5=7=8=9=8=7=5=', h: '9===7===8===9===8===7===5===7===',
-        i: RM.roll, j: RM.keys
+        a: '4==54=2=4-2-0-2-4===5=7=6===4===',
+        b: '7===8=7=6-5-4-5-6=4=2=4=5===4===',
+        c: '0-2-4=5=7-6-5-4-5-6-7=8=7-5-4-2-',
+        d: '0-2-4=5=7-8-7-5-6-5-4=2-0-2-4-2-',
+        e: '7==89=8=7-5-4-5-8===7=5=7===9===',
+        f: '7===8=9=8-7-5-4-5===4=2=4===5===',
+        g: '4-4-5=4-2-2-4=5-6-6-7=6-4-4-6=7-',
+        h: '7-7-8=7-5-5-7=8-9-9-8=7-5-4-5=4-',
+        i: '0-0-4-0-2-2-4-2-0-0-4-0-5-4-2=4-',
+        j: '2-2-5-2-4-4-5-4-2-2-5-2-6-5-4=5-',
+        k: '2-2-4=5-4-2-4=5-6-6-5=4-2-4-5=4-',
+        l: '8-8-7=6-5-4-5=6-7-7-6=5-4-2-4=2-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-7=6=--------6===5=3=5===7===',
+        y: '5===6=7=--------3===2=0=2===3===',
+        z: '----3=------2=------5=------4=--',
+        w: '----6=------5=------6=------3=--'
       },
       sections: [
-        'aaaa|i|0|0|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|1|0|0|0|1', 'acac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'abgh|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'ijij|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abcd|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'jiji|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'ijij|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|3||i|-', 'abab|g|1|0|0|0|0||v|-',
+        'abcd|g|1|0|0|0|0||v|-', 'abab|f|1|0|0|1|1||v|-',
+        'abcd|f|1|0|0|1|1||v|-', 'efef|t|1|0|0|1|1||c|xyxy',
+        'fefe|t|1|0|0|1|1||c|yxyx', 'efef|t|1|0|0|1|1||c|xyxy',
+        'fefe|t|1|0|0|1|1||c|yxyx', 'klkl|k|0|1|0|3|3||b|-',
+        'klkl|k|0|1|0|3|3||b|-', 'ghgh|s|1|0|0|2|2||s|zwzw',
+        'hghg|s|1|0|0|2|2||s|wzwz', 'klkl|b|1|0|0|2|2||p|-',
+        'klkl|b|1|0|0|2|2||p|-', 'efef|p|1|0|2|1|1|p|f|xyxy',
+        'fefe|p|1|0|2|1|1|p|f|yxyx', 'efef|p|1|0|2|1|1|p|f|xyxy',
+        'fefe|p|1|0|2|1|1|p|f|yxyx', 'ijij|i|1|0|0|0|3||o|-',
+        'ijij|b|1|0|0|0|3||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . . 0 . . 7 12 .', bass2: BASS_D,
-      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_C,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.155, leadGain: 0.16
+      bassSets: [BASS_3, BASS_4, BASS_5, BASS_7],
+      arpSets: [ARP_4, ARP_2, ARP_7, ARP_6],
+      counterTone: 'sq', counterGain: 0.072, arpGain: 0.032, arpOct: 12, stabGain: 0.032, bassGain: 0.155, leadGain: 0.15
     }),
-    // 5. BONUS 1 - RED MESA: D minor, 150 bpm. 40 sections = 320 bars (8:32).
-    // Dm Bb F C lifts to Em C G D with a driving canyon groove, a drive-kit
-    // alternate section and three peaks.
+    // 5. RED CANYON: C minor, 150 bpm, 26 sections = 208 bars (5:33).
+    // Form: intro, verse 1, verse 2, pre-chorus, chorus, bridge, second bridge, two-part solo, final chorus, outro.
     makeRemix({
-      name: 'CANYON FIRE', bpm: 150, root: 62, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Dm Bb F C Dm Bb F C',
+      // Bonus stage 1: a canyon-rock saw theme in C minor with a stepwise pre-chorus.
+      name: 'RED CANYON', bpm: 150, root: 60, mode: 'minor', tone: 'saw', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'Cm Ab Eb Bb Cm Ab Bb Abmaj7',
+        v: 'Cm Ab Eb Bb Cm Ab Eb Fm9',
+        p: 'Ab Bb Cm Cm Ab Bb Cm7 Bb7',
+        c: 'Ab Bb Eb Cm Ab Bb Eb Eb',
+        f: 'Abmaj7 Bb7 Eb Cm7 Fm7 Bb7 Eb Bb7',
+        b: 'Fm7 Bb7 Ebmaj7 Abmaj7 Fm7 Bb7 Cm7 Bb7',
+        b2: 'Abmaj7 Bb7 Ebmaj7 Cm7 Fm7 Bb7 Eb Bb7',
+        s: 'Cm Eb Ab Bb Cm Eb Ab Bb13',
+        o: 'Cm Ab Cm Ab Cm Ab Bb Abmaj7',
+      },
       motifs: {
-        a: '0===3===4===7===6===4===3===4===', b: '7===8===9===8===7===5===4===2===',
-        c: '4-5-7-8-7-5-4-3-0-2-3-4-7-5-4-3-', d: '2-3-4-5-7-5-4-3-2-3-4-5-7-8-7-5-',
-        e: '7=======9=======8=======7=======', f: '4=======5=======7=======8=======',
-        g: '7=8=9=8=7=5=7=8=9=8=7=5=4=5=7=8=', h: '9===8===7===8===9===8===7===5===',
-        i: RM.lift, j: RM.sky
+        a: '0-2-4=5=4-2-0-2-4===5=6=5===4===',
+        b: '7==87=6=5-4-2-4-5===4=2=0===2===',
+        c: '0=2=4=5=4-2-4-5-6===7=6=4===2===',
+        d: '7-7-6=5-4-2-4=5-6-6-5=4-2-4-5=7-',
+        e: '7==98=7=5-4-5-7-8===7=5=4===5===',
+        f: '4===5=7=6-5-4-5-4=2=0=2=5===4===',
+        g: '0-0-2=4-5-4-2=4-6-6-5=4-2-4-5=6-',
+        h: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        i: '0-0-4-0-2-0-4-2-0-0-4-0-2-4-2=0-',
+        j: '2-2-5-2-4-2-5-4-2-2-5-2-4-5-4=2-',
+        k: '3-3-4=5-4-3-4=5-6-6-5=4-2-4-5=4-',
+        l: '7-7-8=7-6-5-6=7-6-6-5=4-2-4-5=4-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-6=5=--------6===5=3=2===3===',
+        y: '2===3=5=--------2=0=0=0=3===2===',
+        z: '----0=------0=------3=------3=--',
+        w: '----6=------4=------5=------3=--'
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aabb|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'abgh|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'ijij|k|0|1|0|0|1',
-        'jiji|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|d|1|0|2|0|1', 'eief|d|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'ijij|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'eiei|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jjii|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|f|1|0|0|0|0||v|-', 'abcd|f|1|0|0|0|0||v|-',
+        'abab|g|1|0|0|1|0||v|-', 'abcd|g|1|0|0|1|0||v|-',
+        'klkl|b|1|0|0|2|1||p|-', 'klkl|b|1|0|0|2|1||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'klkl|k|0|1|0|3|3||b2|-', 'klkl|k|0|1|0|3|3||b2|-',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'ijij|i|1|0|0|0|3||o|-', 'ijij|b|1|0|0|0|3||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . 0 . 12 . 7 12 .', bass2: BASS_C,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_B,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.155, leadGain: 0.16
+      bassSets: [BASS_1, BASS_2, BASS_6, BASS_7],
+      arpSets: [ARP_2, ARP_3, ARP_6, ARP_8],
+      counterTone: 'sq', counterGain: 0.072, arpGain: 0.032, arpOct: 12, stabGain: 0.033, bassGain: 0.152, leadGain: 0.15
     }),
-    // 6. BONUS 2 - DUSK HARBOR: G minor, 146 bpm. 40 sections = 320 bars (8:46).
-    // Gm Eb Bb F lifts to Am F C G with warm pad breakdowns and pluck arps.
+    // 6. HARBOR GLOW: Bb major, 144 bpm, 17 sections = 136 bars (3:47).
+    // Form: one-part intro, verse 1, verse 2, pre-chorus, chorus, bridge, final chorus (short form, no solo or outro).
     makeRemix({
-      name: 'HARBOR LIGHTS', bpm: 146, root: 67, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Gm Eb Bb F Gm Eb Bb F',
+      // Bonus stage 2: a breezy dockside funk with seventh chords and a wide ii-V pre-chorus.
+      name: 'HARBOR GLOW', bpm: 144, root: 58, mode: 'major', tone: 'sq', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'Bb Eb F Bb Gm7 Eb F F',
+        v: 'Bb Gm7 Eb F Bb Gm7 Cm7 F',
+        p: 'Eb F Dm7 Gm7 Cm7 Eb F F',
+        c: 'Eb F Bb Gm7 Eb F Bb Bb',
+        f: 'Ebmaj7 F7 Bb Gm7 Cm7 F7 Bb Bb',
+        b: 'Gm7 Cm7 F7 Bb Ebmaj7 F7 Dm7 Gm7',
+      },
       motifs: {
-        a: '0===4===5===4===3===5===4===2===', b: '7===8===7===5===4===5===3===4===',
-        c: '7-8-7-5-4-5-3-4-2-4-3-2-0-2-4-3-', d: '0-2-3-4-5-7-5-4-3-2-0-4-5-4-3-2-',
-        e: '7=======5=======4=======3=======', f: '0=======2=======4=======5=======',
-        g: '7-7-8-7-5-7-4-5-7-7-8-9-8-7-5-4-', h: '4-5-7-5-4-3-4-2-0-2-3-4-5-4-3-2-',
-        i: RM.ring, j: RM.bell
+        a: '3==43=2=0-2-4-2-5===4=3=2===0===',
+        b: '4===5=6=5-4-3-4-5=3=2=0=2===3===',
+        c: '0-2-3=4=3-2-3=4-5===4=3=4===5===',
+        d: '6-5-4=3-2-2-3=4-3-2-0=2-0-2-0-2-',
+        e: '7==87=5=4-3-4-5-8===7=5=7===9===',
+        f: '7===8=9=8-7-5-4-5===4=3=4===2===',
+        i: '0-3-0-4-0-3-2-3-0-3-0-4-2-4-3=2-',
+        j: '2-4-2-5-2-4-3-4-2-4-2-5-3-5-4=3-',
+        k: '2-2-3=4-3-2-3=4-5-5-4=3-2-3-4=3-',
+        l: '7-7-8=7-6-5-6=7-6-6-5=4-3-4-5=4-',
+        // Second melody (x y): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-5=3=--------6===5=3=5===7===',
+        y: '5===6=7=--------3===2=1=2===0===',
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
-        'eefe|g|1|0|0|0|1', 'cdcd|g|1|0|0|1|1',
-        'ghgh|g|1|0|0|1|1', 'efee|g|1|0|0|0|1',
-        'eiei|k|0|1|0|0|1', 'jiji|k|0|1|0|0|1',
-        'ijij|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'abcd|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'jjjj|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'fefe|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'abab|f|1|0|0|0|0||v|-',
+        'abcd|f|1|0|0|0|0||v|-', 'abab|g|1|0|0|1|1||v|-',
+        'abcd|g|1|0|0|1|1||v|-', 'klkl|b|1|0|0|2|2||p|-',
+        'klkl|b|1|0|0|2|2||p|-', 'efef|t|1|0|0|1|1||c|xyxy',
+        'fefe|t|1|0|0|1|1||c|yxyx', 'efef|t|1|0|0|1|1||c|xyxy',
+        'fefe|t|1|0|0|1|1||c|yxyx', 'klkl|k|0|1|0|3|3||b|-',
+        'klkl|k|0|1|0|3|3||b|-', 'efef|p|1|0|2|1|1|p|f|xyxy',
+        'fefe|p|1|0|2|1|1|p|f|yxyx', 'efef|p|1|0|2|1|1|p|f|xyxy',
+        'fefe|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . . 0 . | . . 0 . . . 0 . . . 0 . . 12 0 .', bass2: BASS_B,
-      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_E,
-      arpGain: 0.034, arpOct: 12, arpTone: 'pluck', stabGain: 0.032, bassGain: 0.15, leadGain: 0.16
+      bassSets: [BASS_2, BASS_9, BASS_6, BASS_7],
+      arpSets: [ARP_3, ARP_5, ARP_6, ARP_8],
+      counterTone: 'saw', counterGain: 0.07, arpGain: 0.033, arpOct: 12, stabGain: 0.033, bassGain: 0.16, leadGain: 0.151
     }),
-    // 7. BONUS 3 - GOLD RIDGE: D major, 148 bpm. 40 sections = 320 bars (8:39).
-    // D A Bm G lifts to E B C#m A with clap backbeats and soaring supersaw hooks.
+    // 7. HIGH COUNTRY: E major, 148 bpm, 22 sections = 176 bars (4:45).
+    // Form: intro, verse 1, pre-chorus, verse 2, second pre-chorus, chorus, solo, bridge, final chorus.
     makeRemix({
-      name: 'GOLDEN HORIZON', bpm: 148, root: 62, mode: 'major', tone: 'super', sub: true,
-      prog: 'D A Bm G D A Bm G',
+      // Bonus stage 3: an open-road major anthem with a rising pre-chorus and a lifted final chorus.
+      name: 'HIGH COUNTRY', bpm: 148, root: 64, mode: 'major', tone: 'harsh', slap: true,
+      kits: {g: 'solarFour'},
+      progs: {
+        i: 'E B C#m A E B A B',
+        v: 'E A C#m B E A B B',
+        p: 'A B G#m C#m A B B B',
+        c: 'A B G#m C#m A B E E',
+        f: 'Amaj7 B7 G#m7 C#m7 F#m7 B7 E E',
+        b: 'C#m7 F#m7 B7 E Amaj7 B7 G#m7 C#m7',
+        s: 'E A B C#m E A B B',
+      },
       motifs: {
-        a: '4===5===7===8===7===5===4===2===', b: '7===9===8===7===5===7===8===7===',
-        c: '0-2-4-5-7-5-4-2-0-2-4-5-7-8-7-5-', d: '2-4-5-7-8-7-5-4-2-4-5-7-8-9-8-7-',
-        e: '7=======8=======9=======8=======', f: '0=======4=======5=======7=======',
-        g: '7=8=9=8=7=5=7=8=9=8=7=5=4=5=7=8=', h: '9===8===7===8===9===7===8===7===',
-        i: RM.wave, j: RM.sky
+        a: '4==54=2=0-2-4-5-4===5=6=4===2===',
+        b: '5===7=6=5-4-2-4-5===4=2=0===2===',
+        c: '0-2-4=5-4-2-4=5-6-6-5=4-2-4-5=6-',
+        d: '7-7-6=5-4-2-4=5-4-4-2=0-2-4-2=4-',
+        e: '7==89=8=7-5-4-5-8===7=5=4===7===',
+        f: '7===8=9=8-7-5-4-6===5=4=5===4===',
+        g: '4-4-5=4-2-2-4=5-6-6-7=6-5-4-5=4-',
+        h: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        i: '0-4-0-2-4-0-5-4-0-4-0-2-4-2-0=2-',
+        j: '2-5-2-4-5-2-6-5-2-5-2-4-5-4-2=4-',
+        k: '2-2-4=5-4-2-4=5-6-6-5=4-2-4-5=4-',
+        l: '8-8-7=6-5-4-5=6-7-7-6=5-4-2-4=2-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-7=6=--------6===5=3=2===5===',
+        y: '5===6=7=--------4===3=2=3===2===',
+        z: '----3=------2=------5=------3=--',
+        w: '----6=------4=------5=------3=--'
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aabb|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'abgh|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'ijij|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'eiei|f|1|1|0|0|1', 'fefe|f|1|1|0|0|1',
-        'fefe|k|0|1|0|0|1', 'eefe|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|2||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'klkl|b|1|0|0|2|2||p|-', 'klkl|b|1|0|0|2|2||p|-',
+        'abab|f|1|0|0|1|1||v|-', 'abcd|f|1|0|0|1|1||v|-',
+        'klkl|b|1|0|0|2|2||p|-', 'klkl|b|1|0|0|2|2||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . 0 . 12 . 7 12 .', bass2: BASS_C,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_D,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.15, leadGain: 0.165
+      bassSets: [BASS_4, BASS_1, BASS_8, BASS_7],
+      arpSets: [ARP_1, ARP_4, ARP_5, ARP_8],
+      counterTone: 'sq', counterGain: 0.076, arpGain: 0.031, arpOct: 12, stabGain: 0.03, bassGain: 0.152, leadGain: 0.153
     }),
-    // 8. BONUS 4 - STORM COAST: C minor, 152 bpm. 40 sections = 320 bars (8:25).
-    // Cm Ab Eb Bb lifts to Dm Bb F C with driving 16th hooks and a big peak.
+    // 8. RIPTIDE: D minor, 156 bpm, 24 sections = 192 bars (4:55).
+    // Form: intro, verse 1, verse 2, pre-chorus, chorus, second chorus, solo, bridge, final chorus.
     makeRemix({
-      name: 'THUNDERBOLT', bpm: 152, root: 60, mode: 'minor', tone: 'super', sub: true,
-      prog: 'Cm Ab Eb Bb Cm Ab Eb Bb',
+      // Bonus stage 4: the fastest theme, a D minor whitewater run with a hard-driving pre-chorus.
+      name: 'RIPTIDE', bpm: 156, root: 62, mode: 'minor', tone: 'harsh', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'Dm Bb F C Dm Bb C Bbmaj7',
+        v: 'Dm Bb F C Dm Bb Gm Bbmaj7',
+        p: 'Bb C Dm Dm Bb C F Dm',
+        c: 'Bb C F Dm Bb C F F',
+        f: 'Bbmaj7 C7 F Dm7 Gm7 C7 F C7',
+        b: 'Gm7 C7 F Bbmaj7 Gm7 C7 Dm7 Dm7',
+        s: 'Dm F Bb C Dm F Bb C13',
+      },
       motifs: {
-        a: '4===7===8===7===5===4===5===7===', b: '7===9===8===7===5===7===8===7===',
-        c: '0-2-4-5-7-5-4-2-0-2-4-5-7-8-7-5-', d: '2-4-5-7-8-7-5-4-2-4-5-7-8-9-8-7-',
-        e: '9===8===7===8===9===8===7===5===', f: '7=======8=======9=======8=======',
-        g: '7-7-8-7-5-7-8-7-4-5-7-8-9-8-7-5-', h: '9-8-7-5-4-5-7-8-9-8-7-5-4-3-2-4-',
-        i: RM.climb, j: RM.keys
+        a: '0-2-4=5-4-0-2=4-5===6=5=4===2===',
+        b: '5==65=4=2-0-2-4-5=4=2=0=2===4===',
+        c: '0-2-4=5-4-2-4=5-6-6-5=4-2-4-5=6-',
+        d: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        e: '7==89=8=7-5-4-5-9===8=7=5===7===',
+        f: '7===8=9=8-7-5-4-6===5=4=5===4===',
+        g: '0-0-2=4-5-4-2=4-6-6-5=4-2-4-5=6-',
+        h: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        i: '0-7-0-4-0-7-2-0-0-7-0-4-2-4-2=0-',
+        j: '2-9-2-5-2-9-4-2-2-9-2-5-4-5-4=2-',
+        k: '2-2-4=5-4-2-4=5-6-6-5=4-2-4-5=4-',
+        l: '8-8-7=6-5-4-5=6-7-7-6=5-4-2-4=2-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-7=6=--------7===6=5=3===5===',
+        y: '5===6=7=--------4===3=2=3===2===',
+        z: '----0=------0=------3=------3=--',
+        w: '----6=------4=------5=------3=--'
       },
       sections: [
-        'aaaa|i|0|0|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|1|0|0|0|1', 'acac|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'abgh|g|1|0|0|1|1',
-        'eefe|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'ijij|k|0|1|0|0|1',
-        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abcd|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'jiji|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'ijij|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|i|1|0|0|0|3||i|-', 'ijij|b|1|0|0|0|3||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'abab|f|1|0|0|1|1||v|-', 'abcd|f|1|0|0|1|1||v|-',
+        'klkl|b|1|0|0|2|2||p|-', 'klkl|b|1|0|0|2|2||p|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'ghgh|s|1|0|0|2|2||s|zwzw', 'hghg|s|1|0|0|2|2||s|wzwz',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . . 0 . . 7 12 .', bass2: BASS_D,
-      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_C,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.155, leadGain: 0.16
+      bassSets: [BASS_2, BASS_3, BASS_5, BASS_7],
+      arpSets: [ARP_4, ARP_2, ARP_7, ARP_6],
+      counterTone: 'sq', counterGain: 0.075, arpGain: 0.033, arpOct: 12, stabGain: 0.036, bassGain: 0.16, leadGain: 0.148
     }),
-    // 9. ENDING: C major, 138 bpm. 44 sections = 352 bars (10:12). C G Am F
-    // lifts to D A Bm G for the long finale: an extra peak, a final groove and
-    // a soft pad outro.
+    // 9. AFTERGLOW: C major, 138 bpm, 16 sections = 128 bars (3:43).
+    // Form: intro, verse 1, verse 2, chorus, bridge, final chorus (no pre-chorus, no outro).
     makeRemix({
-      name: 'DAWN BREAKER', bpm: 138, root: 60, mode: 'major', tone: 'super', sub: true,
-      prog: 'C G Am F C G Am F',
+      // Ending theme: a warm, slow-burning C major supersaw ballad with an FM bass and a lifted last chorus.
+      name: 'AFTERGLOW', bpm: 138, root: 60, mode: 'major', tone: 'super', sub: true,
+      progs: {
+        i: 'C G Am7 F C G F G',
+        v: 'C Em7 F G C Am7 Dm7 G',
+        c: 'F G C Am7 F G C C',
+        f: 'Fmaj7 G7 Em7 Am7 Dm7 G7 C C',
+        b: 'Am7 Dm7 G7 C Fmaj7 G7 Em7 Am7',
+      },
       motifs: {
-        a: '0===4===5===4===2===4===5===7===', b: '7===9===8===7===5===7===8===7===',
-        c: '4===5===7===5===4===2===4===5===', d: '9===8===7===5===7===8===9===8===',
-        e: '7=======9=======5=======4=======', f: '2=======4=======5=======7=======',
-        g: '7=9=8=7=9=8=7=5=7=8=9=8=7=5=4=5=', h: '9===8===9===7===8===9===8===7===',
-        i: RM.bell, j: RM.ring
+        a: '4==54=2=4-2-0-2-4===5=6=5===4===',
+        b: '3===4=5=6-5-3-4-5=4=2=4=3===2===',
+        c: '0-2-4=5-4-2-4=5-6-6-5=4-2-4-5=4-',
+        d: '5-4-3=2-4-6-5=4-3-2-0=2-4-3-2-0-',
+        e: '7==89=8=7-5-4-5-8===7=5=7===9===',
+        f: '7===8=9=8-7-5-4-5===4=3=4===5===',
+        i: '0-4-0-2-4-0-5-4-0-4-0-2-4-2-0=2-',
+        j: '2-4-2-4-5-2-4-5-2-4-2-4-5-4-2=4-',
+        k: '2-2-3=4-3-2-3=4-5-5-4=3-2-3-4=3-',
+        l: '7-7-8=7-6-5-6=7-6-6-5=4-3-4-5=4-',
+        // Second melody (x y): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '5==-7=6=--------6===5=3=5===7===',
+        y: '5===6=7=--------3===2=1=2===3===',
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
-        'eefe|g|1|0|0|0|1', 'cdcd|g|1|0|0|1|1',
-        'ghgh|g|1|0|0|1|1', 'efee|g|1|0|0|0|1',
-        'eiei|k|0|1|0|0|1', 'ijij|k|0|1|0|0|1',
-        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'abcd|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'jjjj|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'fefe|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|g|1|0|2|0|1', 'cdef|g|1|0|2|1|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ijij|h|1|0|0|3|3||i|-', 'ijij|b|1|0|0|0|2||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'abab|f|1|0|0|1|1||v|-', 'abcd|f|1|0|0|1|1||v|-',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'efef|t|1|0|0|1|1||c|xyxy', 'fefe|t|1|0|0|1|1||c|yxyx',
+        'klkl|k|0|1|0|3|3||b|-', 'klkl|k|0|1|0|3|3||b|-',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx',
+        'efef|p|1|0|2|1|1|p|f|xyxy', 'fefe|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . . 0 . | . . 0 . . . 0 . . . 0 . . 12 0 .', bass2: BASS_B,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_E,
-      arpGain: 0.032, arpOct: 12, arpTone: 'saw', stabGain: 0.03, bassGain: 0.15, leadGain: 0.17
+      bassSets: [BASS_1, BASS_3, BASS_8, BASS_7],
+      arpSets: [ARP_2, ARP_4, ARP_5, ARP_8],
+      counterTone: 'sq', counterGain: 0.07, arpGain: 0.032, arpOct: 12, stabGain: 0.028, bassGain: 0.15, leadGain: 0.153
     }),
-    // 10. TIME TRAVEL - PAST: D major, 132 bpm. 40 sections = 320 bars (9:42).
-    // D Bm G A lifts to E C#m A B: a warm sunset synthwave for the old world,
-    // with four-on-the-floor and drive kits, plush pads and pluck arps.
+    // 10. OLD SUN: F major, 126 bpm, 15 sections = 120 bars (3:49).
+    // Form: intro, verse 1, verse 2, chorus, final chorus, one-part outro (no bridge or solo).
     makeRemix({
-      name: 'GOLDEN HOUR', bpm: 132, root: 62, mode: 'major', tone: 'super', sub: true,
-      prog: 'D Bm G A D Bm G A',
+      // Time travel: PAST mix of the SOLAR RUN theme. Slow, mellow, FM bass, sparse arps, half-time drums and a soft second melody: a faded memory of the Present.
+      name: 'OLD SUN', bpm: 126, root: 65, mode: 'major', tone: 'saw', sub: true,
+      progs: {
+        i: 'Fmaj7 Dm7 Bb C Fmaj7 Dm7 Bb C',
+        v: 'F Am7 Bb C Dm7 Am7 Bb C',
+        c: 'Bb C F Dm7 Bb C F F',
+        f: 'Bbmaj7 C7 Gm9 Dm7 Gm7 C7 F F',
+        o: 'Bb C F F Bb C F F',
+      },
       motifs: {
-        a: '7-8-7-5-4-5-7-8-9-8-7-5-4-2-4-5-', b: '4===5===7===8===7===5===4===2===',
-        c: '0-4-7-8-7-4-0-4-7-9-8-7-5-4-2-0-', d: '9-8-7-8-9-7-5-7-8-9-8-7-5-4-5-7-',
-        e: '7=======9=======8=======7=======', f: '4=======5=======7=======8=======',
-        g: '7-8-9-8-7-5-7-8-9-8-7-5-4-5-7-8-', h: '9===7===8===9===7===5===4===2===',
-        i: RM.wave, j: RM.bell
+        a: '0-2-4=5=4-2-0=2-4===5=4=2===1===',
+        b: '2-4-5=6=5-4-2=4-3===4=2=0===2===',
+        c: '5==65=4=2-4-5=6-7===6=5=4===2===',
+        d: '7==89=8=7-6-5-6-7===8=7=5===4===',
+        g: '0-4-0-2-4-0-5-4-0-4-0-2-4-2-0=2-',
+        h: '2-5-2-4-5-2-6-5-2-5-2-4-5-4-2=4-',
+        // Second melody (x y): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '3==-3=2=----3=--5===4=3=2===0===',
+        y: '5==-7=6=--------5===6=5=3===2===',
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
-        'cdcd|f|1|0|0|1|1', 'cdab|f|1|0|0|1|1',
-        'efef|d|1|0|0|0|1', 'ghgh|d|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|d|1|0|0|1|1', 'ghij|d|1|0|0|1|1',
-        'abcd|d|1|0|0|1|1', 'abgh|d|1|0|0|1|1',
-        'cdcd|f|1|0|2|0|1', 'eief|f|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|d|1|0|2|1|1', 'cdcd|d|1|0|2|1|1',
-        'ghij|d|1|0|2|1|1', 'abcd|d|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|d|1|0|2|1|1', 'ghij|d|1|0|2|1|1',
-        'abcd|d|1|0|2|1|1', 'abgh|d|1|0|2|1|1',
-        'cdgh|f|1|0|2|1|1', 'eief|f|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ghgh|h|1|1|0|0|0||i|-', 'ghgh|h|1|1|0|0|0||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'abab|g|1|0|0|1|1||v|-', 'abcd|g|1|0|0|2|1||v|-',
+        'cdcd|g|1|0|0|2|2||c|xyxy', 'dcdc|g|1|0|0|2|2||c|yxyx',
+        'cdcd|g|1|0|0|2|2||c|xyxy', 'dcdc|g|1|0|0|2|2||c|yxyx',
+        'cdcd|p|1|0|2|2|2|p|f|xyxy', 'dcdc|p|1|0|2|2|2|p|f|yxyx',
+        'cdcd|p|1|0|2|2|2|p|f|xyxy', 'dcdc|g|1|0|2|2|2|p|f|yxyx',
+        'ghgh|h|1|1|0|0|0||o|-'
       ],
-      bass: '. . 0 . . 0 . . . . 0 . . 12 0 . | . . 0 . . 0 . . . . 0 . 12 7 0 .', bass2: BASS_B,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_B,
-      arpGain: 0.035, arpOct: 12, arpTone: 'pluck', stabGain: 0.031, bassGain: 0.155, leadGain: 0.165
+      bassSets: [BASS_7, BASS_3, BASS_1],
+      arpSets: [ARP_8, ARP_6, ARP_1],
+      counterTone: 'sq', counterGain: 0.05, arpGain: 0.03, arpOct: 12, stabGain: 0.022, bassGain: 0.15, leadGain: 0.15
     }),
-    // 11. TIME TRAVEL - GOOD FUTURE: E major, 146 bpm. 40 sections = 320 bars
-    // (8:46). E B C#m A lifts to F# C# D#m B: the brightest trance in the set,
-    // with soaring supersaw peaks, sky-high plucks and glassy pads.
+    // 11. LUMINA: A major, 148 bpm, 19 sections = 152 bars (4:06).
+    // Form: one-part intro, verse 1, verse 2, pre-chorus, chorus, bridge, solo, final chorus.
     makeRemix({
-      name: 'CRYSTAL PARADISE', bpm: 146, root: 64, mode: 'major', tone: 'super', sub: true,
-      prog: 'E B C#m A E B C#m A',
+      // Time travel: GOOD FUTURE mix of the SOLAR RUN theme. Bright, fast and full: slap bass, 16th arps, stabs and a brass-like second melody added on top.
+      name: 'LUMINA', bpm: 148, root: 57, mode: 'major', tone: 'super', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'A E F#m7 D A E D E',
+        v: 'A D F#m7 E A D E E',
+        p: 'D E C#m7 F#m7 Bm7 D E E',
+        c: 'D E A F#m7 D E A A',
+        f: 'Dmaj7 E7 Bm9 F#m7 Bm7 E7 A A',
+        b: 'F#m7 Bm7 E7 A Dmaj7 E7 C#m7 F#m7',
+        s: 'D E A F#m7 D E A A',
+      },
       motifs: {
-        a: '4===5===7===9===8===7===5===4===', b: '7-9-8-7-9-8-7-5-7-8-9-8-7-5-4-5-',
-        c: '0-4-7-8-9-8-7-4-0-4-7-8-9-7-5-4-', d: '9===8===7===8===9===8===7===5===',
-        e: '9=======8=======7=======5=======', f: '4=======7=======9=======8=======',
-        g: '7=9=8=7=5=7=8=9=8=7=5=4=5=7=8=9=', h: '9===9===8===8===7===7===5===5===',
-        i: RM.sky, j: RM.ring
+        a: '0-2-4=5=4-2-0=2-4===5=4=2===1===',
+        b: '2-4-5=6=5-4-2=4-3===4=2=0===2===',
+        c: '5==65=4=2-4-5=6-7===6=5=4===2===',
+        d: '7==89=8=7-6-5-6-7===8=7=5===4===',
+        e: '4-4-5=4-2-2-4=5-6-6-7=6-5-4-5=4-',
+        f: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        g: '0-4-0-2-4-0-5-4-0-4-0-2-4-2-0=2-',
+        h: '2-5-2-4-5-2-6-5-2-5-2-4-5-4-2=4-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '3==-3=2=----3=--5===4=3=2===0===',
+        y: '5==-7=6=--------5===6=5=3===2===',
+        z: '----3=------2=------5=------3=--',
+        w: '----6=------4=------5=------3=--'
       },
       sections: [
-        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
-        'cdcd|g|1|0|0|1|1', 'cdab|g|1|0|0|1|1',
-        'efef|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'igig|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ghgh|i|1|0|0|0|3||i|-', 'abab|g|1|0|0|0|0||v|-',
+        'abcd|g|1|0|0|0|0||v|-', 'abab|f|1|0|0|1|1||v|-',
+        'abcd|f|1|0|0|1|1||v|-', 'efef|b|1|0|0|2|2||p|-',
+        'effe|b|1|0|0|2|2||p|-', 'cdcd|t|1|0|0|1|1||c|xyxy',
+        'dcdc|t|1|0|0|1|1||c|yxyx', 'cdcd|t|1|0|0|1|1||c|xyxy',
+        'dcdc|t|1|0|0|1|1||c|yxyx', 'efef|k|0|1|0|3|3||b|-',
+        'efef|k|0|1|0|3|3||b|-', 'efef|s|1|0|0|2|2||s|zwzw',
+        'fefe|s|1|0|0|2|2||s|wzwz', 'cdcd|p|1|0|2|1|1|p|f|xyxy',
+        'dcdc|p|1|0|2|1|1|p|f|yxyx', 'cdcd|p|1|0|2|1|1|p|f|xyxy',
+        'dcdc|p|1|0|2|1|1|p|f|yxyx'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . . 0 . . 7 12 .', bass2: BASS_C,
-      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_E,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.156, leadGain: 0.164
+      bassSets: [BASS_9, BASS_1, BASS_5, BASS_7],
+      arpSets: [ARP_5, ARP_1, ARP_7, ARP_6],
+      counterTone: 'harsh', counterGain: 0.08, arpGain: 0.033, arpOct: 12, stabGain: 0.034, bassGain: 0.16, leadGain: 0.15
     }),
-    // 12. TIME TRAVEL - BAD FUTURE: D minor, 152 bpm. 40 sections = 320 bars
-    // (8:25). Dm Bb Gm A lifts to Em C Am B: a hard, fast drive with FM square
-    // leads, drive kits and storming peaks for the ruined world.
+    // 12. BLACK SUN: F minor, 158 bpm, 25 sections = 200 bars (5:04).
+    // Form: intro, verse 1, chorus, bridge, verse 2, second chorus, solo, second bridge, final chorus, one-part outro.
     makeRemix({
-      name: 'IRON ECLIPSE', bpm: 152, root: 62, mode: 'minor', tone: 'sq', sub: true,
-      prog: 'Dm Bb Gm A Dm Bb Gm A',
+      // Time travel: BAD FUTURE mix of the SOLAR RUN theme. Same degrees in the parallel minor, 158 bpm: pumping 16th bass, trance arps, hard brass stabs and a dark bVI-bVII-i (Fm-Db-Eb-Ab) harmony.
+      name: 'BLACK SUN', bpm: 158, root: 65, mode: 'minor', tone: 'harsh', slap: true,
+      kits: {g: 'solarFunk'},
+      progs: {
+        i: 'Fm Fm Db Eb Fm Fm Db Dbmaj7',
+        v: 'Fm Db Ab Eb Fm Db Eb Eb13',
+        c: 'Db Eb Ab Fm Db Eb Fm Fm',
+        f: 'Dbmaj7 Eb7 Abmaj7 Fm7 Bbm7 Eb7 Fm7 Fm7',
+        b: 'Bbm7 Eb7 Abmaj7 Dbmaj7 Bbm7 Eb7 Fm7 Eb7',
+        b2: 'Dbmaj7 Eb7 Abmaj7 Fm7 Bbm7 Eb7 Fm7 Eb7',
+        s: 'Fm Ab Db Eb Fm Ab Db Eb13',
+        o: 'Fm Db Fm Db Fm Db Eb Fm9',
+      },
       motifs: {
-        a: '0===3===5===4===3===5===4===2===', b: '7-8-7-5-4-5-3-4-2-4-3-2-0-2-4-3-',
-        c: RM.lift, d: '0-3-5-7-8-7-5-3-0-3-5-7-8-9-8-7-',
-        e: '4===5===7===6===5===4===3===4===', f: '7=======8=======9=======8=======',
-        g: '7=7=8=7=5=7=4=5=7=7=8=9=8=7=5=4=', h: '9===8===7===8===9===7===5===4===',
-        i: RM.climb, j: RM.keys
+        a: '0-2-4=5=4-2-0=2-4===5=4=2===1===',
+        b: '2-4-5=6=5-4-2=4-3===4=2=0===2===',
+        c: '5==65=4=2-4-5=6-7===6=5=4===2===',
+        d: '7==89=8=7-6-5-6-7===8=7=5===4===',
+        e: '4-4-5=4-2-2-4=5-6-6-7=6-5-4-5=4-',
+        f: '7-7-8=7-6-5-6=7-8-8-7=6-5-4-5=4-',
+        g: '0-4-0-2-4-0-5-4-0-4-0-2-4-2-0=2-',
+        h: '2-5-2-4-5-2-6-5-2-5-2-4-5-4-2=4-',
+        // Second melody (x y z w): a diatonic harmony line, mostly a third below, on the chorus, solo and final-chorus long notes.
+        x: '3==-3=2=----3=--5===4=3=2===0===',
+        y: '5==-7=6=--------5===6=5=3===2===',
+        z: '----3=------2=------5=------3=--',
+        w: '----6=------4=------5=------3=--'
       },
       sections: [
-        'aaaa|i|0|0|0|0|1', 'aiai|i|0|1|0|0|1',
-        'abab|b|1|0|0|0|1', 'abci|b|1|0|0|0|1',
-        'cdcd|d|1|0|0|1|1', 'abgh|d|1|0|0|1|1',
-        'efef|d|1|0|0|0|1', 'ghgh|d|1|0|0|1|1',
-        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
-        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
-        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
-        'cdab|p|1|0|0|1|1', 'abcd|p|1|0|0|1|1',
-        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
-        'fefe|k|0|1|2|0|1', 'jiji|k|0|1|2',
-        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
-        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
-        'ghij|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
-        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
-        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
-        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
-        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
-        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
-        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+        'ghgh|i|1|0|0|0|3||i|-', 'ghgh|b|1|0|0|0|0||i|-',
+        'abab|g|1|0|0|0|0||v|-', 'abcd|g|1|0|0|0|0||v|-',
+        'cdcd|t|1|0|0|1|1||c|xyxy', 'dcdc|t|1|0|0|1|1||c|yxyx',
+        'cdcd|t|1|0|0|1|1||c|xyxy', 'dcdc|t|1|0|0|1|1||c|yxyx',
+        'efef|k|0|1|0|3|3||b|-', 'efef|k|0|1|0|3|3||b|-',
+        'abab|f|1|0|0|1|1||v|-', 'abcd|f|1|0|0|1|1||v|-',
+        'cdcd|t|1|0|0|1|1||c|xyxy', 'dcdc|t|1|0|0|1|1||c|yxyx',
+        'cdcd|t|1|0|0|1|1||c|xyxy', 'dcdc|t|1|0|0|1|1||c|yxyx',
+        'efef|s|1|0|0|2|2||s|zwzw', 'fefe|s|1|0|0|2|2||s|wzwz',
+        'efef|k|0|1|0|3|3||b2|-', 'efef|k|0|1|0|3|3||b2|-',
+        'cdcd|p|1|0|2|1|1|p|f|xyxy', 'dcdc|p|1|0|2|1|1|p|f|yxyx',
+        'cdcd|p|1|0|2|1|1|p|f|xyxy', 'dcdc|p|1|0|2|1|1|p|f|yxyx',
+        'ghgh|i|1|0|0|0|3||o|-'
       ],
-      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . 0 . 12 . 7 12 .', bass2: BASS_D,
-      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_C,
-      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.035, bassGain: 0.16, leadGain: 0.154
+      bassSets: [BASS_5, BASS_6, BASS_2, BASS_7],
+      arpSets: [ARP_7, ARP_1, ARP_3, ARP_6],
+      counterTone: 'sq', counterGain: 0.072, arpGain: 0.034, arpOct: 12, stabGain: 0.038, bassGain: 0.162, leadGain: 0.15
     })
   ];
 
@@ -746,21 +976,30 @@
 
       this.musicGain = ctx.createGain();
       this.musicGain.gain.value = this.musicVol * this.musicSlider;
-      this.musicGain.connect(this.master);
+      // Mega Drive grit: a soft-clip WaveShaper after the music bus pushes the
+      // mix into the warm, saturated FM sound of a YM2612 console soundtrack.
+      const drive = ctx.createWaveShaper();
+      const driveCurve = new Float32Array(1025);
+      for (let i = 0; i < driveCurve.length; i++) driveCurve[i] = Math.tanh(((i / 512) - 1) * 1.9) * 0.82;
+      drive.curve = driveCurve;
+      drive.oversample = '2x';
+      this.musicDrive = drive;
+      this.musicGain.connect(drive);
+      drive.connect(this.master);
 
-      // Lead echo: leadBus -> dotted-8th delay -> warm feedback loop -> music bus.
+      // Lead echo: leadBus -> 8th-note delay -> warm feedback loop -> music bus.
       this.leadBus = ctx.createGain();
       this.leadBus.gain.value = 1;
       this.leadBus.connect(this.musicGain);
       this.delay = ctx.createDelay(1.0);
-      this.delay.delayTime.value = 0.3;
+      this.delay.delayTime.value = 0.25;
       const dfilt = ctx.createBiquadFilter();
       dfilt.type = 'lowpass';
       dfilt.frequency.value = 2400;
       const dfb = ctx.createGain();
-      dfb.gain.value = 0.3;
+      dfb.gain.value = 0.32;
       const dsend = ctx.createGain();
-      dsend.gain.value = 0.3;
+      dsend.gain.value = 0.38;
       this.leadBus.connect(dsend);
       dsend.connect(this.delay);
       this.delay.connect(dfilt);
@@ -847,6 +1086,74 @@
     ensure() {
       if (!this.ctx) this.init();
       if (this.ctx && this.ctx.state === 'suspended' && !this.muted) this.ctx.resume();
+    }
+
+    // True once the audio context exists and is running (sound is unlocked).
+    isLive() {
+      return !!(this.ctx && this.ctx.state === 'running');
+    }
+
+    // ---------- boot splash fanfare ----------
+    // Brand-new four-bar piece for the boot cards: D major, 155 bpm, 4 bars =
+    // 6.19 s, the same length as INTRO_DUR. Bars 1-2 (NVintage card) swell with
+    // pad, strings, a horn call, a soft saw arp pulse and a kick; a riser and a
+    // tom pickup lead into bar 3. Bars 3-4 (SOLAR RUN 2019 card) land on the
+    // brass and square-lead fanfare over bass, saw arp and a peak groove.
+    startSplash() {
+      this.ensure();
+      if (!this.ctx || this.muted) return;
+      this.stopSplash();
+      const ctx = this.ctx;
+      const made = [];
+      const co = ctx.createOscillator.bind(ctx), cb = ctx.createBufferSource.bind(ctx);
+      ctx.createOscillator = function () { const n = co(); made.push(n); return n; };
+      ctx.createBufferSource = function () { const n = cb(); made.push(n); return n; };
+      try {
+        const t0 = ctx.currentTime + 0.06, beat = 60 / 155, bar = beat * 4, b2 = t0 + bar * 2;
+        // Bars 1-2: the quiet card. Warm D chord and a horn call over strings.
+        this.pad(50, t0, bar * 4.05, 0.085); this.pad(57, t0, bar * 4.05, 0.06); this.pad(62, t0, bar * 4.05, 0.05);
+        this.strings(62, t0 + beat * 2, bar * 1.75, 0.052, -0.3); this.strings(66, t0 + beat * 2, bar * 1.75, 0.046, 0.3); this.strings(69, t0 + beat * 2, bar * 1.75, 0.046, 0);
+        // Horn call: A-D-F#-A | F#-E-C#-E, soft and low in the mix.
+        const hornSeq = [[69, 0, 2], [74, 2, 2], [78, 4, 2], [81, 6, 2], [78, 8, 2], [76, 10, 2], [73, 12, 2], [76, 14, 2]];
+        hornSeq.forEach(n => this.lead(n[0], t0 + n[1] * beat * 0.5, n[2] * beat * 0.5 * 0.95, 0.075, -0.15, 'saw'));
+        const arpA = [50, 57, 62, 57, 50, 57, 62, 57, 57, 61, 64, 61, 57, 61, 64, 61];
+        arpA.forEach((n, i) => this.sawArp(n, t0 + i * beat * 0.5, 0.22, 0.036, i % 2 ? -0.22 : 0.22));
+        for (let e = 0; e < 8; e++) this.kick(t0 + e * beat * 0.5, e % 4 === 0 ? 0.17 : 0.11);
+        this.riser(t0 + bar * 1.5, bar * 0.5, 0.09);
+        this.tom(t0 + bar * 2 - beat * 0.5, 0.15, 190); this.tom(t0 + bar * 2 - beat * 0.25, 0.17, 140);
+        // Bars 3-4: the logo card. Brass fanfare, lead hook, bass, arp, groove.
+        this.crash(b2, 0.2); this.kick(b2, 0.3);
+        [50, 57, 62, 66, 69].forEach((n, i) => this.strings(n, b2, bar * 2 - 0.06, 0.055, [-0.25, 0.25, 0, -0.3, 0.3][i]));
+        [[62, 0, .46], [69, 0, .46], [74, 0, .46], [62, 1.5, .22], [69, 1.5, .22], [62, 2.5, .2], [69, 2.5, .2],
+         [66, 3, .45], [71, 3, .45], [74, 3, .45], [62, 5.5, .22], [69, 5.5, .22], [62, 6.5, .22], [69, 6.5, .22],
+         [62, 7, .44], [66, 7, .44], [69, 7, .44], [74, 7, .44]].forEach(h => {
+          this.brass(h[0], b2 + h[1] * beat, h[2], 0.062, 0.15);
+        });
+        const bassSeq = [38, 38, 45, 38, 50, 45, 38, 45, 38, 38, 45, 38, 43, 45, 50, 45];
+        bassSeq.forEach((n, i) => this.bass(n, b2 + i * beat * 0.5, 0.3, 0.15));
+        const leadSeq = [[69, 0, 1], [74, 1, 1], [78, 2, 1], [81, 3, 1], [86, 4, 1.5], [83, 5.5, .5], [81, 6, .5], [78, 6.5, .5], [81, 7, .5], [86, 7.5, .75]];
+        leadSeq.forEach(n => this.lead(n[0], b2 + n[1] * beat, n[2] * beat * 0.94, 0.135, 0, 'sq'));
+        const arpC = [62, 66, 69, 74, 69, 66, 62, 66, 62, 66, 69, 74, 78, 74, 69, 66, 62, 66, 69, 74, 69, 66, 62, 66, 66, 69, 74, 78, 81, 78, 74, 69];
+        arpC.forEach((n, i) => this.sawArp(n, b2 + i * beat * 0.25, 0.16, 0.03, i % 2 ? -0.25 : 0.25));
+        for (let s = 0; s < 32; s++) {
+          const t = b2 + s * beat * 0.25, q = s % 16;
+          if ([0, 2, 3, 4, 6, 8, 10, 11, 12, 14].indexOf(q) >= 0) this.kick(t, q === 0 ? 0.27 : 0.2);
+          if (q === 4 || q === 12) this.snare(t, 0.17, true);
+          if (q % 4 === 2) this.hat(t, 0.05, true); else if (q % 2 === 0) this.hat(t, q === 0 ? 0.05 : 0.035, false);
+        }
+        this.crash(b2 + bar, 0.13);
+      } finally {
+        ctx.createOscillator = co; ctx.createBufferSource = cb;
+      }
+      this.splashNodes = made;
+    }
+
+    // Cut the splash fanfare at once (used when the player skips the intro).
+    stopSplash() {
+      const nodes = this.splashNodes; this.splashNodes = null;
+      if (!nodes || !this.ctx) return;
+      const t = this.ctx.currentTime + 0.02;
+      for (const n of nodes) { try { n.stop(t); } catch (e) { /* already stopped */ } }
     }
 
     setMuted(m) {
@@ -999,7 +1306,7 @@
       this.song = SONGS[idx];
       this.step = 0;
       if (this.delay && this.ctx) {
-        this.delay.delayTime.setTargetAtTime(Math.min(0.9, (60 / this.song.bpm) * 0.75), this.ctx.currentTime + 0.05, 0.04);
+        this.delay.delayTime.setTargetAtTime(Math.min(0.9, (60 / this.song.bpm) * 0.5), this.ctx.currentTime + 0.05, 0.04);
       }
     }
 
@@ -1013,7 +1320,7 @@
       this.nextNoteTime = now + 0.08;
       this.musicPlaying = true;
       this.paused = false;
-      if (this.delay) this.delay.delayTime.setValueAtTime(Math.min(0.9, (60 / this.song.bpm) * 0.75), now);
+      if (this.delay) this.delay.delayTime.setValueAtTime(Math.min(0.9, (60 / this.song.bpm) * 0.5), now);
       this.musicGain.gain.setTargetAtTime(this.musicVol * this.musicSlider, now, 0.03);
       if (this.timer) clearInterval(this.timer);
       this.timer = setInterval(() => this.scheduler(), 25);
@@ -1053,19 +1360,19 @@
       const sec = Math.floor(bar / 8) % song.kits.length;
       const ch = song._chords[bar % song._chords.length];
       const v = ch.v, pc = ch.pc;
-      const kit = DRUM_KITS[song.kits[sec]] || DRUM_KITS.drive;
+      const kit = DRUM_KITS[song.kits[sec]] || DRUM_KITS.solarDrive;
       const peak = !!song.peaks[sec];
-      const calm = song.kits[sec] === 'tbreak';
+      const calm = song.kits[sec] === 'solarBreak';
 
       // ---- drums ----
       const kc = kit.kick[st];
-      if (kc === 'x') this.kick(t, (st === 0 || st === 8) ? 0.27 : 0.21);
-      else if (kc === 'X') this.kick(t, 0.30);
+      if (kc === 'x') this.kick(t, (st === 0 || st === 8) ? 0.30 : 0.23);
+      else if (kc === 'X') this.kick(t, 0.33);
       const sc = kit.snare[st];
-      if (sc === 'x' || sc === 'X') this.snare(t, sc === 'X' ? 0.20 : ((st === 4 || st === 12) ? 0.17 : 0.10), peak || sec === 1);
+      if (sc === 'x' || sc === 'X') this.snare(t, sc === 'X' ? 0.22 : ((st === 4 || st === 12) ? 0.19 : 0.11), peak || sec === 1);
       else if (sc === 'g') this.snare(t, 0.055, false);
       const hc = kit.hat[st];
-      if (hc === 'x') this.hat(t, st % 4 === 0 ? 0.052 : 0.036, false);
+      if (hc === 'x') this.hat(t, st % 4 === 0 ? 0.055 : 0.040, false);
       else if (hc === 'o') this.hat(t, 0.05, true);
       if (kit.open && (kit.open[st] === 'x' || kit.open[st] === 'o')) this.hat(t, 0.055, true);
       if (kit.clap && kit.clap[st] === 'x') this.clap(t, 0.065);
@@ -1078,10 +1385,10 @@
         else if (fc === 't') this.tom(t, 0.20, 175);
         else if (fc === 'T') this.tom(t, 0.24, 125);
       }
-      if (bar % 8 === 0 && st === 0) this.crash(t, 0.11);
+      if (bar % 8 === 0 && st === 0) this.crash(t, sec > 0 ? 0.16 : 0.11);
       if (bar % 8 === 7 && st === 8) this.riser(t, sd * 8, calm ? 0.04 : 0.06);
 
-      // ---- FM synth bass: accents on the beat, a longer gate on the 7th step ----
+      // ---- bass: FM bass, or slap bass on the stage themes; accents on the beat ----
       const bassArr = song.bassSets[song.secBass[sec]];
       const bp = bassArr[bar % bassArr.length];
       const bn = bp[st];
@@ -1089,7 +1396,8 @@
         const note = 36 + pc + bn;
         const acc = (st % 4 === 0) ? 1 : 0.84;
         const gate = sd * (st % 8 === 6 ? 1.6 : 0.92);
-        this.bass(note, t, gate, song.bassGain * acc);
+        if (song.slap) this.slapBass(note, t, gate, song.bassGain * acc);
+        else this.bass(note, t, gate, song.bassGain * acc);
         if (song.sub) this.sub(note - 12, t, sd * 1.8, 0.08 * acc);
       }
 
@@ -1100,28 +1408,40 @@
       if (ai != null) {
         const an = v[ai % v.length] + 12 * Math.floor(ai / v.length) + song.arpOct;
         const ag = song.arpGain * (calm ? 1.15 : peak ? 1.1 : 1) * (st % 4 === 0 ? 1.12 : 0.9);
-        if (song.arpTone === 'pluck') this.pluck(an, t, sd * 1.5, ag, st % 2 ? -0.35 : 0.35);
-        else this.sawArp(an, t, sd * 1.5, ag, st % 2 ? -0.35 : 0.35);
+        this.sawArp(an, t, sd * 1.5, ag, st % 2 ? -0.35 : 0.35);
       }
 
-      // ---- FM brass chord stabs ----
+      // ---- FM brass fanfare: kit stabs plus a chord call on every section downbeat ----
       if (kit.stab && kit.stab[st] === 'x') {
-        const g = song.stabGain * (peak ? 1.25 : 1) * (calm ? 0.7 : 1);
-        const d = (st === 0 || st === 8) ? sd * 2.2 : sd * 1.3;
+        const g = song.stabGain * (peak ? 1.5 : 1.2) * (calm ? 0.8 : 1);
+        const d = (st === 0 || st === 8) ? sd * 2.6 : sd * 1.4;
         this.brass(v[0], t, d, g, -0.28);
         this.brass(v[2], t, d, g * 0.85, 0.28);
         this.brass(v[3], t, d, g * 0.8, 0.1);
+        this.brass(v[1] + 12, t, d, g * 0.6, 0);
+      }
+      if (st === 0 && sec > 0 && !calm) {
+        const fg = peak ? 0.064 : 0.046, fd = sd * 5.5;
+        this.brass(v[1], t, fd, fg, -0.3);
+        this.brass(v[2], t, fd, fg * 0.9, 0.3);
+        this.brass(v[3], t, fd, fg, 0);
       }
 
-      // ---- pad swell in breakdowns ----
-      if (song.pad[sec] && st === 0) {
-        const dur = sd * 16 * 1.05;
-        this.pad(v[0], t, dur, 0.022);
-        this.pad(v[1] + 12, t, dur, 0.015);
-        this.pad(v[2] + 12, t, dur, 0.013);
-        this.pad(v[3] + 12, t, dur, 0.012);
+      // ---- chord bed: strings carry every groove, the slow pad carries breakdowns ----
+      if (st === 0) {
+        const dur = sd * 16 * 1.02;
+        if (song.pad[sec]) {
+          this.pad(v[0], t, dur, 0.022);
+          this.pad(v[1] + 12, t, dur, 0.015);
+          this.pad(v[2] + 12, t, dur, 0.013);
+          this.pad(v[3] + 12, t, dur, 0.012);
+        } else {
+          this.strings(v[0], t, dur, 0.027, -0.2);
+          this.strings(v[1], t, dur, 0.020, 0.2);
+          this.strings(v[2], t, dur, 0.017, -0.1);
+          this.strings(v[3], t, dur, 0.014, 0.1);
+        }
       }
-
       // ---- lead melody: 16th grid, '=' holds a note, octave double in big parts ----
       const li = bar * 16 + st;
       const ln = song.lead[li];
@@ -1130,9 +1450,36 @@
         while (li + len < song.lead.length && song.lead[li + len] === -1) len++;
         const ld = sd * (len > 1 ? len * 0.97 : 1.9);
         const lg = song.leadGain * (calm ? 0.82 : 1);
-        this.lead(ln, t, ld, lg, 0, song.tone);
-        if (song.harm[sec]) this.lead(ln - 12, t, ld * 0.94, 0.05, -0.25, song.tone);
-        if (peak) this.lead(ln + 12, t, ld * 0.9, 0.045, 0.25, song.tone);
+        if (calm) {
+          // Breakdown: a solo saw voice sings the hook over the pad, with a
+          // soft lower octave from the strings.
+          this.lead(ln, t, ld, lg * 0.82, 0, 'saw');
+          this.strings(ln - 12, t, ld, 0.04, -0.25);
+        } else {
+          this.lead(ln, t, ld, lg, 0, song.tone);
+          if (song.harm[sec]) this.lead(ln - 12, t, ld * 0.94, 0.055, -0.25, song.tone);
+          if (peak) {
+            // Peak fanfare: octave lead up top, brass an octave under the hook.
+            this.lead(ln + 12, t, ld * 0.9, 0.045, 0.25, song.tone);
+            this.brass(ln - 12, t, ld * 0.95, 0.042, 0.12);
+          }
+          // Fanfare answer: on long notes a lower brass voice answers the hook
+          // on the chord (the second-melody layer).
+          if (len >= 4) {
+            this.brass(chordStep(v, ln, 1), t + sd * 2, sd * 3.0, 0.062, 0.3);
+            this.brass(chordStep(v, ln, 2), t + sd * 3, sd * 2.4, 0.046, -0.3);
+          }
+        }
+      }
+
+      // ---- second melody (Melody 2): harmony line in thirds on the long notes ----
+      const ci = bar * 16 + st;
+      const cn = song.counter ? song.counter[ci] : 0;
+      if (cn > 0 && !calm) {
+        let clen = 1;
+        while (ci + clen < song.counter.length && song.counter[ci + clen] === -1) clen++;
+        const cd = sd * (clen > 1 ? clen * 0.96 : 1.8);
+        this.lead(cn, t, cd, song.counterGain, 0.32, song.counterTone);
       }
 
       // ---- turbo layer: octave lead, shimmer arp and extra hats while the rocket burns ----
@@ -1183,40 +1530,78 @@
     }
 
     bass(midi, t, dur, gain) {
-      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 1300, cutoffTo: 230, fm: true, ratio: 1, index: 2.2 });
-      this.voice(midi, t, dur * 0.85, { type: 'square', gain: gain * 0.35, cutoff: 900, cutoffTo: 200, detune: 5 });
+      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 1700, cutoffTo: 260, fm: true, ratio: 1, index: 2.6 });
+      this.voice(midi, t, dur * 0.85, { type: 'square', gain: gain * 0.45, cutoff: 1300, cutoffTo: 240, detune: 5 });
     }
     // Short detuned saw arp voice with a bright filter snap.
     sawArp(midi, t, dur, gain, pan) {
-      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 4600, cutoffTo: 1300, detune: -6, bus: this.leadBus, pan: pan || 0 });
-      this.voice(midi + 12, t, dur * 0.55, { type: 'square', gain: gain * 0.32, cutoff: 5600, cutoffTo: 2000, bus: this.leadBus, pan: -(pan || 0) });
+      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 5800, cutoffTo: 1700, detune: -6, bus: this.leadBus, pan: pan || 0 });
+      this.voice(midi + 12, t, dur * 0.55, { type: 'square', gain: gain * 0.4, cutoff: 6600, cutoffTo: 2400, bus: this.leadBus, pan: -(pan || 0) });
     }
-    // Short FM pluck arp voice (bouncy songs).
-    pluck(midi, t, dur, gain, pan) {
-      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 5200, cutoffTo: 1400, fm: true, ratio: 2, index: 0.8, bus: this.leadBus, pan: pan || 0 });
-      this.voice(midi + 12, t, dur * 0.5, { type: 'square', gain: gain * 0.3, cutoff: 6400, cutoffTo: 2200, bus: this.leadBus, pan: -(pan || 0) });
-    }
-    // Lead voice in two flavours: 'super' wide trance supersaw, and the square
-    // flavour for the turbo layer. Both feed the dotted-8th echo bus.
+    // Lead voice in the four Solar Drive flavours: 'super' wide trance supersaw,
+    // FM square ('sq'), detuned saw ('saw') and FM brass-style 'harsh'. All feed
+    // the 8th-note echo bus.
     lead(midi, t, dur, gain, pan, tone) {
       const p = pan || 0;
       if (tone === 'super') {
         // Trance supersaw: three detuned saws spread across the stereo field
         // plus a square for bite.
-        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.6, cutoff: 6800, cutoffTo: 4200, detune: -12, vibrato: true, bus: this.leadBus, pan: p - 0.3 });
-        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.6, cutoff: 6600, cutoffTo: 4200, detune: 11, bus: this.leadBus, pan: p + 0.3 });
-        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.5, cutoff: 5400, cutoffTo: 3400, detune: 0, bus: this.leadBus, pan: p });
-        this.voice(midi, t, dur * 0.95, { type: 'square', gain: gain * 0.28, cutoff: 4200, cutoffTo: 2800, bus: this.leadBus, pan: -p });
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.6, cutoff: 7400, cutoffTo: 4600, detune: -12, vibrato: true, bus: this.leadBus, pan: p - 0.3 });
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.6, cutoff: 7200, cutoffTo: 4600, detune: 11, bus: this.leadBus, pan: p + 0.3 });
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.5, cutoff: 6200, cutoffTo: 3800, detune: 0, bus: this.leadBus, pan: p });
+        this.voice(midi, t, dur * 0.95, { type: 'square', gain: gain * 0.34, cutoff: 5000, cutoffTo: 3200, bus: this.leadBus, pan: -p });
+      } else if (tone === 'saw') {
+        // Detuned saw lead: two saws a little apart, soft vibrato.
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.75, cutoff: 6600, cutoffTo: 3400, detune: -7, vibrato: true, bus: this.leadBus, pan: p - 0.18 });
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.75, cutoff: 6200, cutoffTo: 3200, detune: 8, vibrato: true, bus: this.leadBus, pan: p + 0.18 });
+        this.voice(midi, t, dur, { type: 'square', gain: gain * 0.3, cutoff: 5200, cutoffTo: 3000, fm: true, ratio: 2, index: 0.8, bus: this.leadBus, pan: p });
+      } else if (tone === 'harsh') {
+        // Harsh brass-style synth: FM saw over an FM square.
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.8, cutoff: 7000, cutoffTo: 2800, fm: true, ratio: 1.01, index: 2.1, vibrato: true, bus: this.leadBus, pan: p - 0.25 });
+        this.voice(midi, t, dur, { type: 'square', gain: gain * 0.5, cutoff: 5600, cutoffTo: 2600, fm: true, ratio: 2, index: 1.3, bus: this.leadBus, pan: p + 0.25 });
       } else {
-        this.voice(midi, t, dur, { type: 'square', gain: gain, cutoff: 5400, cutoffTo: 3000, fm: true, ratio: 2.005, index: 0.95, vibrato: true, bus: this.leadBus, pan: p });
-        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.4, cutoff: 3600, cutoffTo: 2200, detune: 6, bus: this.leadBus, pan: -p * 0.7 });
+        // FM square lead: square carrier with a saw body.
+        this.voice(midi, t, dur, { type: 'square', gain: gain, cutoff: 6600, cutoffTo: 3800, fm: true, ratio: 2.005, index: 1.05, vibrato: true, bus: this.leadBus, pan: p });
+        this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.5, cutoff: 4400, cutoffTo: 2600, detune: 6, bus: this.leadBus, pan: -p * 0.7 });
       }
+    }
+    // String machine for the chord bed: detuned saws and a triangle with a soft
+    // swell and a held body, one chord tone per call.
+    strings(midi, t, dur, gain, pan) {
+      if (!this.ctx) return;
+      const ctx = this.ctx, f = mtof(midi), p = pan || 0;
+      for (const [det, type, w, cut] of [[-8, 'sawtooth', 0.5, 4200], [8, 'sawtooth', 0.5, 4200], [0, 'triangle', 0.7, 3400]]) {
+        const o = ctx.createOscillator(); o.type = type;
+        o.frequency.setValueAtTime(f, t); o.detune.setValueAtTime(det, t);
+        const g = ctx.createGain();
+        const peak = gain * w;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(peak, t + Math.min(0.22, dur * 0.25));
+        g.gain.setValueAtTime(peak, t + dur * 0.72);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur * 0.98);
+        const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut;
+        o.connect(g); g.connect(fl);
+        if (p && ctx.createStereoPanner) {
+          const pn = ctx.createStereoPanner();
+          pn.pan.value = type === 'sawtooth' ? p + (det < 0 ? -0.2 : 0.2) : p;
+          fl.connect(pn); pn.connect(this.musicGain);
+        } else {
+          fl.connect(this.musicGain);
+        }
+        o.start(t); o.stop(t + dur + 0.05);
+      }
+    }
+    // Slap bass: square FM pop with a short bright body.
+    slapBass(midi, t, dur, gain) {
+      const d = Math.min(dur, 0.26);
+      this.voice(midi, t, d, { type: 'square', gain: gain, cutoff: 4400, cutoffTo: 620, fm: true, ratio: 1, index: 3.6 });
+      this.voice(midi, t, d * 0.9, { type: 'sawtooth', gain: gain * 0.5, cutoff: 3000, cutoffTo: 460, detune: -5 });
     }
     // FM brass stab: two detuned saws with a fast filter snap.
     brass(midi, t, dur, gain, pan) {
       const p = pan || 0;
-      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 3200, cutoffTo: 900, detune: -5, fm: true, ratio: 1, index: 0.7, pan: p });
-      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.6, cutoff: 2800, cutoffTo: 800, detune: 7, pan: -p });
+      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain, cutoff: 3900, cutoffTo: 1100, detune: -5, fm: true, ratio: 1, index: 1.0, pan: p });
+      this.voice(midi, t, dur, { type: 'sawtooth', gain: gain * 0.7, cutoff: 3500, cutoffTo: 1000, detune: 7, pan: -p });
     }
     // Hand clap on the backbeat: two short band-passed noise bursts.
     clap(t, gain) {
@@ -1240,10 +1625,10 @@
       src.start(t, Math.random() * 0.1); src.stop(t + dur + 0.05);
     }
     hat(t, gain, open) {
-      this.noise(t, open ? 0.16 : 0.03, gain, 'highpass', open ? 6200 : 8200);
+      this.noise(t, open ? 0.18 : 0.035, gain, 'highpass', open ? 7000 : 9200);
     }
     crash(t, gain) {
-      this.noise(t, 0.7, gain, 'highpass', 4800);
+      this.noise(t, 0.9, gain, 'highpass', 5200);
     }
     tom(t, gain, freq) {
       if (!this.ctx) return;
@@ -1264,50 +1649,55 @@
       const ctx = this.ctx;
       const o = ctx.createOscillator();
       o.type = 'sine';
-      o.frequency.setValueAtTime(155, t);
-      o.frequency.exponentialRampToValueAtTime(44, t + 0.13);
+      o.frequency.setValueAtTime(172, t);
+      o.frequency.exponentialRampToValueAtTime(46, t + 0.14);
       const g = ctx.createGain();
       g.gain.setValueAtTime(gain, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.20);
       o.connect(g);
       g.connect(this.musicGain);
       o.start(t);
-      o.stop(t + 0.18);
-      // tiny beater click so the kick cuts through the mix on small speakers
-      this.noise(t, 0.012, gain * 0.1, 'highpass', 1800);
+      o.stop(t + 0.22);
+      // beater click so the kick cuts through the mix on small speakers
+      this.noise(t, 0.02, gain * 0.16, 'highpass', 2400);
     }
 
     snare(t, gain, gated) {
       if (!this.ctx) return;
-      this.noise(t, gated ? 0.22 : 0.13, gain, 'bandpass', 1900);
+      this.noise(t, gated ? 0.24 : 0.155, gain, 'bandpass', 1900);
+      this.noise(t, 0.075, gain * 0.55, 'highpass', 4400);
       if (gated) this.noise(t + 0.01, 0.24, gain * 0.32, 'highpass', 3400);
       const ctx = this.ctx;
       const o = ctx.createOscillator();
       o.type = 'triangle';
-      o.frequency.setValueAtTime(190, t);
-      o.frequency.exponentialRampToValueAtTime(110, t + 0.09);
+      o.frequency.setValueAtTime(205, t);
+      o.frequency.exponentialRampToValueAtTime(105, t + 0.09);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(gain * 0.5, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      g.gain.setValueAtTime(gain * 0.55, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
       o.connect(g);
       g.connect(this.musicGain);
       o.start(t);
-      o.stop(t + 0.12);
+      o.stop(t + 0.13);
     }
 
     // ---------- sound effects ----------
-    sfxStart() { this.sfxNotes([[69, 0, .1], [72, .11, .1], [76, .22, .1], [81, .33, .24]], 'square', .2, { cutoff: 4000, index: 0.5 }); }
+    sfxStart() {
+      this.sfxNotes([[69, 0, .1], [72, .11, .1], [76, .22, .1], [81, .33, .24]], 'sawtooth', .22, { cutoff: 5800, index: 1.2 });
+      if (this.ctx) { const n = this.ctx.currentTime; this.noise(n, 0.05, 0.12, 'highpass', 3600, this.sfxGain); this.sweep(38, 31, 0.2, { type: 'sine', gain: 0.2, cutoff: 700, cutoffTo: 220 }); }
+    }
     sfxTurbo() {
       if (!this.ctx) return;
       const now = this.ctx.currentTime + 0.005;
       // Low thump + filtered whoosh + noise blast: a rocket burst, not a high squeal.
-      this.sweep(38, 28, 0.34, { type: 'sine', gain: 0.26, cutoff: 500, cutoffTo: 180 });
-      this.sweep(45, 80, 0.65, { type: 'sawtooth', gain: 0.16, cutoff: 650, cutoffTo: 3200 });
-      this.noise(now, 0.58, 0.11, 'bandpass', 1400, this.sfxGain);
+      this.sweep(38, 28, 0.34, { type: 'sine', gain: 0.28, cutoff: 600, cutoffTo: 180 });
+      this.sweep(45, 80, 0.65, { type: 'sawtooth', gain: 0.18, cutoff: 800, cutoffTo: 3800 });
+      this.noise(now, 0.58, 0.13, 'bandpass', 1400, this.sfxGain);
+      this.noise(now + 0.06, 0.34, 0.09, 'bandpass', 3800, this.sfxGain, 900);
     }
-    sfxPass() { this.sfxNotes([[84, 0, .05], [88, .05, .08]], 'square', .16, { cutoff: 3600, index: 0.3 }); }
-    sfxWarn() { this.sfxNotes([[86, 0, .085], [86, .16, .085]], 'square', .2, { cutoff: 3600, index: 0.35 }); }
-    sfxJump() { if (this.ctx) this.sweep(48, 82, 0.32, { type: 'square', gain: 0.18, cutoff: 1300, cutoffTo: 3600 }); }
+    sfxPass() { this.sfxNotes([[84, 0, .045], [89, .045, .09]], 'sawtooth', .17, { cutoff: 6400, index: 1.4 }); }
+    sfxWarn() { this.sfxNotes([[86, 0, .085], [86, .16, .085]], 'sawtooth', .2, { cutoff: 5200, index: 1.5, ratio: 1.5 }); }
+    sfxJump() { if (this.ctx) this.sweep(48, 82, 0.32, { type: 'sawtooth', gain: 0.2, cutoff: 2200, cutoffTo: 5200 }); }
     // Rolling thunder for the storm weather: four low noise rumbles and a falling sub.
     // Kept a little under the music so it rumbles without burying the engine and siren.
     sfxThunder() {
@@ -1320,18 +1710,32 @@
       this.sweep(36, 21, 1.15, { type: 'sine', gain: 0.23, cutoff: 320, cutoffTo: 80 });
     }
     sfxLand() { if (this.ctx) { this.noise(this.ctx.currentTime, 0.14, 0.24, 'lowpass', 380, this.sfxGain); this.sweep(38, 28, 0.17, { type: 'sine', gain: 0.26 }); } }
+    // Traffic cone hit: a hollow plastic thunk with a short clatter after it.
+    sfxCone() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      this.noise(now, 0.12, 0.26, 'bandpass', 900, this.sfxGain, 420);
+      this.sweep(46, 30, 0.14, { type: 'triangle', gain: 0.2, cutoff: 900, cutoffTo: 300 });
+      this.sfxNotes([[58, 0.05, .05], [52, 0.11, .07]], 'triangle', .1, { cutoff: 1400, index: 1.2 });
+    }
     sfxCrash() {
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       this.noise(now, 0.5, 0.42, 'lowpass', 1200, this.sfxGain);
-      this.sweep(55, 24, 0.55, { type: 'sawtooth', gain: 0.26, cutoff: 2400, cutoffTo: 300 });
-      this.sfxNotes([[50, 0.02, .08], [45, 0.1, .12]], 'square', .12, { cutoff: 3000, index: 0.5 });
+      this.noise(now, 0.22, 0.22, 'bandpass', 3200, this.sfxGain, 900);
+      this.sweep(55, 24, 0.55, { type: 'sawtooth', gain: 0.26, cutoff: 2800, cutoffTo: 300 });
+      this.sfxNotes([[50, 0.02, .08], [45, 0.1, .12]], 'sawtooth', .14, { cutoff: 3800, index: 1.1 });
     }
-    sfxStageClear() { this.sfxNotes([[72, 0, .12], [76, .12, .12], [79, .24, .12], [84, .36, .15], [88, .52, .36]], 'square', .22, { cutoff: 4200, index: 0.45 }); }
-    sfxGameOver() { this.sfxNotes([[69, 0, .22], [65, .24, .22], [62, .48, .22], [57, .72, .52]], 'sawtooth', .25, { cutoff: 2400, index: 0.45 }); }
+    sfxStageClear() {
+      this.sfxNotes([[72, 0, .12], [76, .12, .12], [79, .24, .12], [84, .36, .15], [88, .52, .36]], 'sawtooth', .22, { cutoff: 5600, index: 1.2 });
+      this.sfxNotes([[60, 0, .24], [64, .24, .24], [67, .36, .15], [72, .52, .36]], 'sawtooth', .13, { cutoff: 3200, index: 0.9, ratio: 1 });
+      if (this.ctx) this.noise(this.ctx.currentTime + 0.52, 0.5, 0.1, 'highpass', 5200, this.sfxGain);
+    }
+    sfxGameOver() { this.sfxNotes([[69, 0, .22], [65, .24, .22], [62, .48, .22], [57, .72, .52]], 'sawtooth', .25, { cutoff: 3200, index: 0.9 }); }
     sfxWin() {
-      this.sfxNotes([[72, 0, .12], [76, .12, .12], [79, .24, .12], [84, .36, .12], [88, .48, .12], [91, .6, .15], [96, 0.78, .72]], 'square', .22, { cutoff: 3800, index: 0.35 });
-      this.sfxNotes([[48, 0, .5], [53, .5, .5], [60, 1.0, .5]], 'sawtooth', .14, { cutoff: 900, index: 0.4 });
+      this.sfxNotes([[72, 0, .12], [76, .12, .12], [79, .24, .12], [84, .36, .12], [88, .48, .12], [91, .6, .15], [96, 0.78, .72]], 'sawtooth', .22, { cutoff: 5800, index: 1.3 });
+      this.sfxNotes([[48, 0, .5], [53, .5, .5], [60, 1.0, .5]], 'sawtooth', .15, { cutoff: 1400, index: 0.8 });
+      if (this.ctx) { const n = this.ctx.currentTime; this.noise(n, 0.5, 0.11, 'highpass', 5200, this.sfxGain); this.noise(n + 0.78, 0.8, 0.13, 'highpass', 5000, this.sfxGain); }
     }
     // Near-miss whoosh: a band-passed noise sweep that rises and falls past the car.
     // It has to read clearly over the music, so it is the loudest short noise effect.
@@ -1346,11 +1750,11 @@
       this.sfxNotes([[60, 0, .13], [64, 0, .13], [60, .19, .17], [64, .19, .17]], 'square', .115, { cutoff: 1700, index: 0.5, ratio: 1.5 });
     }
     // Checkpoint cleared: a bright rising three-note chime.
-    sfxCheckpoint() { this.sfxNotes([[76, 0, .07], [81, .07, .07], [88, .14, .22]], 'square', .22, { cutoff: 4800, index: 0.3 }); }
+    sfxCheckpoint() { this.sfxNotes([[76, 0, .07], [81, .07, .07], [88, .14, .22]], 'sawtooth', .22, { cutoff: 6200, index: 1.1 }); }
     // Time pickup: a short sparkle.
-    sfxPickup() { this.sfxNotes([[84, 0, .05], [88, .05, .05], [91, .1, .12]], 'square', .19, { cutoff: 4600, index: 0.3 }); }
+    sfxPickup() { this.sfxNotes([[84, 0, .05], [88, .05, .05], [91, .1, .12]], 'sawtooth', .19, { cutoff: 6400, index: 1.2 }); }
     // Time card taken: a bright three-note chime that says the gate is armed.
-    sfxCard() { this.sfxNotes([[79, 0, .06], [86, .06, .06], [91, .12, .16]], 'triangle', .24, { cutoff: 5200, fm: false }); }
+    sfxCard() { this.sfxNotes([[79, 0, .06], [86, .06, .06], [91, .12, .16]], 'sawtooth', .22, { cutoff: 6200, index: 1.0 }); }
     // Time gate jump: a low boom, a rising whoosh and a bright arpeggio.
     sfxTimeWarp() {
       if (!this.ctx) return;
@@ -1358,7 +1762,7 @@
       this.sweep(38, 26, 0.42, { type: 'sine', gain: 0.28, cutoff: 420, cutoffTo: 140 });
       this.sweep(57, 93, 0.55, { type: 'sawtooth', gain: 0.15, cutoff: 700, cutoffTo: 5200 });
       this.noise(now, 0.5, 0.12, 'bandpass', 900, this.sfxGain, 3600);
-      this.sfxNotes([[76, 0.04, .07], [81, 0.11, .07], [85, 0.18, .07], [88, 0.25, .07], [93, 0.32, .3]], 'square', .18, { cutoff: 5000, index: 0.3 });
+      this.sfxNotes([[76, 0.04, .07], [81, 0.11, .07], [85, 0.18, .07], [88, 0.25, .07], [93, 0.32, .3]], 'sawtooth', .19, { cutoff: 6000, index: 1.2 });
     }
     // Taunt key: a rising slide then a falling slide, like a shouted "yee-haw".
     sfxYeehaw() {
@@ -1368,16 +1772,16 @@
     }
     // Short pre-stage track jingle, one flavour per music track: root arpeggio up.
     sfxJingle(trackIdx) {
-      const roots = [57, 64, 67, 59, 66, 62, 67, 62, 60, 60, 62, 64, 62];   // one root per track: title, main 1..4, bonus 1..4, ending, past, good, bad
+      const roots = [62, 57, 67, 66, 64, 60, 58, 64, 62, 60, 65, 57, 65];   // one root per track: title, main 1..4, bonus 1..4, ending, past, good, bad
       const r = roots[(((trackIdx | 0) % roots.length) + roots.length) % roots.length];
       const seq = [r, r + 4, r + 7, r + 12, r + 7, r + 12, r + 16, r + 19];
       const list = seq.map((n, k) => [n, k * 0.085, k === 7 ? 0.34 : 0.08]);
       list.push([r - 12, 0, 0.62], [r, 0, 0.62], [r + 7, 0, 0.62]);
-      this.sfxNotes(list, 'square', .17, { cutoff: 4200, index: 0.35 });
+      this.sfxNotes(list, 'sawtooth', .19, { cutoff: 5600, index: 1.15 });
     }
     // Police chase start: a four-note alarm.
-    sfxChase() { this.sfxNotes([[76, 0, .09], [79, .1, .09], [76, .2, .09], [79, .3, .16]], 'square', .20, { cutoff: 3200 }); }
-    sfxEscaped() { this.sfxNotes([[72, 0, .08], [76, .08, .08], [79, .16, .08], [84, .24, .24]], 'square', .22, { cutoff: 4000, index: 0.4 }); }
+    sfxChase() { this.sfxNotes([[76, 0, .09], [79, .1, .09], [76, .2, .09], [79, .3, .16]], 'sawtooth', .20, { cutoff: 4600, index: 1.4, ratio: 1.5 }); }
+    sfxEscaped() { this.sfxNotes([[72, 0, .08], [76, .08, .08], [79, .16, .08], [84, .24, .24]], 'sawtooth', .22, { cutoff: 5600, index: 1.2 }); }
     // Water spray splash.
     sfxSplash() {
       if (!this.ctx) return;
