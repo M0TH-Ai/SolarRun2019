@@ -218,128 +218,271 @@
     SPR[key] = { canvas: canvas, w: canvas.width, h: canvas.height };
   }
 
-  // Fork gantry: 2-way (LEFT / RIGHT signs) or 3-way (LEFT / STRAIGHT / RIGHT).
-  function makeForkGantry(key, names, style) {
+  // Fork gantry: a 220 x 88 bridge over the split, with one concrete post on
+  // each verge and one green panel over EACH corridor the split serves (a
+  // narrow panel over a single-lane exit, a wide one over two lanes). panels
+  // is a list of { x0, x1, dir, name } in sprite pixels, built in game.js from
+  // the fork corridor lanes. The panel bottom at py 54 leaves 34 px clear:
+  // the same height over the road as the train-free overpasses and the guide
+  // bridges. Names use the 14 px font when the panel is wide enough.
+  // The road spans px 24..196 of the sprite: the posts
+  // stand on the verge, 0.8 m off the edge line. Panel bottoms (py 54) hang
+  // 51 px above the road: about 4.3 m on a 4-lane road and 5.3 m on a 5-lane
+  // road. That keeps the bridge low like the guide gantries so the panels stay
+  // on the windscreen, just above the horizon, while the car drives under them
+  // (see drawBridgeFrame). Each panel carries the arrow and the name of its
+  // own corridor.
+  function makeForkGantry(key, names, style, panels) {
     if (SPR[key]) return SPR[key];
-    const three = names.length >= 3;
-    sprite(key, 200, 70, c => {
-      // pillars beside the road
-      rect(c, 6, 14, 12, 50, '#b3ac99'); rect(c, 10, 14, 3, 50, '#ddd6c2'); rect(c, 6, 14, 2, 50, '#8a8474'); rect(c, 6, 58, 12, 8, '#8e8876'); rect(c, 4, 63, 16, 5, '#a69f8d');
-      rect(c, 182, 14, 12, 50, '#b3ac99'); rect(c, 186, 14, 3, 50, '#ddd6c2'); rect(c, 192, 14, 2, 50, '#8a8474'); rect(c, 182, 58, 12, 8, '#8e8876'); rect(c, 180, 63, 16, 5, '#a69f8d');
-      // overpass deck: cross road with rails and lane dashes
-      rect(c, 0, 4, 200, 13, '#3b444c');
-      rect(c, 0, 4, 200, 2, '#dfe6e8');
-      rect(c, 0, 15, 200, 2, '#1a2026');
-      rect(c, 0, 17, 200, 2, '#9c9582');
-      rect(c, 0, 7, 200, 1, '#5b6670'); rect(c, 0, 13, 200, 1, '#5b6670');
-      for (let x = 6; x < 200; x += 14) rect(c, x, 10, 7, 1, '#f2ead2');
-      for (let x = 2; x < 200; x += 10) { rect(c, x, 2, 2, 3, '#eef3f4'); rect(c, x, 16, 1, 1, '#eef3f4'); }
-      // interchange type plate
-      rect(c, 58, 0, 84, 9, '#1a2026'); rect(c, 59, 1, 82, 7, '#f2c14e'); rect(c, 59, 1, 82, 1, '#fff0c0');
-      drawText(c, style === 'clover' ? 'CLOVERLEAF' : 'DDI EXCHANGE', 100, 2, 1, '#1a2630', 'center');
-      // green guide signs
-      const panel = (x, w, arrow, name, big) => {
-        rect(c, x, 19, w, 32, '#10161c');
-        rect(c, x + 1, 20, w - 2, 30, '#1f654a');
-        rect(c, x + 1, 20, w - 2, 2, '#3f8c6c'); rect(c, x + 1, 48, w - 2, 2, '#164438');
-        rect(c, x + 3, 22, w - 6, 26, '#f2ead2'); rect(c, x + 4, 23, w - 8, 24, '#1f654a');
-        drawText(c, arrow, x + (w >> 1), big ? 23 : 25, big ? 2 : 1, '#ffd36a', 'center');
-        fitText(c, name, x + (w >> 1), 42, w - 8, '#fff6dc', 'center', { maxH: 7 });
-      };
-      if (three) {
-        panel(2, 64, '< LEFT', names[0], false);
-        panel(68, 64, 'AHEAD', names[1], false);
-        panel(134, 64, 'RIGHT >', names[2], false);
-      } else {
-        panel(4, 94, '< LEFT', names[0], true);
-        panel(102, 94, 'RIGHT >', names[1], true);
+    const GW = 220, GH = 88;
+    sprite(key, GW, GH, c => {
+      // concrete posts on the verge, outside the road edges
+      for (const px of [2, 206]) {
+        rect(c, px, 8, 12, GH - 16, '#b3ac99'); rect(c, px + 1, 8, 3, GH - 16, '#e4dece'); rect(c, px + 9, 8, 3, GH - 16, '#8a8474');
+        rect(c, px - 2, GH - 8, 16, 8, '#9a9484'); rect(c, px - 2, GH - 8, 16, 2, '#d6cfbc');
       }
-      rect(c, 0, 23, 3, 3, '#ffd27a'); rect(c, 197, 23, 3, 3, '#ffd27a');
+      // overpass deck: cross road with rails and lane dashes
+      rect(c, 0, 2, GW, 16, '#3b444c');
+      rect(c, 0, 2, GW, 2, '#dfe6e8');
+      rect(c, 0, 15, GW, 2, '#1a2026');
+      rect(c, 0, 17, GW, 2, '#9c9582');
+      rect(c, 0, 5, GW, 1, '#5b6670'); rect(c, 0, 12, GW, 1, '#5b6670');
+      for (let x = 6; x < GW; x += 14) rect(c, x, 8, 7, 1, '#f2ead2');
+      for (let x = 2; x < GW; x += 10) rect(c, x, 0, 2, 2, '#eef3f4');
+      // interchange type plate on the deck
+      rect(c, 70, 0, 80, 9, '#1a2026'); rect(c, 71, 1, 78, 7, '#f2c14e'); rect(c, 71, 1, 78, 1, '#fff0c0');
+      drawText(c, style === 'clover' ? 'CLOVERLEAF' : 'DDI EXCHANGE', 110, 2, 1, '#1a2630', 'center');
+      // green guide panel over each corridor
+      const col = '#ffd36a';
+      for (const p of panels || []) {
+        const w = p.x1 - p.x0, cx = Math.round((p.x0 + p.x1) / 2);
+        rect(c, p.x0, 22, w, 32, '#10161c');
+        rect(c, p.x0 + 1, 23, w - 2, 30, '#1f654a');
+        rect(c, p.x0 + 1, 23, w - 2, 2, '#3f8c6c'); rect(c, p.x0 + 1, 49, w - 2, 2, '#164438');
+        rect(c, p.x0 + 3, 25, w - 6, 26, '#f2ead2'); rect(c, p.x0 + 4, 26, w - 8, 24, '#1f654a');
+        const ay = 26;
+        if (p.dir === 'left') {
+          for (let i = 0; i < 5; i++) rect(c, cx - 11 + i, ay + 4 - i, 1, i * 2 + 1, col);
+          rect(c, cx - 6, ay + 3, 7, 3, col);
+        } else if (p.dir === 'right') {
+          for (let i = 0; i < 5; i++) rect(c, cx + 11 - i, ay + 4 - i, 1, i * 2 + 1, col);
+          rect(c, cx - 1, ay + 3, 7, 3, col);
+        } else {
+          for (let r = 0; r < 5; r++) rect(c, cx - r, ay + r, r * 2 + 1, 1, col);
+          rect(c, cx - 1, ay + 3, 3, 4, col);
+        }
+        fitText(c, p.name, cx, 43, w - 10, '#fff6dc', 'center', { maxH: 14 });
+      }
+      rect(c, 0, 26, 3, 3, '#ffd27a'); rect(c, GW - 3, 26, 3, 3, '#ffd27a');
     });
     return SPR[key];
   }
-  Art.forkGantry = function (key, names, style) { return makeForkGantry(key, names, style); };
+  Art.forkGantry = function (key, names, style, panels) { return makeForkGantry(key, names, style, panels); };
 
-  // Diagonal road band helper for ramp art.
-  function band(c, x1, y1, x2, y2, w, col) {
-    const n = Math.max(1, Math.abs(x2 - x1));
-    c.fillStyle = col;
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, x = Math.round(x1 + (x2 - x1) * t), y = Math.round(y1 + (y2 - y1) * t);
-      c.fillRect(x, y - Math.floor(w / 2), 1, w);
-    }
+  // Advance fork gantry: a tall 220 x 100 guide bridge shown when the fork
+  // prompt opens, well ahead of the split. It repeats the corridor names and
+  // adds a yellow LEFT / RIGHT / AHEAD band so the driver can pick a side
+  // before the gore nose. panels use the same x0 / x1 layout as forkGantry.
+  function makeForkAdvanceGantry(key, names, style, panels) {
+    if (SPR[key]) return SPR[key];
+    const GW = 220, GH = 100;
+    const ink = '#1a2630';
+    const chev = (c, x, y, dir, sz) => {
+      for (let i = 0; i < sz; i++) {
+        const px = dir === 'left' ? x + i : x + 2 * sz - 2 - i;
+        rect(c, px, y - i - 1, 2, 2, ink);
+        rect(c, px, y + i, 2, 2, ink);
+      }
+      if (dir === 'left') rect(c, x + sz - 1, y - 1, sz + 2, 2, ink);
+      else rect(c, x, y - 1, sz + 1, 2, ink);
+    };
+    sprite(key, GW, GH, c => {
+      for (const px of [2, 206]) {
+        rect(c, px, 8, 12, GH - 16, '#b3ac99'); rect(c, px + 1, 8, 3, GH - 16, '#e4dece'); rect(c, px + 9, 8, 3, GH - 16, '#8a8474');
+        rect(c, px - 2, GH - 8, 16, 8, '#9a9484'); rect(c, px - 2, GH - 8, 16, 2, '#d6cfbc');
+      }
+      // steel top beam carrying a yellow FORK AHEAD plate
+      rect(c, 0, 4, GW, 16, '#2b3641'); rect(c, 0, 4, GW, 2, '#93a0a8'); rect(c, 0, 18, GW, 2, '#121920');
+      for (let x = 6; x < GW; x += 14) rect(c, x, 9, 8, 2, '#4f5d68');
+      rect(c, 58, 2, 104, 18, '#10161c'); rect(c, 59, 3, 102, 16, '#f2c14e'); rect(c, 59, 3, 102, 2, '#ffe8a0'); rect(c, 59, 17, 102, 2, '#c9942c');
+      microText(c, 'FORK AHEAD', 110, 7, 2, ink, 'center');
+      rect(c, 4, 11, 3, 3, '#ffd27a'); rect(c, GW - 7, 11, 3, 3, '#ffd27a');
+      for (const p of panels || []) {
+        const w = p.x1 - p.x0, cx = Math.round((p.x0 + p.x1) / 2);
+        rect(c, p.x0, 22, w, 44, '#10161c');
+        rect(c, p.x0 + 1, 23, w - 2, 42, '#1f654a');
+        rect(c, p.x0 + 1, 23, w - 2, 2, '#3f8c6c'); rect(c, p.x0 + 1, 63, w - 2, 2, '#164438');
+        // yellow direction band: LEFT, RIGHT or AHEAD
+        rect(c, p.x0 + 4, 25, w - 8, 13, '#f2c14e'); rect(c, p.x0 + 4, 25, w - 8, 1, '#ffe8a0'); rect(c, p.x0 + 4, 36, w - 8, 2, '#c9942c');
+        const word = p.dir === 'left' ? 'LEFT' : p.dir === 'right' ? 'RIGHT' : 'AHEAD';
+        const w2 = microWidth(word, 2), w1 = microWidth(word, 1);
+        const big = (w - 12) >= w2 + 17;
+        const sc = big ? 2 : 1, tw = big ? w2 : w1;
+        const wy = 25 + Math.round((13 - 5 * sc) / 2);
+        if (big && (p.dir === 'left' || p.dir === 'right')) {
+          const sz = 4, aw = sz * 2;
+          if (p.dir === 'left') {
+            const ax = p.x0 + 6;
+            chev(c, ax, 31, 'left', sz);
+            microText(c, word, Math.round((ax + aw + 4 + p.x1 - 5) / 2), wy, sc, ink, 'center');
+          } else {
+            const ax = p.x1 - 6 - aw;
+            chev(c, ax, 31, 'right', sz);
+            microText(c, word, Math.round((p.x0 + 5 + ax - 4) / 2), wy, sc, ink, 'center');
+          }
+        } else {
+          microText(c, word, cx, wy, sc, ink, 'center');
+        }
+        fitText(c, p.name, cx, 50, w - 8, '#fff6dc', 'center', { shadow: '#0f3a2b', shadowX: 1, shadowY: 1, maxH: 14 });
+      }
+    });
+    return SPR[key];
   }
+  Art.forkAdvanceGantry = function (key, names, style, panels) { return makeForkAdvanceGantry(key, names, style, panels); };
 
-  // Cloverleaf loop ramp: an elevated ring road on pillars with a ramp curling
-  // off the main road, a green loop sign and an arrow board at the ramp mouth.
-  function makeLoopRamp() {
-    const [cv, c] = mk(116, 74);
-    // pillars under the elevated ring
-    for (const px of [30, 59, 88]) {
-      rect(c, px, 40, 7, 27, '#b3ac99'); rect(c, px, 40, 2, 27, '#ddd6c2'); rect(c, px + 5, 40, 2, 27, '#8e8876');
-      rect(c, px - 4, 63, 15, 5, '#a69f8d'); rect(c, px - 4, 63, 15, 1, '#d6cfbc');
-    }
-    // loop road ring: outer barrier, bright concrete edge, asphalt and open centre
-    ell(c, 58, 37, 52, 26, '#1c222a');
-    ell(c, 58, 36, 50, 24, '#e8eef0');
-    ell(c, 58, 36, 46, 21, '#525a64');
-    c.save(); c.globalCompositeOperation = 'destination-out';
-    ell(c, 58, 39, 27, 9, '#000');
-    c.restore();
-    // bright top kerb along the upper arc of the ring
-    for (let a = 0; a <= 40; a++) {
-      const ang = Math.PI * (1.02 + 0.96 * a / 40);
-      rect(c, Math.round(58 + Math.cos(ang) * 50), Math.round(36 + Math.sin(ang) * 24), 1, 1, '#ffffff');
-    }
-    // lane dashes around the ring
-    for (let a = 0; a < 22; a++) {
-      const ang = (a / 22) * Math.PI * 2;
-      rect(c, Math.round(58 + Math.cos(ang) * 35), Math.round(37 + Math.sin(ang) * 14), 3, 1, '#f2ead2');
-    }
-    // entry ramp curling off the main road at the lower left
-    band(c, 2, 60, 24, 48, 10, '#1c222a'); band(c, 2, 59, 24, 47, 8, '#e8eef0'); band(c, 2, 59, 24, 47, 6, '#525a64');
-    band(c, 4, 58, 22, 49, 1, '#f2ead2');
-    // green loop guide sign on a post at the right
-    rect(c, 97, 46, 3, 22, '#6a747e'); rect(c, 96, 46, 1, 22, '#98a2aa');
-    rect(c, 86, 34, 28, 14, '#10161c'); rect(c, 87, 35, 26, 12, '#1f654a'); rect(c, 87, 35, 26, 2, '#3f8c6c');
-    rect(c, 90, 39, 12, 2, '#fff6dc'); rect(c, 90, 42, 8, 2, '#ffd36a');
-    // amber chevron board at the ramp mouth
-    rect(c, 8, 46, 2, 14, '#5c6670');
-    rect(c, 1, 36, 14, 11, '#10161c'); rect(c, 2, 37, 12, 9, '#f2c14e'); rect(c, 2, 37, 12, 1, '#fff0c0');
-    for (let k = 0; k < 4; k++) { rect(c, 4 + k, 40 - k + k, 2, 2, '#1a2630'); rect(c, 4 + k, 44 - k, 2, 2, '#1a2630'); rect(c, 4 + k, 39 + k, 2, 1, '#1a2630'); }
-    rect(c, 8, 41, 4, 2, '#1a2630');
-    return cv;
+  // Route pick post in the guide-sign style of the game: a green panel with a
+  // pale rim, a yellow bent arrow and the route name, on a steel post.
+  // dir -1 = turns left, +1 = turns right, 0 = straight ahead.
+  function makeForkPostSign(key, dir, name) {
+    if (SPR[key]) return SPR[key];
+    sprite(key, 72, 104, c => {
+      const ink = '#f8f6ec', sh = '#124032', acc = '#ffd36a', cx = 36;
+      // steel post, cap and foot: the board hangs high enough that cars pass
+      // under it when the post stands on the median barrier.
+      rect(c, cx - 3, 48, 6, 54, '#48555f'); rect(c, cx - 3, 48, 2, 54, '#8e9aa2'); rect(c, cx + 1, 48, 2, 54, '#34414b');
+      rect(c, cx - 4, 46, 8, 3, '#6f7c85');
+      rect(c, cx - 9, 98, 18, 5, '#39444d'); rect(c, cx - 9, 98, 18, 1, '#8e99a2');
+      // green guide panel: dark outline, pale border, green face
+      rect(c, 0, 0, 72, 50, '#10161c');
+      rect(c, 1, 1, 70, 48, '#f2ead2');
+      rect(c, 3, 3, 66, 44, '#1f5a46');
+      rect(c, 3, 3, 66, 2, '#3f8c6c'); rect(c, 3, 45, 66, 2, '#164438');
+      rect(c, 3, 3, 1, 44, '#3f8c6c'); rect(c, 68, 3, 1, 44, '#164438');
+      rect(c, 5, 5, 2, 2, '#f8f6ec'); rect(c, 65, 5, 2, 2, '#f8f6ec');
+      // bent arrow: upright shaft, top bar, arrowhead
+      if (dir < 0) {
+        rect(c, cx - 5, 10, 5, 16, acc);
+        rect(c, cx - 15, 10, 15, 5, acc);
+        for (let i = 0; i < 7; i++) rect(c, cx - 19 + i, 12 - i, 1, i * 2 + 1, acc);
+      } else if (dir > 0) {
+        rect(c, cx - 1, 10, 5, 16, acc);
+        rect(c, cx, 10, 15, 5, acc);
+        for (let i = 0; i < 7; i++) rect(c, cx + 19 - i, 12 - i, 1, i * 2 + 1, acc);
+      } else {
+        rect(c, cx - 3, 10, 6, 16, acc);
+        for (let i = 0; i < 7; i++) rect(c, cx - i, 4 + i, i * 2 + 1, 1, acc);
+      }
+      // route name along the bottom of the panel
+      fitText(c, name, cx, 37, 60, ink, 'center', { shadow: sh, shadowX: 1, shadowY: 1, maxH: 9 });
+    });
+    return SPR[key];
   }
+  Art.forkPostSign = function (key, dir, name) { return makeForkPostSign(key, dir, name); };
 
-  // Diverging diamond slip ramps: a crossroad deck over two crossing flyover
-  // ramps, with pillars and amber chevron boards on the ramps.
-  function makeDDIRamp() {
-    const [cv, c] = mk(116, 70);
-    // pillars
-    for (const px of [18, 56, 92]) {
-      rect(c, px, 38, 7, 27, '#b3ac99'); rect(c, px, 38, 2, 27, '#ddd6c2'); rect(c, px + 5, 38, 2, 27, '#8e8876');
-      rect(c, px - 4, 61, 15, 5, '#a69f8d'); rect(c, px - 4, 61, 15, 1, '#d6cfbc');
-    }
-    // crossroad deck across the top with rails and lane dashes
-    rect(c, 2, 4, 112, 11, '#3b444c'); rect(c, 2, 4, 112, 2, '#dfe6e8'); rect(c, 2, 13, 112, 2, '#1a2026'); rect(c, 2, 15, 112, 1, '#9c9582');
-    for (let x = 8; x < 112; x += 13) rect(c, x, 9, 6, 2, '#f2ead2');
-    for (let x = 4; x < 112; x += 10) rect(c, x, 2, 2, 2, '#eef3f4');
-    rect(c, 38, 0, 40, 8, '#10161c'); rect(c, 39, 1, 38, 6, '#f2c14e');
-    drawText(c, 'DDI', 58, 2, 1, '#1a2630', 'center');
-    // far flyover ramp rising from the left to the crossroad
-    band(c, 4, 42, 56, 18, 13, '#1c222a'); band(c, 4, 41, 56, 17, 11, '#e8eef0'); band(c, 4, 41, 56, 17, 8, '#525a64');
-    band(c, 6, 40, 54, 18, 1, '#f2ead2');
-    // near flyover ramp crossing the other way, in front of the deck
-    band(c, 112, 62, 58, 20, 14, '#1c222a'); band(c, 112, 61, 58, 19, 12, '#e8eef0'); band(c, 112, 61, 58, 19, 9, '#5a626c');
-    band(c, 110, 60, 60, 20, 1, '#f2ead2');
-    // support legs under the near ramp
-    rect(c, 78, 38, 6, 25, '#a69f8d'); rect(c, 78, 38, 2, 25, '#d2cbb8'); rect(c, 84, 38, 1, 25, '#8e8876'); rect(c, 74, 61, 13, 5, '#8e8876');
-    // amber chevron boards on the ramps
-    rect(c, 32, 30, 10, 8, '#10161c'); rect(c, 33, 31, 8, 6, '#f2c14e');
-    rect(c, 35, 32, 1, 3, '#1a2630'); rect(c, 37, 34, 2, 2, '#1a2630'); rect(c, 39, 32, 1, 3, '#1a2630');
-    rect(c, 86, 44, 10, 8, '#10161c'); rect(c, 87, 45, 8, 6, '#f2c14e');
-    rect(c, 89, 46, 1, 3, '#1a2630'); rect(c, 91, 48, 2, 2, '#1a2630'); rect(c, 93, 46, 1, 3, '#1a2630');
-    return cv;
+  // ---------------- exit and on-ramp guide signs ----------------
+  // Bold exit arrow: a horizontal shaft that bends up-right (dir > 0) or
+  // up-left (dir < 0) into an arrowhead, like the exit arrows on US freeway
+  // guide signs. Drawn in an 18 px square at (x, y), scaled by s.
+  function exitArrow(c, x, y, dir, col, s) {
+    s = s || 1;
+    const R = (px, py, pw, ph) => {
+      const rx = dir > 0 ? x + px * s : x + (18 - px - pw) * s;
+      rect(c, rx, y + py * s, Math.max(1, pw * s), Math.max(1, ph * s), col);
+    };
+    R(0, 12, 10, 3);                                       // horizontal shaft
+    for (let k = 0; k < 6; k++) R(8 + k, 12 - k, 3, 3);     // 45 degree bend
+    R(9, 1, 9, 3);                                         // arrowhead: top barb
+    R(15, 1, 3, 11);                                       // arrowhead: side barb
+  }
+  // Left-pointing merge arrow for the on-ramp sign: the ramp joins the road.
+  function mergeArrow(c, x, y, col) {
+    rect(c, x + 4, y + 4, 10, 3, col);
+    for (let k = 0; k < 4; k++) { rect(c, x + 1 + k, y + 1 + k, 2, 2, col); rect(c, x + 1 + k, y + 9 - k, 2, 2, col); }
+    rect(c, x + 1, y + 4, 3, 3, col);
+  }
+  // Destination name on a green guide sign: 14 px big text when it fits, then
+  // 10 px micro text, then 7 px big text, then 5 px micro text. cy is the
+  // vertical centre of the line. The micro font reads better than the 7 px
+  // big font at speed, so it comes first once the 14 px line is too wide.
+  function exitNameText(c, name, cx, cy, maxW, col, shadow) {
+    name = String(name).toUpperCase();
+    if (textWidth(name, 2) <= maxW) return drawText(c, name, cx, cy - 7, 2, col, 'center', { shadow: shadow, shadowX: 2, shadowY: 2 });
+    if (microWidth(name, 2) <= maxW) return microText(c, name, cx, cy - 5, 2, col, 'center', shadow);
+    if (textWidth(name, 1) <= maxW) return drawText(c, name, cx, cy - 3, 1, col, 'center', { shadow: shadow, shadowX: 1, shadowY: 1 });
+    return microText(c, name, cx, cy - 2, 1, col, 'center', shadow);
+  }
+  // Green guide panel with a pale border and a dark outline, 82 x 48 px, with
+  // two posts below it on the 84 x 64 sprite.
+  function exitSignPanel(c) {
+    rect(c, 1, 2, 82, 48, '#10161c');
+    rect(c, 2, 3, 80, 46, '#f2ead2');
+    rect(c, 3, 4, 78, 44, '#1f5a46');
+    rect(c, 3, 4, 78, 2, '#3f8c6c'); rect(c, 3, 46, 78, 2, '#164438');
+    rect(c, 3, 4, 1, 44, '#3f8c6c'); rect(c, 80, 4, 1, 44, '#164438');
+    rect(c, 5, 6, 2, 2, '#f8f6ec'); rect(c, 77, 6, 2, 2, '#f8f6ec');
+  }
+  function exitSignPosts(c) {
+    rect(c, 14, 50, 6, 14, '#48555f'); rect(c, 64, 50, 6, 14, '#48555f');
+    rect(c, 14, 50, 6, 1, '#8e9aa2'); rect(c, 64, 50, 6, 1, '#8e9aa2');
+    rect(c, 12, 51, 10, 2, '#6f7c85'); rect(c, 62, 51, 10, 2, '#6f7c85');
+    lineRects(c, 20, 60, 64, 54, 10, '#34414b', 1);
+  }
+  // Roadside advance sign for a named exit, 84 x 64 px: EXIT n on top, the
+  // destination name in the middle, 1/2 MILE and an exit arrow at the bottom.
+  // Left-side ramps use the same sign, so it is never mirrored.
+  function drawExitSign(c, o) {
+    const ink = '#f8f6ec', acc = '#ffd36a', sh = '#124032';
+    exitSignPosts(c);
+    exitSignPanel(c);
+    const top = 'EXIT ' + o.n;
+    if (microWidth(top, 2) <= 72) microText(c, top, 42, 7, 2, ink, 'center', sh);
+    else microText(c, top, 42, 9, 1, ink, 'center', sh);
+    rect(c, 16, 18, 52, 1, acc);
+    exitNameText(c, o.name, 42, 29, 74, ink, sh);
+    const dist = o.dist || '1/2 MILE';
+    if (textWidth(dist, 1) <= 52) drawText(c, dist, 7, 37, 1, acc, 'left', { shadow: sh, shadowX: 1, shadowY: 1 });
+    else microText(c, dist, 7, 39, 1, acc, 'left', sh);
+    exitArrow(c, 64, 35, 1, acc, 0.6);
+  }
+  // Roadside advance sign for an entrance ramp, 84 x 64 px: ON RAMP on top,
+  // MERGE in the middle, AHEAD and a left-pointing merge arrow at the bottom.
+  function drawOnRampSign(c) {
+    const ink = '#f8f6ec', acc = '#ffd36a', sh = '#124032';
+    exitSignPosts(c);
+    exitSignPanel(c);
+    microText(c, 'ON RAMP', 42, 7, 2, ink, 'center', sh);
+    rect(c, 16, 18, 52, 1, acc);
+    exitNameText(c, 'MERGE', 42, 29, 74, ink, sh);
+    drawText(c, 'AHEAD', 7, 37, 1, acc, 'left', { shadow: sh, shadowX: 1, shadowY: 1 });
+    mergeArrow(c, 64, 36, acc);
+  }
+  // Overhead exit direction gantry: the 150 x 83 sign bridge frame carrying a
+  // green panel with the exit name and a bold exit arrow, plus an EXIT n tab
+  // on the truss above the panel. The panel sits over all lanes on one-way
+  // roads and over our lanes on two-way roads (the oncoming side shows the
+  // steel back, as on the guide gantries). The panel bottom at py 60 leaves
+  // 23 px clear, the same height as every other sign bridge.
+  function drawExitGantry(c, o) {
+    const two = !!o.twoWay, dir = o.side < 0 ? -1 : 1;
+    const ink = '#f8f6ec', sh = '#124032';
+    drawBridgeFrame(c);
+    if (two) { drawBridgePillar(c, 59, 8, GANTRY_H - 6); drawSignBack(c, 16, 22, 46, 38); }
+    const px0 = two ? 63 : 16, pw = two ? 71 : 118, py0 = 22, ph = 38;
+    rect(c, px0, py0, pw, ph, '#0e1a14');
+    rect(c, px0 + 1, py0 + 1, pw - 2, ph - 2, '#f2f0e4');
+    rect(c, px0 + 3, py0 + 3, pw - 6, ph - 6, '#1f5f46');
+    rect(c, px0 + 3, py0 + 3, pw - 6, 2, '#3f8c6c'); rect(c, px0 + 3, py0 + ph - 5, pw - 6, 2, '#164438');
+    const aw = two ? 14 : 18, s = aw / 18;
+    const ax = dir > 0 ? px0 + pw - aw - 4 : px0 + 4;
+    exitArrow(c, ax, py0 + 10, dir, ink, s);
+    const nl = dir > 0 ? px0 + (two ? 4 : 5) : px0 + 3 + aw + 4;
+    const nr = dir > 0 ? px0 + pw - aw - (two ? 6 : 8) : px0 + pw - 5;
+    exitNameText(c, o.name, Math.round((nl + nr) / 2), py0 + 19, nr - nl, ink, sh);
+    // EXIT n tab on the truss, above the panel.
+    const tw = 62, tx = px0 + pw - tw - 2;
+    rect(c, tx, py0 - 13, tw, 15, '#0e1a14'); rect(c, tx + 1, py0 - 12, tw - 2, 13, '#f2f0e4'); rect(c, tx + 2, py0 - 11, tw - 4, 11, '#1f5f46');
+    rect(c, tx + 2, py0 - 11, tw - 4, 1, '#3f8c6c'); rect(c, tx + 2, py0 - 2, tw - 4, 1, '#164438');
+    microText(c, 'EXIT ' + o.n, tx + tw / 2, py0 - 9, 2, ink, 'center', sh);
   }
 
   // Yellow keep-left / keep-right arrow board on a striped post, set on the gore nose.
@@ -1784,19 +1927,26 @@
     rect(c, 9, 45, 9, 2, '#6f7c85'); rect(c, 46, 45, 9, 2, '#6f7c85');
     lineRects(c, 17, 55, 47, 47, 12, '#34414b', 1);
     rect(c, 1, 2, 62, 44, '#1b2630'); rect(c, 2, 3, 60, 42, o.bg1); rect(c, 2, 24, 60, 21, o.bg2);
-    // flat-print motifs
+    // flat-print motifs: a small badge tucked into the bottom-right corner,
+    // right of the underline and below the second text line, so no motif can
+    // cover a letter of either line.
+    c.save();
+    c.beginPath(); c.rect(45, 35, 17, 9); c.clip();
     if (o.motif === 'sun') {
-      disc(c, 48, 35, 8, o.accent); for (let y = 31; y < 39; y += 3) rect(c, 38, y, 20, 1, o.bg2);
+      disc(c, 54, 44, 8, o.accent);
+      rect(c, 45, 39, 17, 1, o.bg2); rect(c, 45, 42, 17, 1, o.bg2);
     } else if (o.motif === 'road') {
-      poly(c, 44, 43, 56, 43, 51, 26, 49, 26, o.accent);
-      for (let y = 27; y < 42; y += 4) rect(c, 50, y, 1, 2, o.bg2);
+      poly(c, 47, 44, 61, 44, 56, 36, 52, 36, o.accent);
+      for (let y = 36; y < 44; y += 3) rect(c, 54, y, 1, 2, o.bg2);
     } else if (o.motif === 'stripes') {
-      for (let i = 0; i < 5; i++) poly(c, 36 + i * 6, 43, 40 + i * 6, 43, 54 + i * 6, 26, 50 + i * 6, 26, o.accent);
+      for (let i = 0; i < 4; i++) poly(c, 42 + i * 6, 44, 46 + i * 6, 44, 60 + i * 6, 30, 56 + i * 6, 30, o.accent);
     } else if (o.motif === 'arrow') {
-      for (let k = 0; k < 2; k++) for (let i = 0; i < 5; i++) rect(c, 42 - k * 6 + i, 34 - i - k * 5, 2, 2, o.accent), rect(c, 42 - k * 6 + i, 34 + i + k * 5, 2, 2, o.accent);
+      rect(c, 45, 38, 7, 4, o.accent);
+      for (let i = 0; i < 8; i++) rect(c, 51, 36 + i, i < 4 ? 2 * i + 2 : 16 - 2 * i, 1, o.accent);
     } else if (o.motif === 'checker') {
-      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 5; xx++) rect(c, 40 + xx * 4, 27 + yy * 4, 4, 4, (xx + yy) % 2 ? o.accent : o.ink);
+      for (let yy = 0; yy < 2; yy++) for (let xx = 0; xx < 4; xx++) rect(c, 46 + xx * 4, 36 + yy * 4, 4, 4, (xx + yy) % 2 ? o.accent : o.ink);
     }
+    c.restore();
     rect(c, 2, 3, 60, 1, o.accent); rect(c, 2, 44, 60, 1, o.accent);
     rect(c, 2, 3, 1, 42, o.accent); rect(c, 61, 3, 1, 42, o.accent);
     // Both lines are sized to fit the 58 px panel, so no word can fall off.
@@ -1806,21 +1956,26 @@
     rect(c, 4, 5, 2, 2, '#f4ecd4'); rect(c, 58, 5, 2, 2, '#f4ecd4');
   }
 
+  // Checkpoint / finish arch banner: 120 x 65 px. The posts stand on the
+  // verge (road edges at px 14 and 106 at the 3.24 world width) and the banner
+  // bottom at py 47 leaves 18 px clear: the same height over the road as the
+  // train-free overpasses and the sign bridges (see drawBridgeFrame), so the
+  // banner stays low on the horizon and the label can be read on the approach.
   function drawArch(c, o) {
-    rect(c, 10, 2, 100, 5, '#26333e'); rect(c, 10, 2, 100, 1, '#7d8b94');
-    for (let x = 14; x < 108; x += 10) rect(c, x, 3, 1, 3, '#18232c');
+    rect(c, 10, 10, 100, 4, '#26333e'); rect(c, 10, 10, 100, 1, '#7d8b94');
+    for (let x = 14; x < 108; x += 10) rect(c, x, 11, 1, 2, '#18232c');
     for (const px of [2, 109]) {
-      rect(c, px, 24, 9, 34, '#384651'); rect(c, px + 1, 24, 2, 34, '#7f8d96'); rect(c, px + 7, 24, 2, 34, '#23303a');
-      rect(c, px - 1, 52, 11, 6, '#4d5a64'); rect(c, px - 1, 52, 11, 1, '#89959c');
-      for (let y = 30; y < 52; y += 10) { rect(c, px, y, 9, 2, '#2a3742'); rect(c, px + 1, y, 1, 1, '#aab4b8'); }
+      rect(c, px, 38, 9, 22, '#384651'); rect(c, px + 1, 38, 2, 22, '#7f8d96'); rect(c, px + 7, 38, 2, 22, '#23303a');
+      for (let y = 46; y < 54; y += 10) { rect(c, px, y, 9, 2, '#2a3742'); rect(c, px + 1, y, 1, 1, '#aab4b8'); }
+      rect(c, px - 1, 59, 11, 6, '#4d5a64'); rect(c, px - 1, 59, 11, 1, '#89959c');
     }
-    rect(c, 12, 4, 96, 25, '#e8e0c8'); rect(c, 13, 5, 94, 23, o.bg);
-    rect(c, 13, 5, 94, 1, o.hi || o.bg);
-    rect(c, 15, 7, 1, 1, o.edge); rect(c, 104, 7, 1, 1, o.edge); rect(c, 15, 25, 1, 1, o.edge); rect(c, 104, 25, 1, 1, o.edge);
-    if (o.style === 'goal') for (let x = 15; x < 106; x += 4) { rect(c, x, 5, 2, 2, ((x >> 2) & 1) ? '#18232c' : '#f4ecd4'); rect(c, x, 26, 2, 2, ((x >> 2) & 1) ? '#f4ecd4' : '#18232c'); }
-    fitText(c, o.label, 60, 14, 86, o.ink, 'center', { shadow: o.shadow || '#0d1922', shadowX: 2, shadowY: 2, maxH: 14 });
-    fitText(c, o.sub, 60, 24, 86, o.subCol || o.edge, 'center', { maxH: 7 });
-    rect(c, 16, 2, 3, 2, o.lamp || '#f0b24a'); rect(c, 101, 2, 3, 2, o.lamp || '#f0b24a');
+    rect(c, 12, 12, 96, 35, '#e8e0c8'); rect(c, 13, 13, 94, 33, o.bg);
+    rect(c, 13, 13, 94, 1, o.hi || o.bg);
+    rect(c, 15, 15, 1, 1, o.edge); rect(c, 104, 15, 1, 1, o.edge); rect(c, 15, 43, 1, 1, o.edge); rect(c, 104, 43, 1, 1, o.edge);
+    if (o.style === 'goal') for (let x = 15; x < 106; x += 4) { rect(c, x, 13, 2, 2, ((x >> 2) & 1) ? '#18232c' : '#f4ecd4'); rect(c, x, 44, 2, 2, ((x >> 2) & 1) ? '#f4ecd4' : '#18232c'); }
+    fitText(c, o.label, 60, 24, 86, o.ink, 'center', { shadow: o.shadow || '#0d1922', shadowX: 2, shadowY: 2, maxH: 14 });
+    fitText(c, o.sub, 60, 37, 86, o.subCol || o.edge, 'center', { maxH: 7 });
+    rect(c, 16, 10, 3, 2, o.lamp || '#f0b24a'); rect(c, 101, 10, 3, 2, o.lamp || '#f0b24a');
   }
 
   // ---------------- 3x5 micro font for shields, exit tabs and sign notes ----------------
@@ -1897,8 +2052,10 @@
     microText(c, String(num), cx, top + Math.round(h * 0.37), s, '#141a1f', 'center');
   }
 
-  // Variable speed limit gantry: digital limit panels hung on a steel truss
-  // over the freeway. Each panel shows a red ring and LED numerals. A two-way
+  // Variable speed limit gantry: digital limit panels bolted across a dark
+  // steel lattice truss over the freeway, styled like the overhead
+  // speed-limit signs on motorways: black square housings, a red LED ring
+  // and white numerals, the truss running behind the panels. A two-way
   // bridge shows the LED panels over our lanes only; the oncoming lanes see
   // the steel backs of the panels that face the other way.
   function vslRing(c, cx, cy, r, th, col, hiCol) {
@@ -1941,13 +2098,22 @@
       x += adv;
     }
   }
-  function drawVslPanel(c, x, y, limit) {
-    rect(c, x, y, 30, 30, '#1c232b');
-    rect(c, x + 1, y + 1, 28, 28, '#090c10');
-    rect(c, x + 1, y + 1, 28, 1, '#2a3440');
-    rect(c, x + 2, y + 2, 1, 1, '#5c6a78'); rect(c, x + 27, y + 2, 1, 1, '#5c6a78');
-    vslRing(c, x + 15, y + 15, 14, 2, '#d43c30', '#ff7c68');
-    vslNumber(c, String(limit), x + 15, y + 10, '#ffedb4');
+  // One variable speed limit panel: a rounded black housing with a dark
+  // bezel and a deep black face, a red ring with a bright upper-left arc and
+  // white LED numerals. 26 x 26 on 4-lane roads (a 3 px gap shows the truss
+  // between panels), 22 x 22 on the 5-lane two-way bridge where our three
+  // lanes are 23.6 px wide each. The small panel uses a 1 px ring so the two
+  // digits still sit inside its circle.
+  function drawVslPanel(c, x, y, limit, small) {
+    const s = small ? 22 : 26, r = small ? 10 : 12, th = small ? 1 : 2;
+    rect(c, x + 1, y, s - 2, s, '#161b21'); rect(c, x, y + 1, s, s - 2, '#161b21');
+    rect(c, x + 2, y + 1, s - 4, 1, '#3a4550');
+    rect(c, x + 1, y + 2, 1, s - 4, '#2c3640');
+    rect(c, x + 2, y + s - 2, s - 4, 1, '#0a0d10');
+    rect(c, x + s - 2, y + 2, 1, s - 4, '#0a0d10');
+    rect(c, x + 2, y + 2, s - 4, s - 4, '#05070a');
+    vslRing(c, x + s / 2, y + s / 2, r, th, '#d43c30', '#ff8668');
+    vslNumber(c, String(limit), x + s / 2, y + (small ? 6 : 8), '#fff8ea');
   }
   // Back of an aluminium sign panel: plain grey metal with stiffener ribs,
   // bolt heads, a centre seam and clamps to the truss. No text.
@@ -1970,47 +2136,88 @@
       rect(c, bx + 1, y - 2, 1, 1, '#c2ccd2'); rect(c, bx + 3, y - 2, 1, 1, '#c2ccd2');
     }
   }
-  // Steel posts with base plates and a lattice truss across the freeway: the
-  // frame shared by every sign bridge.
+  // Overhead sign bridge frame: 150 x 83 px. At the world width of a full
+  // road gantry (3.24 * ROAD_KEEP half-road shares) the road spans px 16..134,
+  // so the posts (px 3..11 and 139..147) stand on the verge, 5 px (about
+  // 0.6 m) off the edge line. The panel bottom at py 60 leaves 23 px clear:
+  // the same height over the road as the overpasses (the train bridge deck
+  // sat 36 px up on a 360 px wide sprite, the same ratio). The lower frame
+  // keeps the panels in the top of the view, their words readable, until the
+  // car is under them. The posts and legs grow or shrink with GANTRY_H.
+  const GANTRY_W = 150, GANTRY_H = 83;
   function drawBridgeFrame(c) {
+    const H = GANTRY_H;
     for (const px of [3, 139]) {
-      rect(c, px, 8, 8, 66, '#56626c'); rect(c, px, 8, 2, 66, '#c2ccd2'); rect(c, px + 5, 8, 3, 66, '#78848e');
-      for (let y = 16; y < 62; y += 14) rect(c, px, y, 8, 2, '#39444d');
-      rect(c, px - 3, 68, 14, 6, '#39444d'); rect(c, px - 3, 68, 14, 1, '#aab4bc'); rect(c, px - 3, 73, 14, 1, '#1a242c');
+      rect(c, px, 8, 8, H - 14, '#56626c'); rect(c, px, 8, 2, H - 14, '#c2ccd2'); rect(c, px + 5, 8, 3, H - 14, '#78848e');
+      for (let y = 18; y < H - 12; y += 14) rect(c, px, y, 8, 2, '#39444d');
+      rect(c, px - 3, H - 8, 14, 6, '#39444d'); rect(c, px - 3, H - 8, 14, 1, '#aab4bc'); rect(c, px - 3, H - 3, 14, 1, '#1a242c');
+      rect(c, px - 2, H - 7, 2, 3, '#78848e'); rect(c, px + 8, H - 7, 2, 3, '#78848e');
     }
-    rect(c, 0, 0, 150, 4, '#8e99a2'); rect(c, 0, 0, 150, 1, '#d2dade'); rect(c, 0, 3, 150, 1, '#39444d');
-    rect(c, 0, 8, 150, 4, '#8e99a2'); rect(c, 0, 8, 150, 1, '#d2dade'); rect(c, 0, 11, 150, 1, '#39444d');
+    // top and bottom chords with a lattice of X-braces between them
+    rect(c, 0, 6, GANTRY_W, 4, '#8e99a2'); rect(c, 0, 6, GANTRY_W, 1, '#d2dade'); rect(c, 0, 9, GANTRY_W, 1, '#39444d');
+    rect(c, 0, 18, GANTRY_W, 4, '#8e99a2'); rect(c, 0, 18, GANTRY_W, 1, '#d2dade'); rect(c, 0, 21, GANTRY_W, 1, '#39444d');
     c.fillStyle = '#5d6973';
-    for (let x = 4; x < 146; x += 10) {
-      c.fillRect(x, 4, 2, 4);
-      const d = (((x - 4) / 10) | 0) % 2;
-      c.fillRect(d ? x + 2 : x, 4, 2, 2); c.fillRect(x + 2, 5, 2, 2); c.fillRect(d ? x + 4 : x, 6, 2, 2);
+    for (let x = 10; x < 138; x += 12) {
+      c.fillRect(x, 10, 1, 8);
+      for (let k = 0; k < 8; k++) { c.fillRect(x + 1 + k, 10 + k, 2, 1); c.fillRect(x + 11 - k, 10 + k, 2, 1); }
     }
   }
   // Steel column that carries a two-way bridge down to the raised median
   // barrier. It stands at the road centre on the barrier, so the bridge rests
   // on three supports: two roadside posts and this centre pillar.
   function drawBridgePillar(c, x, top, base) {
-    rect(c, x, top, 8, base - top + 1, '#56626c');
-    rect(c, x, top, 2, base - top + 1, '#c2ccd2'); rect(c, x + 5, top, 3, base - top + 1, '#78848e');
+    rect(c, x, top, 8, base - top, '#56626c');
+    rect(c, x, top, 2, base - top, '#c2ccd2'); rect(c, x + 5, top, 3, base - top, '#78848e');
     for (let y = top + 10; y < base - 5; y += 14) rect(c, x, y, 8, 2, '#39444d');
-    rect(c, x - 3, base - 3, 14, 5, '#39444d');
-    rect(c, x - 3, base - 3, 14, 1, '#aab4bc');
-    rect(c, x - 2, base - 2, 2, 1, '#8e99a2'); rect(c, x + 4, base - 2, 2, 1, '#8e99a2');
+    rect(c, x - 3, base - 4, 14, 5, '#39444d');
+    rect(c, x - 3, base - 4, 14, 1, '#aab4bc');
+    rect(c, x - 2, base - 3, 2, 1, '#8e99a2'); rect(c, x + 4, base - 3, 2, 1, '#8e99a2');
+  }
+  // Short steel clamps that bolt a panel to the truss chord behind it.
+  function vslPanelClamp(c, x, y, s) {
+    const h = Math.max(2, y - 26);
+    for (const cx of [x + 5, x + s - 8]) {
+      rect(c, cx, 27, 3, h, '#39444d');
+      rect(c, cx, 27, 1, h, '#8e99a2');
+    }
+  }
+  // Steel frame of the speed-limit gantry: two posts that rise a little over
+  // the truss, and a slim two-chord lattice truss with X-braces. The truss
+  // sits lower than the sign-bridge frame so the panels bolt across it.
+  function drawVslFrame(c) {
+    const H = GANTRY_H;
+    for (const px of [3, 139]) {
+      rect(c, px + 1, 15, 6, 5, '#56626c'); rect(c, px + 1, 15, 6, 1, '#aab4bc');
+      rect(c, px, 20, 8, H - 26, '#56626c'); rect(c, px, 20, 2, H - 26, '#c2ccd2'); rect(c, px + 5, 20, 3, H - 26, '#78848e');
+      for (let y = 32; y < H - 12; y += 14) rect(c, px, y, 8, 2, '#39444d');
+      rect(c, px - 3, H - 8, 14, 6, '#39444d'); rect(c, px - 3, H - 8, 14, 1, '#aab4bc'); rect(c, px - 3, H - 3, 14, 1, '#1a242c');
+      rect(c, px - 2, H - 7, 2, 3, '#78848e'); rect(c, px + 8, H - 7, 2, 3, '#78848e');
+    }
+    for (const y of [26, 42]) {
+      rect(c, 0, y, GANTRY_W, 4, '#8e99a2'); rect(c, 0, y, GANTRY_W, 1, '#d2dade'); rect(c, 0, y + 3, GANTRY_W, 1, '#39444d');
+    }
+    c.fillStyle = '#5d6973';
+    for (let x = 5; x < 138; x += 12) c.fillRect(x, 30, 1, 12);
+    for (let x = 5; x < 138; x += 12) {
+      for (let k = 0; k < 12; k++) { c.fillRect(x + 1 + k, 30 + k, 2, 1); c.fillRect(x + 11 - k, 30 + k, 2, 1); }
+    }
   }
   function drawVslGantry(c, twoWay) {
-    drawBridgeFrame(c);
+    drawVslFrame(c);
     if (twoWay) {
-      // centre pillar on the median barrier; one panel back over the oncoming
-      // lanes, two LED panels over our lanes
-      drawBridgePillar(c, 60, 4, 69);
-      drawSignBack(c, 28, 7, 30, 30);
-      drawVslPanel(c, 64, 7, 100);
-      drawVslPanel(c, 98, 7, 80);
+      // centre pillar on the median barrier; a sign back over the oncoming
+      // lanes (px 16..59) and one LED speed panel over the centre of each of
+      // our three lanes: the median sits at px 63 and our lanes span px
+      // 63..134 on a 5-lane road, so the lane centres are px 75, 98.6 and
+      // 122.2 and the 22 px panels sit at px 64, 88 and 111.
+      drawBridgePillar(c, 59, 26, GANTRY_H - 6);
+      drawSignBack(c, 16, 34, 43, 22);
+      for (const q of [[64, 65], [88, 55], [112, 45]]) { vslPanelClamp(c, q[0], 36, 22); drawVslPanel(c, q[0], 36, q[1], true); }
     } else {
-      // four digital limit panels hang from the truss, one over each lane
-      const limits = [120, 100, 80, 60];
-      for (let i = 0; i < 4; i++) drawVslPanel(c, 12 + i * 32, 7, limits[i]);
+      // one digital limit panel over the centre of each lane, with a gap
+      // between panels so the lattice truss shows through
+      const limits = [70, 65, 60, 55], xs = [18, 47, 77, 106];
+      for (let i = 0; i < 4; i++) { vslPanelClamp(c, xs[i], 30, 26); drawVslPanel(c, xs[i], 30, limits[i], false); }
     }
   }
   // Lane arrow for the guide panels: 9 px tall, pointing up or right.
@@ -2027,51 +2234,59 @@
   // Overhead guide-sign bridge: steel posts, a lattice truss and, on two-way
   // stages, a centre pillar on the median barrier. The guide sign (white
   // border, black and white US Highway shield, bold place name, lane arrow
-  // and distance, exit tab on top) or the yellow warning panel (2-WAY
-  // TRAFFIC, no shield or tab) is 126x34 px (about 3.7:1). Real overhead
-  // signs clear the road by 17 ft (5.2 m) and hang from the truss; at about
-  // 0.15 m per pixel this panel clears it by 33 px (about 5 m), so the posts
-  // and the pillar show below it. On two-way stages (twoWay) the panel covers
-  // our lanes only; the oncoming side shows the clamps and the steel back of
-  // the sign that faces the other way.
+  // and distance, exit tab on top) or the yellow warning panel (2-WAY, no
+  // shield) is 118 x 38 px over all lanes, or 71 x 38 px over our three lanes
+  // on two-way roads. The panel hangs from the low truss (drawBridgeFrame):
+  // its bottom sits at py 60, 36 px clear of the road (4.4 m on a 4-lane
+  // road), so the whole sign stays in the top of the view and its words stay
+  // readable until the car is nearly under it. On two-way stages (twoWay) the
+  // panel covers our lanes only; the oncoming side shows the clamps and the
+  // steel back of the sign that faces the other way.
   function drawGuideGantry(c, o) {
     const two = !!o.twoWay;
     const bg = o.warn ? '#f2c14e' : '#1f5f46', bgHi = o.warn ? '#ffe08a' : '#3f8c6c', bgLo = o.warn ? '#c9942c' : '#164438';
     const ink = o.warn ? '#1a242c' : '#f8f6ec', shadow = o.warn ? null : '#124032';
     drawBridgeFrame(c);
-    if (two) drawBridgePillar(c, 60, 4, 69);
-    // panel: 126x34 wide (about 3.7:1), or 85x34 over our lanes on two-way
-    const px0 = two ? 53 : 12, pw = two ? 85 : 126;
-    if (two) drawSignBack(c, 10, 7, 41, 34);
-    rect(c, px0, 7, pw, 34, '#0e1a14');
-    rect(c, px0 + 1, 8, pw - 2, 32, '#f2f0e4');
-    rect(c, px0 + 3, 10, pw - 6, 28, bg);
-    rect(c, px0 + 3, 10, pw - 6, 2, bgHi); rect(c, px0 + 3, 36, pw - 6, 2, bgLo);
+    if (two) drawBridgePillar(c, 59, 8, GANTRY_H - 6);
+    // Panel: 118 x 38 over all lanes (4-lane and one-direction 5-lane roads),
+    // or 71 x 38 over our three lanes on two-way roads; the oncoming two lanes
+    // see the steel back of the panel. The panel bottom sits at py 60.
+    const px0 = two ? 63 : 16, pw = two ? 71 : 118, py0 = 22, ph = 38;
+    if (two) drawSignBack(c, 16, py0, 46, ph);
+    rect(c, px0, py0, pw, ph, '#0e1a14');
+    rect(c, px0 + 1, py0 + 1, pw - 2, ph - 2, '#f2f0e4');
+    rect(c, px0 + 3, py0 + 3, pw - 6, ph - 6, bg);
+    rect(c, px0 + 3, py0 + 3, pw - 6, 2, bgHi); rect(c, px0 + 3, py0 + ph - 5, pw - 6, 2, bgLo);
     const shield = o.shield && !o.warn;
-    const shX = two ? 70 : 30;
-    if (shield) drawHighwayShield(c, shX, 12, 24, 24, o.shield);
+    const shX = px0 + (two ? 14 : 15);
+    if (shield) drawHighwayShield(c, shX, py0 + 3, 22, 22, o.shield);
     // Title area: the free space beside the shield inside the green panel.
     // Every word is fitted to that space, so no legend can leave the sign.
-    const panelL = px0 + 3, panelR = px0 + pw - 3;
-    const tL = shield ? shX + 15 : panelL;
+    const panelL = px0 + 5, panelR = px0 + pw - 5;
+    const tL = shield ? shX + 13 : panelL;
     const cx = Math.round((tL + panelR) / 2), maxTW = panelR - tL;
+    // Big titles use the 14 px (2x) font when the panel is wide enough
+    // (single-line, no shield beside it): SUNSET, PARADOX, STORM, 2-WAY ...
+    // White words on green at 14 px read clearly from the far end of the
+    // approach. Everything else uses the 7 px font, fitted to the space left.
     const bigOk = o.big && !(two && shield);
-    fitText(c, o.title, cx, 19, maxTW, ink, 'center', shadow ? { shadow: shadow, shadowX: 1, shadowY: 1, maxH: bigOk ? 14 : 7 } : { maxH: bigOk ? 14 : 7 });
+    fitText(c, o.title, cx, py0 + 10, maxTW, ink, 'center', shadow ? { shadow: shadow, shadowX: 1, shadowY: 1, maxH: bigOk ? 14 : 7 } : { maxH: bigOk ? 14 : 7 });
     if (o.arrow || o.note) {
       const aw = o.arrow ? 11 : 0, gap = (o.arrow && o.note) ? 4 : 0, nw = o.note ? microWidth(o.note, 1) : 0;
       const total = aw + gap + nw;
       const x0 = Math.round(clamp(cx - total / 2, tL, Math.max(tL, panelR - total)));
-      if (o.arrow) gantryArrow(c, x0, 27, o.arrow, ink);
-      if (o.note) microText(c, o.note, x0 + aw + gap, 29, 1, ink, 'left', shadow);
+      if (o.arrow) gantryArrow(c, x0, py0 + 22, o.arrow, ink);
+      if (o.note) microText(c, o.note, x0 + aw + gap, py0 + 25, 1, ink, 'left', shadow);
     }
     if (o.tab) {
+      // Exit tab attached to the top of the panel (over the truss behind it).
       const tx = px0 + pw - 46;
-      rect(c, tx, 0, 44, 15, '#0e1a14'); rect(c, tx + 1, 1, 42, 13, '#f2f0e4'); rect(c, tx + 2, 2, 40, 11, bg);
-      rect(c, tx + 2, 2, 40, 1, bgHi); rect(c, tx + 2, 12, 40, 1, bgLo);
-      microText(c, o.tab, tx + 22, 5, 1, ink, 'center');
+      rect(c, tx, py0 - 11, 44, 12, '#0e1a14'); rect(c, tx + 1, py0 - 10, 42, 10, '#f2f0e4'); rect(c, tx + 2, py0 - 9, 40, 8, bg);
+      rect(c, tx + 2, py0 - 9, 40, 1, bgHi); rect(c, tx + 2, py0 - 2, 40, 1, bgLo);
+      microText(c, o.tab, tx + 22, py0 - 6, 1, ink, 'center');
     }
   }
-  // Guide gantries for every stage, sized to fit the 150x74 sign bridge. The
+  // Guide gantries for every stage, sized to fit the 150x96 sign bridge. The
   // twoWay entries (CORAL BAY 19, SKYWAY 19) show the sign back over the
   // oncoming lanes; their W twins are the full-width signs for the same
   // stages once the oncoming lanes end. Every guide sign carries the shield.
@@ -2277,6 +2492,13 @@
     sprite('lampCool', 12, 50, c => drawLamp(c, '#6c7b85', '#f4edcf', '#ffffff', '#202b35'));
     sprite('lampSodium', 12, 50, c => drawLamp(c, '#7d8588', '#ffd27a', '#fff0c2', '#242c32'));
     sprite('lampWarm', 12, 50, c => drawLamp(c, '#7d8588', '#ffc86a', '#fff0c2', '#2e2622'));
+    // Mirrored lamps for the right shoulder: the arm reaches over the road
+    // from the left shoulder, so a lamp on the right shoulder uses this copy.
+    for (const lk of ['lampCool', 'lampSodium', 'lampWarm']) {
+      const s0 = SPR[lk], m = mk(s0.w, s0.h);
+      m[1].translate(s0.w, 0); m[1].scale(-1, 1); m[1].drawImage(s0.canvas, 0, 0);
+      putSprite(lk + 'R', m[0]);
+    }
     sprite('pylonSteel', 20, 60, c => drawPylon(c, { style: 'lattice', base: '#58656e', hi: '#a8b2b6', mast: '#40505c', dark: '#1e2b36', band: '#c9583c', lamp: '#e85840' }));
     sprite('pylonConcrete', 20, 60, c => drawPylon(c, { style: 'stack', base: '#6b7578', hi: '#bcc0ba', mast: '#8a918c', dark: '#303b42', band: '#b34a36', lamp: '#f0c050' }));
     sprite('pylonStriped', 20, 60, c => drawPylon(c, { style: 'tower', base: '#5c6972', hi: '#aeb8ba', mast: '#6f7d86', dark: '#1f2c36', band: '#d9c9a5', lamp: '#e85840' }));
@@ -2298,6 +2520,145 @@
       rect(c, 5, 50, 34, 4, '#55636d'); rect(c, 5, 50, 34, 1, '#a9b5bb');
     });
 
+    // Bridge gateway: two suspension towers joined by a sagging main cable and
+    // a green SKY BRIDGE sign. The middle stays clear, so the bridge deck and
+    // its climb show through the gateway on the approach.
+    sprite('bridgePortal', 220, 120, c => {
+      for (const side of [-1, 1]) {
+        const x0 = side < 0 ? 10 : 184;
+        poly(c, x0 + 4, 4, x0 + 22, 4, x0 + 26, 120, x0, 120, '#6b7784');
+        poly(c, x0 + 4, 4, x0 + 9, 4, x0 + 6, 120, x0, 120, '#a9b5bd');
+        poly(c, x0 + 19, 4, x0 + 22, 4, x0 + 26, 120, x0 + 21, 120, '#3d4853');
+        for (let y = 42; y < 112; y += 24) { poly(c, x0 + 4, y, x0 + 22, y + 12, x0 + 22, y + 15, x0 + 4, y + 3, '#3d4853'); }
+        rect(c, x0, 34, 26, 4, '#4a5661'); rect(c, x0, 34, 26, 1, '#c2ccd2');
+        rect(c, x0 + 1, 78, 24, 4, '#4a5661'); rect(c, x0 + 1, 78, 24, 1, '#c2ccd2');
+        rect(c, x0 + 7, 0, 12, 8, '#1c242c'); rect(c, x0 + 9, 1, 8, 6, '#b34a36'); rect(c, x0 + 10, 2, 6, 2, '#ffd8a0');
+        rect(c, x0 - 2, 112, 30, 8, '#39424c'); rect(c, x0 - 2, 112, 30, 2, '#7d8a94');
+      }
+      const cableY = x => { const t = Math.abs(x - 110) / 86; return 10 + Math.round(30 * t * t); };
+      for (let x = 26; x <= 194; x++) {
+        const y = cableY(x) + 6;
+        rect(c, x, y, 1, 2, '#c9d3d8'); rect(c, x, y + 2, 1, 1, '#4e5b67');
+      }
+      for (const x of [46, 68, 90, 130, 152, 174]) {
+        const y0 = cableY(x) + 8;
+        rect(c, x, y0, 1, 64 - y0, '#7f8d98');
+      }
+      rect(c, 34, 62, 152, 5, '#55636d'); rect(c, 34, 62, 152, 1, '#b7c2c8'); rect(c, 34, 66, 152, 1, '#28333d');
+      rect(c, 56, 24, 108, 38, '#10161c'); rect(c, 57, 25, 106, 36, '#f2f0e4'); rect(c, 59, 27, 102, 32, '#1f654a');
+      rect(c, 59, 27, 102, 2, '#3f8c6c'); rect(c, 59, 57, 102, 2, '#164438');
+      microText(c, 'SKY BRIDGE', 110, 32, 2, '#fff6dc', 'center', '#124032');
+      rect(c, 69, 45, 82, 1, '#3f8c6c');
+      microText(c, 'BRIDGE AHEAD', 110, 48, 1, '#ffe08a', 'center');
+    });
+
+    // Tunnel portal: a rock face with a concrete arch ring. The entry portal
+    // has a dark inset mouth with receding lights so it reads as a tunnel from
+    // far up the road; the exit portal has a punched-out mouth, so daylight and
+    // the open road behind show through it. The sign plate and amber lamps sit
+    // above the arch.
+    const drawTunnelFacade = (c, clearMouth, label) => {
+      const rock = '#343b4a', rockHi = '#56627a';
+      poly(c, 0, 112, 0, 64, 14, 44, 34, 48, 48, 24, 72, 10, 98, 14, 112, 4, 146, 4, 162, 16, 188, 12, 214, 34, 228, 44, 240, 64, 240, 112, rock);
+      poly(c, 0, 64, 14, 44, 34, 48, 48, 24, 72, 10, 98, 14, 94, 22, 72, 19, 51, 33, 37, 55, 15, 55, 3, 74, rockHi);
+      poly(c, 240, 64, 228, 44, 214, 34, 188, 12, 162, 16, 146, 4, 150, 12, 178, 22, 200, 36, 222, 52, 236, 76, rockHi);
+      poly(c, 0, 112, 0, 82, 24, 70, 42, 78, 56, 96, 58, 112, '#262d3a');
+      poly(c, 240, 112, 240, 82, 216, 70, 198, 78, 184, 96, 182, 112, '#262d3a');
+      for (const q of [[14, 44, 20, 5], [48, 24, 24, 5], [72, 10, 26, 4], [112, 4, 36, 4], [162, 16, 24, 4], [214, 34, 18, 5]]) rect(c, q[0], q[1], q[2], q[3], rockHi);
+      // rock cracks and strata
+      for (const l of [[20, 76, 34, 92], [210, 70, 198, 90], [224, 62, 214, 78], [6, 90, 20, 104], [178, 28, 190, 40], [58, 34, 66, 44]]) rect(c, l[0], l[1], 2, Math.max(2, l[3] - l[1]), '#232a36');
+      // concrete retaining wall
+      rect(c, 26, 46, 188, 66, '#4a5262'); rect(c, 26, 46, 188, 3, '#7a8495'); rect(c, 26, 106, 188, 6, '#333b49');
+      const archHalf = y => {
+        if (y >= 84) return 74;
+        if (y < 52) return 0;
+        const t = (84 - y) / 32;
+        return 74 * Math.sqrt(Math.max(0, 1 - t * t));
+      };
+      // arched concrete ring around the mouth
+      for (let y = 44; y < 112; y++) {
+        const inner = archHalf(y);
+        const outer = y < 52 ? 16 : Math.min(84, inner + 10);
+        rect(c, 120 - outer, y, outer * 2, 1, ((y >> 2) & 1) ? '#928c7c' : '#a39c8a');
+        rect(c, 120 - outer, y, 1, 1, '#d6cfbc'); rect(c, 120 + outer - 1, y, 1, 1, '#6e685c');
+      }
+      if (clearMouth) {
+        // exit portal: punch the arched mouth so the open road shows through
+        c.save(); c.globalCompositeOperation = 'destination-out';
+        for (let y = 52; y < 112; y++) {
+          const half = Math.floor(archHalf(y));
+          if (half > 0) c.fillRect(120 - half, y, half * 2 + 1, 1);
+        }
+        c.restore();
+        // dark inner lip
+        for (let y = 52; y < 112; y++) {
+          const half = Math.floor(archHalf(y));
+          if (half < 1) continue;
+          rect(c, 120 - half - 2, y, 2, 1, '#1c222c'); rect(c, 120 + half + 1, y, 2, 1, '#1c222c');
+        }
+      } else {
+        // entry portal: a dark inset mouth with a simple receding tube and lights
+        for (let y = 52; y < 112; y++) {
+          const half = Math.floor(archHalf(y));
+          if (half <= 0) continue;
+          rect(c, 120 - half, y, half * 2 + 1, 1, y < 68 ? '#05080e' : y < 88 ? '#0a101a' : '#0f1724');
+        }
+        poly(c, 62, 112, 178, 112, 131, 92, 109, 92, '#232d3e');
+        poly(c, 50, 80, 62, 112, 109, 92, 104, 84, '#162030');
+        poly(c, 190, 80, 178, 112, 131, 92, 136, 84, '#162030');
+        poly(c, 74, 70, 166, 70, 133, 86, 107, 86, '#0a1019');
+        poly(c, 96, 74, 104, 74, 116, 84, 111, 84, '#8fdcff');
+        poly(c, 136, 74, 144, 74, 129, 84, 124, 84, '#8fdcff');
+        rect(c, 117, 87, 6, 2, '#dff6ff');
+        rect(c, 114, 96, 2, 4, '#a9b6c6'); rect(c, 119, 102, 3, 5, '#a9b6c6');
+        rect(c, 125, 96, 2, 4, '#78889c'); rect(c, 121, 102, 2, 5, '#78889c');
+        // dark inner lip
+        for (let y = 52; y < 112; y++) {
+          const half = Math.floor(archHalf(y));
+          if (half < 1) continue;
+          rect(c, 120 - half - 2, y, 2, 1, '#1c222c'); rect(c, 120 + half + 1, y, 2, 1, '#1c222c');
+        }
+      }
+      // hazard chevrons on the abutments
+      for (const sd of [-1, 1]) {
+        for (let y = 74; y < 110; y += 8) {
+          const col = (((y - 74) / 8) & 1) ? '#1c222c' : '#f2c14e';
+          rect(c, sd < 0 ? 32 : 200, y, 8, 8, col);
+        }
+      }
+      // sign plate and amber beacon lamps
+      rect(c, 64, 12, 112, 28, '#10161c'); rect(c, 65, 13, 110, 26, '#1f654a'); rect(c, 65, 13, 110, 2, '#3f8c6c'); rect(c, 65, 37, 110, 2, '#164438');
+      fitText(c, label, 120, 27, 102, '#fff6dc', 'center', { shadow: '#124032', shadowX: 1, shadowY: 1, maxH: 14 });
+      rect(c, 30, 53, 5, 5, '#ffd27a'); rect(c, 205, 53, 5, 5, '#ffd27a');
+      rect(c, 31, 54, 3, 2, '#fff4c8'); rect(c, 206, 54, 3, 2, '#fff4c8');
+    };
+    sprite('tunnelPortal', 240, 112, c => drawTunnelFacade(c, false, 'TUNNEL'));
+    sprite('tunnelPortalExit', 240, 112, c => drawTunnelFacade(c, true, 'EXIT'));
+
+    // Tunnel clearance sign bridge, in the game's steel guide-gantry style:
+    // a green TUNNEL panel with a yellow clearance plate under the truss.
+    // 150 x 83 px, the road spans px 16..134, so it fits the road like the
+    // other sign bridges.
+    sprite('tunnelGantry', 150, 83, c => {
+      drawBridgeFrame(c);
+      rect(c, 26, 22, 98, 38, '#10161c'); rect(c, 27, 23, 96, 36, '#f2ead2'); rect(c, 29, 25, 92, 32, '#1f654a');
+      rect(c, 29, 25, 92, 2, '#3f8c6c'); rect(c, 29, 55, 92, 2, '#164438');
+      rect(c, 31, 27, 2, 2, '#f8f6ec'); rect(c, 117, 27, 2, 2, '#f8f6ec');
+      drawText(c, 'TUNNEL', 75, 25, 2, '#f8f6ec', 'center', { shadow: '#124032', shadowX: 1, shadowY: 1 });
+      rect(c, 36, 41, 78, 14, '#10161c'); rect(c, 37, 42, 76, 12, '#f2c14e'); rect(c, 37, 42, 76, 1, '#ffe8a0'); rect(c, 37, 52, 76, 2, '#c9942c');
+      microText(c, 'CLEARANCE 4.2 M', 75, 46, 1, '#1a2630', 'center');
+    });
+
+    // Bridge approach kit: red and white striped abutment blocks with amber
+    // beacons at the deck ends.
+    sprite('bridgeAbutment', 24, 36, c => {
+      rect(c, 6, 0, 12, 9, '#20262c'); rect(c, 7, 1, 10, 7, '#b34a36'); rect(c, 8, 2, 8, 4, '#ffb24a'); rect(c, 10, 3, 4, 2, '#fff4c8');
+      rect(c, 1, 8, 22, 28, '#141a20');
+      for (let k = 0; k < 5; k++) rect(c, 2 + k * 4, 9, 4, 18, k % 2 === 0 ? '#e9e4d6' : '#c8482e');
+      rect(c, 0, 27, 24, 9, '#2a3038');
+      for (let k = 0; k < 6; k++) rect(c, k * 4, 28, 2, 6, k % 2 === 0 ? '#f2c14e' : '#2a3038');
+    });
+
     sprite('tree', 36, 52, c => drawTree(c, '#1f4a32', '#2f6a42', '#5a9552', '#5a4630', '#3e3022'));
     sprite('treeLight', 36, 52, c => drawTree(c, '#3f6a3a', '#5c8a48', '#93b560', '#6a5238', '#4a3826'));
     sprite('treeDark', 36, 52, c => drawTree(c, '#173a33', '#235244', '#3f7560', '#4a3e32', '#322a22'));
@@ -2308,6 +2669,11 @@
     const bb = [
       { key: 'billTOKYO', line1: 'CORAL BAY', line2: 'NEXT EXIT', bg1: '#1e4f78', bg2: '#173a58', ink: '#f4ecd4', accent: '#f0b24a', motif: 'road' },
       { key: 'billINTERSTATE', line1: 'FREEWAY', line2: '19 NORTH', bg1: '#1d5a4c', bg2: '#164438', ink: '#f4ecd4', accent: '#ffd27a', motif: 'arrow' },
+      { key: 'billFwyS', line1: 'FREEWAY', line2: '19 SOUTH', bg1: '#1f4e7a', bg2: '#163a5c', ink: '#f4ecd4', accent: '#ffd27a', motif: 'road' },
+      { key: 'billFwyE', line1: 'FREEWAY', line2: '19 EAST', bg1: '#8a4a22', bg2: '#6a3618', ink: '#fff2d4', accent: '#ffd36a', motif: 'arrow' },
+      { key: 'billFwyW', line1: 'FREEWAY', line2: '19 WEST', bg1: '#5a3a72', bg2: '#402a58', ink: '#f6ecd8', accent: '#ffcf6a', motif: 'sun' },
+      { key: 'billFwyExit', line1: 'FREEWAY', line2: 'EXIT 19', bg1: '#1d5a4c', bg2: '#164438', ink: '#f4ecd4', accent: '#ffd27a', motif: 'stripes' },
+      { key: 'billFwyNext', line1: 'FREEWAY', line2: 'NEXT EXIT', bg1: '#2a5a7e', bg2: '#1c405c', ink: '#f4fbff', accent: '#ffd27a', motif: 'arrow' },
       { key: 'billSERVICE', line1: 'REST AREA', line2: '2 MILES', bg1: '#b34a32', bg2: '#8e3628', ink: '#fff2d4', accent: '#ffd36a', motif: 'stripes' },
       { key: 'billLIMIT', line1: 'SPEED 65', line2: 'STATE LAW', bg1: '#c9a23c', bg2: '#a37a28', ink: '#17222e', accent: '#f8f0d8', motif: 'road' },
       { key: 'billCOAST', line1: 'SUNSET', line2: 'COAST HWY', bg1: '#2b7788', bg2: '#1f5a6e', ink: '#fff2d4', accent: '#ffc86a', motif: 'sun' },
@@ -2327,21 +2693,18 @@
       { key: 'archCheckpoint', label: 'CHECKPT', sub: 'TIME EXTEND', bg: '#123a5a', hi: '#1c507a', edge: '#f2ead2', ink: '#fff6dc', subCol: '#9fe08a', lamp: '#7ee08a' },
       { key: 'archTunnel', label: 'TUNNEL', sub: 'SECRET ROAD', bg: '#232734', hi: '#343a4c', edge: '#e8e2d2', ink: '#fff4dc', subCol: '#ffcf6a', lamp: '#ffb84a' },
     ];
-    arches.forEach(a => sprite(a.key, 120, 58, c => drawArch(c, a)));
+    arches.forEach(a => sprite(a.key, 120, 65, c => drawArch(c, a)));
     // Overhead guide-sign bridges over the freeway (one or two per stage).
-    GUIDE_GANTRIES.forEach(g => sprite(g.key, 150, 74, c => drawGuideGantry(c, g)));
+    GUIDE_GANTRIES.forEach(g => sprite(g.key, GANTRY_W, GANTRY_H, c => drawGuideGantry(c, g)));
     // Digital variable speed limit bridges for the freeway stages.
-    sprite('gantryVsl', 150, 74, c => drawVslGantry(c, false));
-    sprite('gantryVslT', 150, 74, c => drawVslGantry(c, true));
+    sprite('gantryVsl', GANTRY_W, GANTRY_H, c => drawVslGantry(c, false));
+    sprite('gantryVslT', GANTRY_W, GANTRY_H, c => drawVslGantry(c, true));
     sprite('arrowL', 28, 40, c => drawArrow(c, -1));
     sprite('arrowR', 28, 40, c => drawArrow(c, 1));
 
-    // Interchange sprites: merge sign, cloverleaf loops and DDI slip ramps.
+    // Merge sign board. The cloverleaf and DDI ramps are painted as ground
+    // slip roads by drawSegment, not sprites.
     sprite('billMERGE', 64, 58, c => drawBillboard(c, { key: 'billMERGE', line1: 'MERGE', line2: 'FREEWAY', bg1: '#1f654a', bg2: '#164438', ink: '#f4ecd4', accent: '#ffd27a', motif: 'arrow' }));
-    const loop = makeLoopRamp();
-    putSprite('loopRampR', loop); putSprite('loopRampL', heroMirror(loop));
-    const ddi = makeDDIRamp();
-    putSprite('ddiRampR', ddi); putSprite('ddiRampL', heroMirror(ddi));
     putSprite('goreSignL', makeGoreSign(-1)); putSprite('goreSignR', makeGoreSign(1));
 
     // Median lamp posts and signs for two-way stages.
@@ -2417,7 +2780,273 @@
       for (let k = 0; k < 2; k++) { rect(c, 7, 4 + k * 3, 2, 1, '#fff2a0'); rect(c, 6, 5 + k * 3, 2, 1, '#ffd24a'); rect(c, 5, 6 + k * 3, 2, 1, '#ffe07a'); }
       rect(c, 0, 13, 14, 2, '#101c38'); rect(c, 1, 13, 12, 1, '#ffd24a');
     });
+
+    // ---------------- time travel cards and gates ----------------
+    // A time card is a tall arcade card that floats over a lane, lit by a beam
+    // from the road. PAST (amber), FUTURE (teal / red) and NOW (gold) each have
+    // their own icon and colours, so the choice reads from far away.
+    sprite('timeGlow', 56, 16, c => {
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -26; dx <= 26; dx++) {
+        const d = (dx * dx) / 676 + (dy * dy) / 49;
+        if (d > 0.66 && d <= 1) rect(c, 28 + dx, 8 + dy, 1, 1, ((dx + dy) & 1) ? '#fff2c0' : '#ffc85a');
+      }
+      for (let dx = -8; dx <= 8; dx += 4) rect(c, 28 + dx, 8, 2, 1, '#fffbe8');
+    });
+    sprite('timeBeam', 12, 84, c => {
+      for (let y = 0; y < 84; y++) {
+        const t = y / 83, a = t < 0.5 ? 0.30 + t * 1.1 : 0.88 - (t - 0.5) * 0.3;
+        c.fillStyle = 'rgba(255,236,170,' + a.toFixed(2) + ')'; c.fillRect(4, y, 4, 1);
+      }
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(5, 4, 2, 78);
+      for (let y = 8; y < 78; y += 10) rect(c, 3, y, 6, 1, 'rgba(255,250,220,0.95)');
+      rect(c, 1, 80, 10, 2, '#fff0c0'); rect(c, 3, 82, 6, 2, '#ffd36a');
+    });
+    function drawTimeCard(c, kind) {
+      const P = kind === 'past' ? { fr: '#ffb46a', hi: '#fff0c8', mid: '#b8602a', bg: '#3a1c10', ink: '#ffe9c0', a: '#ffb46a', b: '#b8602a' }
+        : kind === 'present' ? { fr: '#ffd36a', hi: '#fffbe0', mid: '#b88a2a', bg: '#2e2610', ink: '#fff6d8', a: '#ffd36a', b: '#8a6a1e' }
+        : { fr: '#7fe8d8', hi: '#f0fffc', mid: '#2a8a9a', bg: '#10202a', ink: '#e8fffa', a: '#7fe8d8', b: '#ff6a6a' };
+      rect(c, 0, 0, 32, 48, 'rgba(4,8,14,0.72)');
+      rect(c, 1, 1, 30, 46, P.mid); rect(c, 2, 2, 28, 44, P.fr); rect(c, 3, 3, 26, 42, P.bg);
+      rect(c, 3, 3, 26, 1, P.hi); rect(c, 3, 3, 1, 42, P.hi); rect(c, 28, 4, 1, 41, P.mid); rect(c, 4, 44, 25, 1, P.mid);
+      rect(c, 2, 2, 2, 2, P.hi); rect(c, 28, 2, 2, 2, P.hi); rect(c, 2, 44, 2, 2, P.hi); rect(c, 28, 44, 2, 2, P.hi);
+      const label = kind === 'past' ? 'PAST' : kind === 'present' ? 'NOW' : 'FUTURE';
+      rect(c, 4, 4, 24, 7, P.mid); microText(c, label, 16, 5, 1, P.hi, 'center');
+      if (kind === 'past') {
+        // hourglass: two glass bulbs with falling sand
+        rect(c, 9, 14, 14, 2, P.fr); rect(c, 9, 31, 14, 2, P.fr);
+        for (let k = 0; k < 8; k++) { const w = 12 - k * 1.5 | 0; rect(c, 16 - (w >> 1), 16 + k, w, 1, k < 3 ? P.hi : P.fr); }
+        for (let k = 0; k < 7; k++) { const w = 3 + k * 1.5 | 0; rect(c, 16 - (w >> 1), 24 + k, w, 1, P.hi); }
+        rect(c, 15, 23, 2, 3, P.hi); rect(c, 13, 30, 6, 1, P.hi);
+      } else if (kind === 'present') {
+        // sun over the home era
+        disc(c, 16, 22, 6, P.hi); disc(c, 16, 22, 3, P.fr);
+        for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; rect(c, Math.round(16 + Math.cos(t) * 9) - 1, Math.round(22 + Math.sin(t) * 9) - 1, 2, 2, P.fr); }
+        rect(c, 8, 32, 16, 1, P.hi);
+      } else {
+        // lightning bolt: the future forks to GOOD (teal) or BAD (red)
+        rect(c, 17, 13, 6, 2, P.hi); rect(c, 15, 15, 6, 2, P.hi); rect(c, 13, 17, 6, 2, P.hi);
+        rect(c, 17, 21, 8, 4, P.fr); rect(c, 13, 19, 4, 4, P.fr);
+        rect(c, 13, 25, 6, 2, P.hi); rect(c, 11, 27, 6, 2, P.hi); rect(c, 9, 29, 6, 2, P.hi);
+        rect(c, 5, 33, 11, 2, P.a); rect(c, 17, 33, 10, 2, P.b);
+      }
+      // bottom era lamps: PAST, NOW, FUTURE
+      rect(c, 5, 39, 6, 3, kind === 'past' ? P.hi : '#5a3a28');
+      rect(c, 13, 39, 6, 3, kind === 'present' ? P.hi : '#5a4a20');
+      rect(c, 21, 39, 6, 3, kind === 'future' ? P.hi : '#1e4a52');
+    }
+    sprite('timeCardPast', 32, 48, c => drawTimeCard(c, 'past'));
+    sprite('timeCardFuture', 32, 48, c => drawTimeCard(c, 'future'));
+    sprite('timeCardNow', 32, 48, c => drawTimeCard(c, 'present'));
+    // Overhead cantilever sign for the time-toll median lane: 180 x 100 px,
+    // ONE steel post on the left verge on a concrete barrier foot, a lattice
+    // arm and a 62 x 44 panel centred over the median lane only (px 101..163,
+    // centre 132). The post sits at the road edge (px 8) and 0.14 world units
+    // (about 0.9 m) outside the edge line. The panel bottom at py 72 leaves
+    // 28 px above the road: the same height over the road as the overpasses
+    // and the guide bridges, so the panel hangs low in the windscreen. The
+    // panel is about one lane wide, so it addresses the toll lane and no
+    // other lane. The caller sets the world width from the post and panel
+    // pixel positions (see initTimeGates); the sprite centre is 90 px from
+    // the left edge.
+    sprite('signHovCant', 180, 100, c => {
+      // post, stiffener bands and concrete barrier foot
+      rect(c, 3, 12, 10, 76, '#3c4a55'); rect(c, 4, 12, 2, 76, '#96a4b0'); rect(c, 11, 12, 2, 76, '#25323c');
+      for (let y = 36; y < 84; y += 20) rect(c, 3, y, 10, 2, '#2c3a44');
+      rect(c, 1, 90, 16, 10, '#b3ac99'); rect(c, 1, 90, 16, 2, '#e4dece'); rect(c, 12, 92, 5, 8, '#8a8474');
+      rect(c, 7, 4, 4, 8, '#4a5862');
+      // HOV diamond plaque on the post
+      rect(c, 6, 62, 4, 1, '#ffd34a'); rect(c, 5, 63, 6, 7, '#ffd34a'); rect(c, 6, 70, 4, 1, '#ffd34a'); rect(c, 7, 65, 2, 4, '#2a2410');
+      // lattice arm out over the median lane and two hangers to the panel
+      rect(c, 8, 12, 166, 4, '#6f7c85'); rect(c, 8, 12, 166, 1, '#c8d2d8'); rect(c, 8, 15, 166, 1, '#26333e');
+      rect(c, 8, 22, 166, 4, '#6f7c85'); rect(c, 8, 22, 166, 1, '#c8d2d8'); rect(c, 8, 25, 166, 1, '#26333e');
+      for (let x = 20; x < 170; x += 14) {
+        rect(c, x, 16, 1, 6, '#56636d');
+        for (let k = 0; k < 5; k++) { rect(c, x + 1 + k, 16 + k, 2, 1, '#56636d'); rect(c, x + 11 - k, 16 + k, 2, 1, '#56636d'); }
+      }
+      rect(c, 108, 26, 3, 4, '#3c4a55'); rect(c, 153, 26, 3, 4, '#3c4a55');
+      // panel over the median lane (px 101..163, centre 132)
+      rect(c, 101, 28, 62, 44, '#12102e'); rect(c, 102, 29, 60, 42, '#2c2a6e');
+      rect(c, 102, 29, 60, 1, '#5a58b8'); rect(c, 102, 70, 60, 1, '#1c1a4a'); rect(c, 102, 29, 1, 42, '#4a48a0'); rect(c, 161, 29, 1, 42, '#1c1a4a');
+      microText(c, 'TIME TOLL', 132, 33, 1, '#7fe8d8', 'center');
+      microText(c, 'HOV 2+', 132, 41, 2, '#fff4d8', 'center', '#12102e');
+      // lane-use arrow pointing down at the toll lane, with a LANE label
+      rect(c, 128, 53, 8, 2, '#ffe08a'); rect(c, 129, 55, 6, 2, '#ffe08a'); rect(c, 130, 57, 4, 3, '#ffe08a');
+      microText(c, 'LANE', 132, 63, 1, '#ffe08a', 'center');
+    });
+    // Mile marker on the barrier beside a time-toll lane: a small green plate
+    // on a short post, numbered from where it stands on the stage.
+    function drawMileMarker(c, num) {
+      rect(c, 8, 15, 3, 13, '#3a4650'); rect(c, 9, 15, 1, 13, '#8a98a4'); rect(c, 6, 26, 7, 2, '#2a343c');
+      rect(c, 0, 0, 18, 16, '#f2f0e2'); rect(c, 1, 1, 16, 14, '#1f6a3c'); rect(c, 1, 1, 16, 1, '#3a9a62'); rect(c, 1, 14, 16, 1, '#134a28');
+      microText(c, 'MILE', 9, 3, 1, '#f4ffe8', 'center');
+      microText(c, num, 9, 9, 1, '#fffbe8', 'center', '#0c3a1e');
+    }
+    for (let n = 1; n <= 99; n++) sprite('mile' + n, 18, 28, c => drawMileMarker(c, String(n)));
+    // Green guide signs for the fictional edge ramps. On-ramps share one
+    // advance sign. Exits take a named roadside advance sign (xsign) and a
+    // named overhead direction gantry (xgate) per stage and exit number,
+    // built on demand by Art.exitSigns when the ramps are rolled.
+    sprite('signOnRamp', 84, 64, c => drawOnRampSign(c));
+    Art.exitSigns = function (stageIdx, list) {
+      for (const e of list || []) {
+        const k1 = 'xsign' + stageIdx + '_' + e.n;
+        if (!SPR[k1]) sprite(k1, 84, 64, c => drawExitSign(c, e));
+        const k2 = 'xgate' + stageIdx + '_' + e.n;
+        if (!SPR[k2]) sprite(k2, GANTRY_W, GANTRY_H, c => drawExitGantry(c, e));
+      }
+    };
+    sprite('signLaneOpen', 64, 58, c => drawBillboard(c, { key: 'signLaneOpen', line1: 'EXTRA LANE', line2: 'AHEAD - PASS', bg1: '#1f5a46', bg2: '#154034', ink: '#f0fff6', accent: '#9fe8a0', motif: 'road' }));
+    sprite('signLaneEnd', 64, 58, c => drawBillboard(c, { key: 'signLaneEnd', line1: 'LANE ENDS', line2: 'MERGE BACK', bg1: '#6a4a16', bg2: '#4a340f', ink: '#fff8e0', accent: '#ffd36a', motif: 'stripes' }));
+    sprite('signXing', 64, 58, c => drawBillboard(c, { key: 'signXing', line1: 'SIGNAL', line2: 'CROSS STREET', bg1: '#5a1c22', bg2: '#3e1218', ink: '#fff2ec', accent: '#ffb46a', motif: 'checker' }));
+    // Time-toll reader gantry: the same 150 x 96 bridge frame as the guide
+    // gantries, with posts on both verges (the road spans px 16..134), reader
+    // units on the truss, and a lit board centred over the median lane (px 75).
+    // The board is 50 x 36 px and its bottom sits at py 60: 36 px clear, the
+    // same as the guide panels. A short header and a bold label of at least
+    // 7 px keep both lines readable on the approach: "TIME TOLL / TO PAST",
+    // "TIME TOLL / PRESENT", "FUTURE / GOOD", "FUTURE / BAD".
+    function drawTollGantry(c, o) {
+      drawBridgeFrame(c);
+      // transponder reader units on the truss, either side of the board
+      for (const px of [38, 112]) {
+        rect(c, px - 4, 21, 8, 5, '#26333e'); rect(c, px - 3, 22, 6, 1, o.glow); rect(c, px - 1, 20, 2, 7, '#4a5862');
+      }
+      const bx = 50, bw = 50, by = 24, bh = 36;
+      rect(c, bx + 8, 22, 2, 2, '#3c4a55'); rect(c, bx + bw - 10, 22, 2, 2, '#3c4a55');
+      rect(c, bx, by, bw, bh, o.dark); rect(c, bx + 1, by + 1, bw - 2, bh - 2, o.body);
+      rect(c, bx + 1, by + 1, bw - 2, 1, o.hi); rect(c, bx + 1, by + bh - 4, bw - 2, 2, o.dark);
+      rect(c, bx + 1, by + 1, 1, bh - 2, o.hi); rect(c, bx + bw - 2, by + 1, 1, bh - 2, o.dark);
+      // HOV diamonds flank the header: a 5 px diamond at each top corner,
+      // clear of the centred header text.
+      for (const dx of [bx + 5, bx + bw - 5]) { rect(c, dx - 1, by + 3, 3, 1, o.ring); rect(c, dx - 2, by + 4, 5, 3, o.ring); rect(c, dx - 1, by + 7, 3, 1, o.ring); rect(c, dx, by + 4, 1, 3, o.dark); }
+      microText(c, o.top, 75, by + 4, 1, o.ring, 'center');
+      fitText(c, o.label, 75, by + 17, bw - 6, o.ink, 'center', { shadow: o.dark, shadowX: 1, shadowY: 1, maxH: 10 });
+      // lit reader lamp bar at the foot of the board
+      rect(c, bx + 9, by + 26, bw - 18, 4, o.dark); rect(c, bx + 10, by + 27, bw - 20, 2, o.ring);
+      for (let k = 0; k < 6; k++) rect(c, bx + 12 + k * 5, by + 27, 2, 2, o.glow);
+    }
+    const TG_PAL = [
+      ['gatePast', { body: '#8a4e24', hi: '#ffd6a8', dark: '#2e160c', ring: '#ffb46a', glow: '#ffe6b8', ink: '#fff6e2', top: 'TIME TOLL', label: 'TO PAST' }],
+      ['gateNow', { body: '#8a6c1c', hi: '#fff0b0', dark: '#2e2408', ring: '#ffd36a', glow: '#fff6d0', ink: '#fffbe8', top: 'TIME TOLL', label: 'PRESENT' }],
+      ['gateGood', { body: '#1e7a84', hi: '#c8fff4', dark: '#08222a', ring: '#7fe8d8', glow: '#e0fff8', ink: '#f4fffc', top: 'FUTURE', label: 'GOOD' }],
+      ['gateBad', { body: '#8a2828', hi: '#ffc4ac', dark: '#2a0a0c', ring: '#ff6a6a', glow: '#ffd0c0', ink: '#fff0e8', top: 'FUTURE', label: 'BAD' }]
+    ];
+    TG_PAL.forEach(q => sprite(q[0], GANTRY_W, GANTRY_H, c => drawTollGantry(c, q[1])));
+
+    // Cross-street traffic signal: pole and three-lamp head, one lamp lit.
+    function drawSignal(c, lit) {
+      rect(c, 6, 26, 4, 12, '#2a3038'); rect(c, 7, 26, 1, 12, '#6a7682');
+      rect(c, 4, 36, 8, 2, '#1a2026'); rect(c, 5, 35, 6, 1, '#4a545e');
+      rect(c, 1, 0, 14, 28, '#10161c'); rect(c, 2, 1, 12, 26, '#242c34'); rect(c, 2, 1, 12, 1, '#56626e');
+      rect(c, 1, 0, 1, 28, '#3a444e'); rect(c, 14, 0, 1, 28, '#0c1014');
+      const lamp = (cy, col, on) => {
+        disc(c, 8, cy, 4, on ? col : '#141a20');
+        if (on) { disc(c, 8, cy, 2, '#fffbe8'); rect(c, 4, cy - 6, 8, 1, '#161c22'); }
+      };
+      lamp(6, '#ff4a3a', lit === 'red');
+      lamp(13, '#ffc23a', lit === 'amber');
+      lamp(20, '#4cf07a', lit === 'green');
+    }
+    sprite('xingRed', 16, 38, c => drawSignal(c, 'red'));
+    sprite('xingAmber', 16, 38, c => drawSignal(c, 'amber'));
+    sprite('xingGreen', 16, 38, c => drawSignal(c, 'green'));
+
+    // Side-view cars for cross-street traffic (they pass across the road).
+    function drawXCar(c, flip, van, pal) {
+      const W0 = van ? 56 : 44;
+      const px = (x, y, w, h, col) => rect(c, flip ? W0 - x - w : x, y, w, h, col);
+      if (van) {
+        px(6, 4, 40, 15, pal[1]); px(8, 5, 36, 3, pal[2]); px(40, 6, 9, 13, pal[1]); px(41, 8, 5, 7, '#bfe0ee'); px(12, 7, 22, 6, pal[2]);
+        px(14, 8, 8, 4, '#a8d4e8'); px(24, 8, 8, 4, '#a8d4e8'); px(6, 16, 43, 3, pal[0]); px(46, 12, 2, 3, '#fff2b0'); px(2, 11, 4, 1, pal[0]); px(4, 12, 2, 2, '#ff5a44');
+        disc(c, 16, 21, 4, '#12161c'); disc(c, 16, 21, 2, '#8a949c'); disc(c, 42, 21, 4, '#12161c'); disc(c, 42, 21, 2, '#8a949c');
+      } else {
+        px(4, 7, 34, 8, pal[1]); px(6, 8, 30, 2, pal[2]); px(12, 3, 18, 6, pal[1]); px(13, 4, 16, 2, pal[2]); px(14, 6, 6, 2, '#a8d4e8'); px(22, 6, 6, 2, '#a8d4e8');
+        px(4, 13, 36, 2, pal[0]); px(36, 9, 3, 3, '#fff2b0'); px(2, 9, 3, 2, '#ff5a44');
+        disc(c, 12, 16, 3, '#12161c'); disc(c, 12, 16, 1, '#8a949c'); disc(c, 32, 16, 3, '#12161c'); disc(c, 32, 16, 1, '#8a949c');
+      }
+    }
+    const XC_PALS = [['#7a1c22', '#d83a3a', '#ff8a6a'], ['#123a6a', '#2a6ac0', '#7ab4f0'], ['#2a2e36', '#8a94a2', '#d8e0e8'], ['#6a4a10', '#e0b02a', '#fff0a0']];
+    XC_PALS.forEach((pal, i) => {
+      sprite('xcarR' + i, 44, 20, c => drawXCar(c, false, false, pal));
+      sprite('xcarL' + i, 44, 20, c => drawXCar(c, true, false, pal));
+      sprite('xvanR' + i, 56, 26, c => drawXCar(c, false, true, pal));
+      sprite('xvanL' + i, 56, 26, c => drawXCar(c, true, true, pal));
+    });
   }
+
+  // ---------------- overpasses ----------------
+  // Spans that cross over the highway. The canvas bottom is road level and the
+  // girder sits 36-46 px up on the 360 px wide sprite, so a clear gap stays
+  // open for the cars below. The rail bridge with the train was removed; the
+  // highway, arch and pipe spans stay, and fictional edge ramps replace it.
+  function buildOverpasses() {
+    const OW = 360, OH = 104;
+    sprite('overHighway', OW, OH, c => {
+      for (const px of [34, 312]) {
+        rect(c, px, 56, 14, 48, '#b4ad9a'); rect(c, px, 56, 3, 48, '#e4dece'); rect(c, px + 10, 56, 4, 48, '#8a8474');
+        rect(c, px - 3, 97, 20, 7, '#9a9484'); rect(c, px - 3, 97, 20, 2, '#c9c2ae');
+        rect(c, px + 3, 99, 8, 1, '#f2c14e'); rect(c, px + 4, 101, 6, 1, '#22282e');
+      }
+      // box girder deck
+      rect(c, 8, 44, 344, 14, '#8f8978'); rect(c, 8, 44, 344, 3, '#c9c2ae'); rect(c, 8, 55, 344, 3, '#6f6a5c');
+      for (let x = 24; x < 336; x += 16) rect(c, x, 40, 2, 16, '#7a6f5c');
+      rect(c, 8, 40, 344, 4, '#d8d2c0'); rect(c, 8, 40, 344, 1, '#fbf6e6');
+      // deck surface, barriers and small traffic
+      rect(c, 12, 36, 336, 4, '#4a4e57'); rect(c, 12, 36, 336, 1, '#7a8692');
+      for (let x = 20; x < 344; x += 14) rect(c, x, 30, 2, 6, '#7a8692');
+      rect(c, 12, 29, 336, 2, '#aab4be');
+      const cars = [[44, 0], [96, 1], [150, 2], [214, 1], [286, 0]];
+      const cols = ['#d84a3a', '#3a7ad0', '#e8c03a', '#e8ecf0', '#3aa870'];
+      for (const q of cars) { rect(c, q[0], 22, 14, 6, cols[q[1]]); rect(c, q[0] + 3, 19, 8, 4, cols[q[1]]); rect(c, q[0] + 4, 20, 6, 2, '#bfe0ee'); rect(c, q[0] + 1, 27, 3, 2, '#12161c'); rect(c, q[0] + 10, 27, 3, 2, '#12161c'); }
+      for (const px of [72, 268]) { rect(c, px, 6, 2, 23, '#4a545e'); rect(c, px - 6, 4, 14, 3, '#6a7682'); rect(c, px - 6, 6, 6, 2, '#fff2a0'); }
+      rect(c, 152, 6, 56, 17, '#0f3a22'); rect(c, 152, 6, 56, 1, '#9fe0b0'); rect(c, 152, 22, 56, 1, '#9fe0b0'); rect(c, 153, 7, 1, 15, '#9fe0b0'); rect(c, 206, 7, 1, 15, '#9fe0b0');
+      microText(c, 'EXIT 19', 180, 9, 1, '#f0fff4', 'center'); microText(c, 'NORTH', 180, 16, 1, '#9fe0b0', 'center');
+    });
+    sprite('overArch', OW, OH, c => {
+      for (const px of [34, 312]) {
+        rect(c, px, 62, 14, 42, '#a8a394'); rect(c, px, 62, 3, 42, '#d8d2c0'); rect(c, px + 10, 62, 4, 42, '#7e7a6c');
+        rect(c, px - 3, 98, 20, 6, '#8e897a');
+      }
+      // deck slab
+      rect(c, 8, 58, 344, 9, '#6c7783'); rect(c, 8, 58, 344, 2, '#9aa6b2'); rect(c, 8, 64, 344, 3, '#4a545e');
+      rect(c, 12, 52, 336, 6, '#b8c2c8'); rect(c, 12, 52, 336, 1, '#e4ecee');
+      for (let x = 20; x < 344; x += 14) rect(c, x, 47, 2, 6, '#7a8692');
+      rect(c, 12, 46, 336, 2, '#aab4be');
+      // tied steel arch: two ribs with hangers
+      for (const off of [0, 6]) {
+        for (let x = 20; x <= 340; x += 2) {
+          const t = (x - 20) / 320, y = Math.round(50 - Math.sin(t * Math.PI) * 40) - off;
+          rect(c, x, y - 1, 2, 3, off === 0 ? '#3f7f88' : '#1f4a52');
+          if (off === 0 && (x % 8) < 2) rect(c, x, y - 2, 2, 1, '#9fe0e0');
+        }
+      }
+      for (let x = 44; x < 320; x += 24) {
+        const t = (x - 20) / 320, y = Math.round(50 - Math.sin(t * Math.PI) * 40);
+        rect(c, x, y, 1, Math.max(1, 52 - y), '#1f4a52');
+      }
+      for (const px of [14, 338]) { rect(c, px, 42, 8, 12, '#4a545e'); rect(c, px, 42, 8, 2, '#8a96a2'); }
+    });
+    sprite('overPipe', OW, OH, c => {
+      for (const px of [28, 314]) { rect(c, px, 58, 16, 40, '#9a9586'); rect(c, px, 58, 4, 40, '#d0cab8'); rect(c, px + 12, 58, 4, 40, '#757062'); rect(c, px - 4, 97, 24, 7, '#8a8577'); }
+      rect(c, 20, 54, 32, 8, '#b4ae9c'); rect(c, 20, 54, 32, 2, '#e0dac8'); rect(c, 308, 54, 32, 8, '#b4ae9c'); rect(c, 308, 54, 32, 2, '#e0dac8');
+      const pipe = (y, r, col, hi, dk, x0, x1) => {
+        rect(c, x0, y, x1 - x0, r * 2, col); rect(c, x0, y + 1, x1 - x0, 2, hi); rect(c, x0, y + r * 2 - 2, x1 - x0, 2, dk);
+        for (let x = x0 + 18; x < x1; x += 36) { rect(c, x, y, 4, r * 2, dk); rect(c, x + 1, y + 1, 1, r * 2 - 2, hi); }
+      };
+      pipe(46, 6, '#c89a3a', '#ffe29a', '#7a5a18', 30, 330);
+      pipe(30, 4, '#8a9aa8', '#d6e2ec', '#4a5a68', 46, 330);
+      pipe(38, 3, '#b0583c', '#f0a07e', '#6a2c18', 30, 62);
+      // riser and elbow at the right end
+      rect(c, 328, 30, 14, 74, '#c89a3a'); rect(c, 330, 30, 3, 74, '#ffe29a'); rect(c, 338, 30, 4, 74, '#7a5a18');
+      rect(c, 314, 24, 28, 10, '#8a9aa8'); rect(c, 314, 25, 28, 2, '#d6e2ec');
+      for (let y = 46; y < 100; y += 18) rect(c, 327, y, 16, 3, '#7a5a18');
+      for (let x = 140; x < 200; x += 12) rect(c, x, 46, 6, 12, (x / 12 | 0) % 2 ? '#f2c14e' : '#22282e');
+      disc(c, 92, 52, 5, '#8a2828'); disc(c, 92, 52, 2, '#e8d8c8');
+      rect(c, 30, 12, 300, 2, '#7a8692');
+      for (let x = 34; x < 330; x += 22) rect(c, x, 12, 2, 8, '#7a8692');
+    });
+  }
+  buildOverpasses();
 
   // ---------------- backdrops ----------------
   function makeSkyBands(c, bands, horizon) {
@@ -4061,6 +4690,828 @@
     return { far: far, near: near };
   }
 
+  // ---------------- bespoke time-travel worlds ----------------
+  // Every stage has its own design for each era, and three views per stage, so
+  // a time jump lands in a world made for that stage and segment: PAST is the
+  // stage's own old alternate world, GOOD FUTURE its bright one and BAD FUTURE
+  // its ruined one. The helpers below are shared; the worlds are not.
+  function skyPane(bands, horizon) { const p = mk(W, 180); makeSkyBands(p[1], bands, horizon); return p; }
+  function viewPair() { const f = mk(640, 180), n = mk(640, 180); return { f: f[0], fc: f[1], n: n[0], nc: n[1] }; }
+  function arcGate(c, cx, base, r, col, hi, lit) {
+    for (let a = 0; a <= 180; a += 2) {
+      const t = a / 180 * Math.PI, x = Math.round(cx + Math.cos(t) * r), y = Math.round(base - Math.sin(t) * r);
+      rect(c, x - 1, y - 1, 3, 3, col); rect(c, x, y, 2, 2, hi || col);
+      if (lit && a % 24 === 0) rect(c, x, y, 2, 2, lit);
+    }
+  }
+  function turbine(c, x, base, h, col, hi, blade) {
+    rect(c, x, base - h, 2, h, col); rect(c, x, base - h, 1, h, hi); rect(c, x - 2, base - 2, 6, 2, col);
+    const hy = base - h, bc = blade || '#ffffff';
+    lineRects(c, x, hy, x + Math.round(h * 0.34), hy - Math.round(h * 0.28), 12, bc, 1);
+    lineRects(c, x, hy, x - Math.round(h * 0.36), hy - Math.round(h * 0.24), 12, bc, 1);
+    lineRects(c, x, hy, x + 1, hy + Math.round(h * 0.4), 12, bc, 1);
+    rect(c, x - 1, hy - 1, 3, 3, hi);
+  }
+  function dome(c, cx, base, r, col, hi, glass, lit) {
+    for (let dx = -r; dx <= r; dx++) {
+      const hh = Math.round(Math.sqrt(Math.max(0, r * r - dx * dx)) * 0.82);
+      if (hh < 1) continue;
+      rect(c, cx + dx, base - hh, 1, hh, dx % 5 === 0 ? hi : col);
+      if (glass && (dx + r) % 6 < 2) rect(c, cx + dx, base - hh + 2, 1, Math.max(1, hh - 3), glass);
+    }
+    rect(c, cx - r - 2, base - 2, r * 2 + 5, 3, hi);
+    if (lit) for (let k = -r + 3; k < r - 2; k += 6) rect(c, cx + k, base - 5, 3, 2, lit);
+  }
+  function monorail(c, y, col, hi, car) {
+    for (const q of [-640, 0, 640]) {
+      rect(c, q, y, 640, 2, col); rect(c, q, y, 640, 1, hi);
+      for (let x = 20; x < 640; x += 64) { rect(c, q + x, y + 2, 3, 14, col); rect(c, q + x, y + 2, 1, 14, hi); rect(c, q + x - 3, y + 14, 9, 2, col); }
+      for (const cx of [90, 380]) {
+        rect(c, q + cx, y - 5, 54, 5, col); rect(c, q + cx, y - 5, 54, 1, hi);
+        for (let k = 0; k < 4; k++) rect(c, q + cx + 5 + k * 12, y - 4, 8, 2, car || '#8fe8f8');
+      }
+    }
+  }
+  function spireCrystal(c, x, base, h, col, hi, glow) {
+    for (let k = 0; k < h; k++) {
+      const wd = Math.max(1, Math.round((1 - k / h) * 5 + 1));
+      rect(c, x - wd, base - h + k, wd * 2 + 1, 1, k % 9 === 0 ? glow : (k % 2 ? col : hi));
+    }
+    rect(c, x - 1, base - h - 8, 2, 9, col); rect(c, x - 1, base - h - 9, 2, 2, glow);
+  }
+  function beacon(c, x, base, h, col, hi, lamp) {
+    for (let k = 0; k < h; k++) { const wd = Math.round(8 - (k / h) * 4); rect(c, x - (wd >> 1), base - k, wd, 1, k % 6 === 0 ? hi : col); }
+    rect(c, x - 4, base - h - 5, 8, 5, col); rect(c, x - 3, base - h - 4, 6, 3, lamp || '#fff2b0');
+    rect(c, x - 5, base - h - 7, 10, 2, hi); rect(c, x, base - h - 14, 1, 7, hi); rect(c, x + 1, base - h - 14, 5, 3, lamp || '#ffd27a');
+  }
+  function clockTower(c, x, base, h, col, hi, face, roof, dark) {
+    rect(c, x - 7, base - h, 15, h, col); rect(c, x - 7, base - h, 2, h, hi); rect(c, x + 5, base - h, 2, h, dark || col);
+    rect(c, x - 8, base - h - 3, 17, 4, hi); rect(c, x - 5, base - h - 11, 11, 8, roof || col); rect(c, x - 1, base - h - 18, 3, 7, roof || col);
+    disc(c, x, base - h + 10, 5, dark || '#2a2030'); disc(c, x, base - h + 10, 4, face || '#ffe9a8');
+    rect(c, x, base - h + 6, 1, 5, dark || '#2a2030'); rect(c, x, base - h + 10, 4, 1, dark || '#2a2030');
+    for (let wy = base - h + 20; wy < base - 4; wy += 12) rect(c, x - 2, wy, 4, 6, dark || '#2a2030');
+  }
+  function solarTower(c, x, base, h, col, hi, glow) {
+    rect(c, x - 1, base - h, 3, h, col); rect(c, x - 1, base - h, 1, h, hi);
+    rect(c, x - 4, base - h - 6, 9, 6, glow); rect(c, x - 2, base - h - 4, 5, 3, '#ffffff');
+    for (let k = -3; k <= 3; k++) if (k !== 0) lineRects(c, x + (k < 0 ? -15 : 15), base - 6 - Math.abs(k) * 2, x + k * 3, base - 2, 6, k % 2 ? col : hi, 1);
+  }
+  function waterspout(c, x, top, base, col, hi) {
+    for (let y = top; y <= base; y++) {
+      const t = (y - top) / Math.max(1, base - top), wd = Math.round(2 + t * 16);
+      rect(c, x - (wd >> 1) + Math.round(Math.sin(y * 0.5 + x) * (1 + t * 2)), y, wd, 1, t > 0.6 ? hi : col);
+    }
+    rect(c, x - 14, top + 2, 28, 4, col); rect(c, x - 20, base - 4, 40, 4, hi);
+  }
+  function crystalCluster(c, x, base, h, col, hi) {
+    for (const q of [[-4, 0.6], [0, 1], [5, 0.72]]) {
+      const hh = Math.round(h * q[1]);
+      for (let k = 0; k < hh; k++) { const wd = Math.max(1, Math.round((1 - k / hh) * 3 + 1)); rect(c, x + q[0] - (wd >> 1), base - k, wd, 1, k % 4 === 0 ? hi : col); }
+    }
+  }
+
+  function steamTrain(c, x, base, col, hi, lit) {
+    for (let k = 0; k < 5; k++) {
+      const kx = x + k * 46, cc = k === 0 ? col : hi;
+      rect(c, kx, base - 16, 42, 12, cc); rect(c, kx, base - 16, 42, 2, '#ffffff'); rect(c, kx, base - 6, 42, 2, '#22202c');
+      for (let wx = kx + 5; wx < kx + 36; wx += 10) rect(c, wx, base - 12, 6, 5, lit);
+      rect(c, kx + 6, base - 4, 10, 4, '#22202c'); rect(c, kx + 28, base - 4, 10, 4, '#22202c');
+      if (k === 0) { rect(c, kx + 4, base - 24, 12, 8, cc); rect(c, kx + 30, base - 28, 6, 12, cc); rect(c, kx + 28, base - 30, 10, 3, '#ffffff'); }
+    }
+    smokePlume(c, x + 33, base - 30, 26 + (x % 7), '#5a4a5c', '#8a7a8a');
+  }
+  function snowPeak(c, x, base, w, h, col, hi, snow) {
+    for (let i = 0; i < w; i++) {
+      const t = 1 - Math.abs(i - w / 2) / (w / 2), hh = Math.round(h * (0.25 + 0.75 * Math.pow(t, 1.3))), xx = x + i;
+      rect(c, xx, base - hh, 1, hh, i < w / 2 ? hi : col);
+      if (t > 0.55) rect(c, xx, base - hh, 1, Math.max(2, Math.round(hh * 0.28)), snow);
+      else if (i % 9 === 0) rect(c, xx, base - hh + 3, 1, hh - 3, col);
+    }
+  }
+  function pines(c, x0, x1, base, seed, h, col, hi, step) {
+    const r = rng(seed);
+    for (let x = x0; x < x1; x += step || 22) {
+      const hh = Math.round(h * (0.7 + r() * 0.6)), bx = x + Math.round(r() * 8);
+      rect(c, bx, base - Math.round(hh * 0.3), 2, Math.max(2, Math.round(hh * 0.3)), '#2e2228');
+      for (let k = 0; k < 4; k++) { const wd = Math.max(2, Math.round(hh * 0.5 * (1 - k * 0.2))); rect(c, bx - (wd >> 1) + 1, base - Math.round(hh * 0.3) - Math.round(k * hh * 0.2) - 2, wd, Math.max(1, Math.round(hh * 0.22)), k % 2 ? col : hi); }
+    }
+  }
+
+  const ERA_WORLDS = {
+    // CORAL BAY 19. Present: sunny interstate by the bay.
+    tokyo: {
+      // PAST: a golden-age bay town. Sailing ships, gabled wharves, a stone
+      // beacon, a market street with arcades and windmill, watchtower hills.
+      past: () => {
+        const [sky, sc] = skyPane([['#2e3f7a', 14], ['#4a5490', 28], ['#7a5f96', 42], ['#b06f88', 56], ['#dc8a76', 70], ['#f4ad7a', 82], ['#ffd28c', 93]], 96);
+        sunRays(sc, 82, 52, 18, 100, 94, '#ffe2b0', 8); sunCut(sc, 82, 52, 19, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 95);
+        cloud(sc, 140, 22, 80, '#ffd8b0', '#e08c7c', '#86486c'); cloud(sc, 250, 40, 62, '#ffd0a4', '#d87e70', '#7c4466'); cloud(sc, 18, 62, 48, '#ffc898', '#cc7468', '#743e60');
+        sc.fillStyle = '#2a7a84'; sc.fillRect(0, 95, W, 85);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#237078' : '#36909a');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 1101, 20, '#5a7a7a', '#9ab2a2');
+          for (const q of [[70, 1.0], [200, 0.78], [440, 1.08], [560, 0.72]]) sailShip(A.fc, q[0] + ox, 93, q[1], '#5a4030', '#c89a6a', '#f2e2c0');
+          beacon(A.fc, 300 + ox, 99, 40, '#c8b08a', '#f0dcb4', '#fff2b0');
+          gable(A.fc, 350 + ox, 85, 28, 15, '#d8c09a', '#9a4634', '#5a3a24'); gable(A.fc, 410 + ox, 87, 24, 13, '#cbb28c', '#7a3a30', '#5a3a24');
+          for (let x = 12 + ox; x < 640 + ox; x += 60) { rect(A.nc, x, 95, 42, 7, '#8a6a44'); rect(A.nc, x, 95, 42, 1, '#c89a66'); for (let k = 0; k < 4; k++) rect(A.nc, x + 6 + k * 10, 97, 2, 5, '#5a4030'); }
+          for (let x = 34 + ox; x < 640 + ox; x += 96) { rect(A.nc, x, 84, 2, 12, '#4a3424'); rect(A.nc, x - 2, 82, 6, 3, '#5a4630'); rect(A.nc, x - 1, 83, 4, 1, '#ffe6a8'); }
+          hills(B.fc, 99, 1111, 16, '#6a7a80', '#a8b0a4');
+          oldArcade(B.fc, 40 + ox, 280 + ox, 78, '#b07a52', '#e8b884'); oldArcade(B.fc, 350 + ox, 600 + ox, 80, '#a86e4a', '#e0ac78');
+          for (let k = 0; k < 5; k++) { gable(B.fc, 60 + k * 42 + ox, 82, 26, 17, k % 2 ? '#dcc49e' : '#cfb690', k % 2 ? '#964434' : '#7a3a30', '#5a3a24'); rect(B.fc, 66 + k * 42 + ox, 62, 10, 12, k === 2 ? '#b8503a' : '#8a7a62'); }
+          windmill(B.fc, 520 + ox, 99, 40, '#c8b08a', '#f0dcb4');
+          for (let x = 18 + ox; x < 640 + ox; x += 76) { rect(B.nc, x, 94, 30, 8, '#b08a5c'); rect(B.nc, x, 92, 34, 2, '#d8b480'); rect(B.nc, x + 4, 96, 22, 2, x % 3 ? '#7a3a30' : '#3f7a72'); }
+          hills(C.fc, 99, 1121, 32, '#6a8a7c', '#a8c2a4'); hills(C.fc, 99, 1131, 20, '#567a6e', '#8eb098');
+          beacon(C.fc, 250 + ox, 72, 34, '#c0a882', '#eed6ae', '#fff2b0');
+          oldArcade(C.fc, 60 + ox, 210 + ox, 86, '#b48a60', '#e6c08c');
+          for (let k = 0; k < 5; k++) giantTree(C.fc, 340 + k * 38 + ox, 99, 34 + (k % 2) * 8, '#2e5a44', '#4c7a56', '#4a3626');
+          for (let x = 20 + ox; x < 640 + ox; x += 110) gable(C.nc, x, 90, 18, 9, '#d8c09a', '#8a4234', '#ffe0a0');
+        }
+        treeLine(B.nc, 640, 92, 1203, ['#2e5a48', '#3f7454', '#5a9060']); treeLine(C.nc, 640, 99, 1141, ['#1e4434', '#2a5a40', '#3a7448', '#4a8254']);
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: a crystal bay. White domes and spires on the water, arc
+      // gates, solar sails, garden arcology towers and a mag-lev over the bay.
+      good: () => {
+        const [sky, sc] = skyPane([['#1f6ec0', 14], ['#2e88d0', 28], ['#4aa4de', 42], ['#74c0e8', 56], ['#a2dcee', 70], ['#c8eeec', 82], ['#e8f8e4', 92]], 94);
+        haloRings(sc, 250, 34, 15, '#fff2b0', 2); sunCut(sc, 250, 34, 14, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 94);
+        cloud(sc, 26, 20, 82, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 160, 40, 60, '#ffffff', '#e6f4fa', '#aed6e8');
+        sc.fillStyle = '#2aa8bc'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#2398ae' : '#40bccc');
+        for (let i = 0; i < 70; i++) rect(sc, (i * 53 + 11) % W, 98 + ((i * 37) % 76), 2 + (i % 3), 1, '#d0f4f4');
+        rainbow(sc, 60, 94, 58);
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          for (const q of [[60, 26, 40], [110, 18, 26], [430, 30, 48], [486, 20, 30]]) dome(A.fc, q[0] + ox, 96, q[1], '#eaf6fb', '#ffffff', '#4ad8ec', '#5fe0b0');
+          for (const q of [[230, 52], [300, 36], [560, 44]]) spireCrystal(A.fc, q[0] + ox, 96, q[1], '#dff2f8', '#ffffff', '#4ad8ec');
+          arcGate(A.fc, 190 + ox, 96, 26, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (const q of [[140, 0.9], [350, 0.78], [600, 0.86]]) { const x = q[0] + ox, s = q[1]; rect(A.fc, x, 88, Math.round(20 * s), 3, '#f2fafc'); rect(A.fc, x + 2, 86, Math.round(14 * s), 2, '#cfeaf4'); rect(A.fc, x + 8, 86 - Math.round(16 * s), 1, Math.round(16 * s), '#ffffff'); for (let k = 0; k < 3; k++) rect(A.fc, x + 9, 86 - Math.round((15 - k * 5) * s), Math.round(7 * s), Math.round(4 * s), k === 1 ? '#8fe8f8' : '#ffffff'); }
+          for (let i = 0; i < 9; i++) { const x = 20 + i * 70 + ((i * 13) % 17) + ox; rect(A.nc, x, 96, 26, 4, '#f2fafc'); rect(A.nc, x, 96, 26, 1, '#ffffff'); rect(A.nc, x + 4, 98, 18, 1, '#4ad8ec'); crystalCluster(A.nc, x + 13, 96, 10 + (i % 3) * 4, '#9fe0ee', '#ffffff'); }
+        }
+        const fp = slabPano(640, 98, 5210, { count: 20, minW: 14, maxW: 30, minH: 26, maxH: 80, baseCols: ['#e4f2f8', '#d2e8f2', '#f2fafc', '#c2e0ee', '#ffffff'], edgeCols: ['#ffffff', '#a8dcea', '#8cd0e4'], winCols: ['#4ad8ec', '#8ceaf8', '#ffe89a', '#5fe0b0'], darkWinCols: ['#8cc4d8', '#7ab8d0'], winChance: 0.55, winW: 2, winH: 2, gapX: 2, gapY: 2, spireChance: 0.5, tierChance: 0.5, roofLights: '#5fe0b0' });
+        B.fc.drawImage(fp, 0, 0);
+        for (const ox of [-640, 0, 640]) {
+          for (let k = 0; k < 6; k++) spireCrystal(B.fc, 70 + k * 96 + ox, 98, 30 + (k % 3) * 12, '#e8f6fb', '#ffffff', '#4ad8ec');
+          rect(B.fc, 40 + ox, 60, 250, 2, '#eaf6fb'); rect(B.fc, 40 + ox, 60, 250, 1, '#ffffff'); for (let k = 0; k < 9; k++) rect(B.fc, 60 + k * 28 + ox, 62, 2, 6, '#a8dce8');
+          dome(B.fc, 400 + ox, 98, 24, '#eaf6fb', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(B.fc, 470 + ox, 98, 16, '#dff2f8', '#ffffff', '#4ad8ec', '#5fe0b0');
+          for (let i = 0; i < 14; i++) { const x = 14 + i * 46 + ((i * 19) % 17) + ox, gy = 92 + (i % 3); rect(B.nc, x, gy, 22, 12, i % 2 ? '#5cc878' : '#4ab86a'); rect(B.nc, x, gy, 22, 2, '#8fe0a0'); disc(B.nc, x + 11, gy - 9, 6, '#3fae62'); disc(B.nc, x + 13, gy - 11, 3, '#6fd088'); }
+        }
+        hills(C.fc, 100, 5222, 34, '#6fc890', '#b4ecd0'); hills(C.fc, 101, 5232, 22, '#4eb870', '#8fe0a0');
+        monorail(C.nc, 88, '#dff2f8', '#ffffff', '#8fe8f8');
+        for (const ox of [-640, 0, 640]) {
+          for (const q of [[80, 44], [180, 36], [300, 50], [420, 38], [540, 46], [620, 34]]) turbine(C.fc, q[0] + ox, 98, q[1], '#f2fafc', '#ffffff', '#ffffff');
+          dome(C.fc, 240 + ox, 98, 22, '#eaf6fb', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(C.fc, 480 + ox, 98, 18, '#dff2f8', '#ffffff', '#4ad8ec', '#5fe0b0');
+          arcGate(C.fc, 360 + ox, 98, 30, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 18 + i * 52 + ((i * 13) % 17) + ox; rect(C.nc, x, 96, 24, 4, '#f2fafc'); rect(C.nc, x, 96, 24, 1, '#ffffff'); rect(C.nc, x + 4, 98, 16, 1, '#4ad8ec'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the bay drowned in rust. Wrecked docks and cranes under a
+      // burning eclipse, a collapsed city strip, and a slag ridge of oil fires.
+      bad: () => {
+        const [sky, sc] = skyPane([['#1a1318', 12], ['#2a1a1e', 26], ['#3e221e', 40], ['#562b20', 54], ['#703824', 68], ['#8a4628', 80], ['#a65a30', 90]], 94);
+        for (let dy = -19; dy <= 19; dy++) for (let dx = -19; dx <= 19; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 23 * 23 && d2 > 18 * 18) rect(sc, 92 + dx, 44 + dy, 1, 1, d2 > 21 * 21 ? '#c85a30' : '#ffd070'); }
+        disc(sc, 92, 44, 18, '#160e12');
+        cloud(sc, 100, 20, 90, '#5c342a', '#3a201c', '#1e1014'); cloud(sc, 220, 36, 70, '#643a2c', '#40241e', '#201216'); cloud(sc, 12, 56, 54, '#58322a', '#38201c', '#1c1014');
+        for (let sx = 20; sx < W; sx += 62) smokePlume(sc, sx, 96, 28 + (sx % 3) * 10, '#2e2022', '#402c2a');
+        sc.fillStyle = '#36403c'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#2c3632' : '#42504a');
+        for (let i = 0; i < 30; i++) { const x = (i * 67 + 13) % W, y = 96 + ((i * 41) % 70), wd = 6 + (i % 5) * 5; rect(sc, x, y, wd, 1, i % 3 === 0 ? '#7a5c40' : '#242c28'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        const fp = badBlockPano(640, 99, 7201, { count: 18, minW: 14, maxW: 36, minH: 16, maxH: 54 }); A.fc.drawImage(fp, 0, 0);
+        for (const ox of [-640, 0, 640]) {
+          wreckShip(A.fc, 70 + ox, 88, 1.15, '#3a3030', '#6e5244', '#a8643a'); wreckShip(A.fc, 420 + ox, 90, 0.9, '#332c2e', '#5e4840', '#96583a');
+          badSpire(A.fc, 300 + ox, 44, 1); badSpire(A.fc, 540 + ox, 36, -1);
+          for (let k = 0; k < 2; k++) { const x = 200 + k * 90 + ox; lineRects(A.fc, x, 96, x + 30, 46, 16, '#3a2c2c', 3); lineRects(A.fc, x + 30, 46, x + 62, 60, 12, '#2e2224', 2); rect(A.fc, x + 58, 60, 8, 6, '#5a4038'); flame(A.fc, x + 30, 52, 6); }
+          for (let x = 24 + ox; x < 640 + ox; x += 94) deadTree(A.nc, x, 96, 22 + (x % 3) * 6, '#2a2224');
+          for (let x = 60 + ox; x < 640 + ox; x += 120) { rect(A.nc, x, 92, 26, 8, '#3a2e2c'); rect(A.nc, x, 92, 26, 1, '#5c463c'); rect(A.nc, x + 8, 94, 10, 2, '#ff8a4a'); flame(A.nc, x + 14, 92, 6); }
+        }
+        const fp1 = badBlockPano(640, 99, 7211, { count: 24, minW: 14, maxW: 34, minH: 20, maxH: 68 }); B.fc.drawImage(fp1, 0, 0);
+        for (const ox of [-640, 0, 640]) {
+          badStacks(B.fc, [[120, 40], [300, 48], [500, 38]], ox);
+          for (let px = 60 + ox; px < 420 + ox; px += 44) { const hh = 26 - (((px - ox - 60) / 44 | 0) % 3) * 4; rect(B.fc, px, 99 - hh, 6, hh, '#3a3034'); rect(B.fc, px, 99 - hh, 2, hh, '#6e5244'); }
+          lineRects(B.fc, 56 + ox, 68, 250 + ox, 78, 30, '#3a3034', 5); lineRects(B.fc, 250 + ox, 78, 300 + ox, 98, 16, '#2e262c', 5); lineRects(B.fc, 300 + ox, 98, 440 + ox, 82, 24, '#3a3034', 5);
+          for (let i = 0; i < 12; i++) { const bx = 10 + i * 52 + ox; rect(B.nc, bx, 94, 38, 12, '#2e262c'); rect(B.nc, bx, 94, 38, 1, '#5a4644'); for (let k = 0; k < 4; k++) rect(B.nc, bx + 4 + k * 9, 97, 5, 4, k % 2 ? '#ff8a4a' : '#141018'); if (i % 3 === 0) flame(B.nc, bx + 20, 94, 7); }
+        }
+        hills(C.fc, 99, 7222, 30, '#4e3e36', '#7a604a'); hills(C.fc, 99, 7232, 20, '#3c302c', '#645044');
+        for (const ox of [-640, 0, 640]) {
+          derrick(C.fc, 140 + ox, 99, 44, '#2e262a', '#6e5244'); flame(C.fc, 140 + ox, 55, 8); smokePlume(C.fc, 140 + ox, 50, 24, '#2a1e20', '#3c2c2a');
+          derrick(C.fc, 450 + ox, 99, 38, '#2e262a', '#6e5244'); flame(C.fc, 450 + ox, 61, 7); smokePlume(C.fc, 450 + ox, 56, 22, '#2a1e20', '#3c2c2a');
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 22 + (i % 3) * 8, '#2a2222');
+          rect(C.nc, 270 + ox, 92, 32, 8, '#3a2c2c'); rect(C.nc, 270 + ox, 92, 32, 1, '#5a463c'); rect(C.nc, 284 + ox, 90, 6, 4, '#ff8a4a');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // SUNSET COAST. Present: sunset highway along the ocean.
+    coast: {
+      // PAST: Spanish mission coast. Galleons in the bay, a stone mission and
+      // beacon on the headland, vineyards, a windmill and cliff forts.
+      past: () => {
+        const [sky, sc] = skyPane([['#34406e', 14], ['#585084', 28], ['#8a5e8a', 42], ['#c0747e', 56], ['#e89272', 70], ['#f8b478', 84], ['#ffe0a0', 95]], 94);
+        sunRays(sc, 232, 56, 20, 112, 92, '#ffe6b4', 9); sunCut(sc, 232, 56, 21, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 94);
+        cloud(sc, 30, 24, 78, '#ffd8ae', '#e08c7a', '#86486a'); cloud(sc, 130, 40, 60, '#ffd0a2', '#d87e6e', '#7c4464');
+        sc.fillStyle = '#2a7a84'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#237078' : '#36909a');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 3101, 14, '#6a6a7c', '#a8a0a0');
+          for (const q of [[60, 1.0], [190, 0.8], [430, 1.1], [560, 0.7]]) sailShip(A.fc, q[0] + ox, 92, q[1], '#5a3c30', '#c89a6a', '#f6e6c4');
+          beacon(A.fc, 300 + ox, 99, 42, '#d0b890', '#f4e0ba', '#ffe9a8'); beacon(A.fc, 360 + ox, 99, 26, '#c8b088', '#eed8b0', '#ffe9a8');
+          gable(A.fc, 390 + ox, 86, 34, 13, '#e2cca6', '#a64c36', '#5a3a24'); gable(A.fc, 470 + ox, 88, 26, 11, '#d6bd96', '#8a4234', '#5a3a24');
+          for (let x = 14 + ox; x < 640 + ox; x += 64) { rect(A.nc, x, 95, 46, 7, '#c2a06a'); rect(A.nc, x, 95, 46, 1, '#ecd2a0'); for (let k = 0; k < 5; k++) rect(A.nc, x + 5 + k * 9, 97, 2, 5, '#8a6a44'); }
+          hills(B.fc, 99, 3111, 26, '#7a8a74', '#bcc8a0'); hills(B.fc, 99, 3121, 16, '#5e7a62', '#96b48c');
+          for (let k = 0; k < 4; k++) { gable(B.fc, 90 + k * 58 + ox, 84, 34, 15, '#e6d2ac', '#a8503a', '#5a3a24'); rect(B.fc, 96 + k * 58 + ox, 90, 6, 4, '#5a3a24'); rect(B.fc, 112 + k * 58 + ox, 90, 6, 4, '#5a3a24'); }
+          windmill(B.fc, 420 + ox, 99, 44, '#d2ba94', '#f6e2bc');
+          for (let x = 30 + ox; x < 640 + ox; x += 58) { rect(B.nc, x, 94, 2, 10, '#5a4630'); disc(B.nc, x + 1, 92, 5, '#3f6e4a'); for (let k = 0; k < 3; k++) rect(B.nc, x + 2 + k * 3, 96 + k * 2, 18 - k * 4, 1, '#8a9a54'); }
+          cragFn(C.fc, 80 + ox, 99, 150, 40, '#8a6e6a', '#d0a08a', '#5c4a4e'); cragFn(C.fc, 470 + ox, 99, 140, 34, '#82666a', '#c8968a', '#56464c');
+          beacon(C.fc, 320 + ox, 74, 40, '#d0b890', '#f4e0ba', '#ffe9a8'); oldArcade(C.fc, 150 + ox, 300 + ox, 78, '#c09a6a', '#ecc694');
+          for (let x = 24 + ox; x < 640 + ox; x += 120) { rect(C.nc, x, 94, 26, 8, '#e2d0ac'); rect(C.nc, x - 2, 91, 30, 3, '#a64c36'); rect(C.nc, x + 8, 96, 4, 4, '#5a3a24'); }
+        }
+        treeLine(B.nc, 640, 95, 3125, ['#3a6a4a', '#4c7a52', '#5e8c5c']); treeLine(C.nc, 640, 98, 3131, ['#3a5e44', '#4c7252', '#608a5e']);
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the solar coast. Wind farms on green cliffs, white domes
+      // and arc gates on a clean turquoise sea, solar sails and a mag-lev.
+      good: () => {
+        const [sky, sc] = skyPane([['#1c72c4', 14], ['#2c8ed4', 28], ['#4eacea', 42], ['#7cc8ea', 56], ['#a8e0ee', 70], ['#c8f0e6', 82], ['#e8f8dc', 93]], 93);
+        haloRings(sc, 64, 34, 15, '#fff2b0', 2); sunCut(sc, 64, 34, 14, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 93);
+        cloud(sc, 140, 20, 84, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 250, 40, 62, '#ffffff', '#e6f4fa', '#aed6e8');
+        sc.fillStyle = '#2cb4c4'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#24a2b4' : '#44c4d2');
+        rainbow(sc, 250, 93, 62);
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 3201, 12, '#5cc27e', '#a8ecb4');
+          for (const q of [[70, 0.95], [230, 0.75], [430, 1.05], [560, 0.7]]) { const x = q[0] + ox, s = q[1]; rect(A.fc, x, 88, Math.round(22 * s), 3, '#f6fcfe'); rect(A.fc, x + 2, 86, Math.round(16 * s), 2, '#d4eef6'); rect(A.fc, x + 9, 86 - Math.round(18 * s), 1, Math.round(18 * s), '#ffffff'); for (let k = 0; k < 3; k++) rect(A.fc, x + 10, 86 - Math.round((17 - k * 5) * s), Math.round(8 * s), Math.round(4 * s), k === 1 ? '#8fe8f8' : '#ffffff'); }
+          dome(A.fc, 300 + ox, 96, 26, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(A.fc, 350 + ox, 96, 16, '#e2f4fa', '#ffffff', '#4ad8ec', '#5fe0b0');
+          arcGate(A.fc, 190 + ox, 96, 24, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 13; i++) { const x = 16 + i * 50 + ((i * 13) % 19) + ox; rect(A.nc, x, 95, 26, 4, '#f6fcfe'); rect(A.nc, x, 95, 26, 1, '#ffffff'); rect(A.nc, x + 5, 97, 16, 1, '#4ad8ec'); crystalCluster(A.nc, x + 13, 95, 8 + (i % 3) * 3, '#a4e6f0', '#ffffff'); }
+          hills(B.fc, 99, 3211, 30, '#6ec88c', '#b6ecc4'); hills(B.fc, 99, 3221, 18, '#4eb870', '#8fe0a0');
+          for (const q of [[60, 50], [140, 40], [230, 56], [330, 42], [420, 52], [520, 38], [610, 48]]) turbine(B.fc, q[0] + ox, 98, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          for (let i = 0; i < 10; i++) { const x = 22 + i * 62 + ((i * 17) % 21) + ox; rect(B.nc, x, 96, 30, 4, '#f6fcfe'); rect(B.nc, x, 96, 30, 1, '#ffffff'); crystalCluster(B.nc, x + 6, 96, 8 + (i % 2) * 4, '#a4e6f0', '#ffffff'); }
+          cragFn(C.fc, 70 + ox, 99, 160, 40, '#5cc27e', '#a8ecb4', '#3e9a64'); cragFn(C.fc, 470 + ox, 99, 150, 34, '#58bc7a', '#a0e8b0', '#3a9660');
+          dome(C.fc, 150 + ox, 74, 22, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(C.fc, 545 + ox, 78, 19, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          for (const q of [[210, 38], [300, 46], [360, 36], [600, 34]]) turbine(C.fc, q[0] + ox, 98, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          arcGate(C.fc, 330 + ox, 98, 28, '#bfeaf4', '#ffffff', '#ffe89a');
+        }
+        monorail(C.nc, 88, '#dff2f8', '#ffffff', '#8fe8f8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the black-tide coast. Beached tanker wrecks, burning stacks,
+      // dead palms, oil derricks on the cliffs and a burnt orange sky.
+      bad: () => {
+        const [sky, sc] = skyPane([['#1e1418', 12], ['#321c1e', 26], ['#4e2620', 40], ['#6e3422', 54], ['#8e4426', 68], ['#ac562a', 80], ['#c66a34', 90]], 94);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 22 * 22 && d2 > 17 * 17) rect(sc, 240 + dx, 50 + dy, 1, 1, d2 > 20 * 20 ? '#c85a30' : '#ffd070'); }
+        disc(sc, 240, 50, 17, '#140c10');
+        cloud(sc, 30, 26, 84, '#5e362a', '#3a201c', '#1e1014'); cloud(sc, 150, 44, 64, '#683c2c', '#42241e', '#201216');
+        sc.fillStyle = '#3c4a42'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#313c36' : '#48584c');
+        for (let i = 0; i < 26; i++) { const x = (i * 67 + 13) % W, y = 96 + ((i * 41) % 70), wd = 6 + (i % 5) * 5; rect(sc, x, y, wd, 1, i % 3 === 0 ? '#8a6a4a' : '#28302c'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          wreckShip(A.fc, 60 + ox, 90, 1.3, '#3a3030', '#6e5244', '#a8643a'); wreckShip(A.fc, 400 + ox, 92, 1.0, '#332c2e', '#5e4840', '#96583a');
+          badStacks(A.fc, [[240, 38], [274, 30]], ox);
+          for (let i = 0; i < 10; i++) { const x = 24 + i * 64 + ((i * 13) % 17) + ox; deadTree(A.nc, x, 98 + (i % 2), 18 + (i % 3) * 5, '#2e2626'); }
+          for (let x = 50 + ox; x < 640 + ox; x += 150) { rect(A.nc, x, 92, 30, 8, '#3a2e2c'); rect(A.nc, x, 92, 30, 1, '#5a463c'); flame(A.nc, x + 14, 92, 7); }
+          cragFn(B.fc, 80 + ox, 99, 160, 44, '#4a3a36', '#7a5a48', '#32242a'); cragFn(B.fc, 470 + ox, 99, 150, 38, '#443432', '#725444', '#2e2228');
+          derrick(B.fc, 160 + ox, 72, 34, '#2e262a', '#6e5244'); flame(B.fc, 160 + ox, 38, 7); smokePlume(B.fc, 160 + ox, 34, 20, '#2a1e20', '#3c2c2a');
+          derrick(B.fc, 540 + ox, 74, 30, '#2e262a', '#6e5244'); flame(B.fc, 540 + ox, 44, 6); smokePlume(B.fc, 540 + ox, 40, 18, '#2a1e20', '#3c2c2a');
+          for (let i = 0; i < 9; i++) { const x = 30 + i * 70 + ((i * 19) % 23) + ox; deadTree(B.nc, x, 98 + (i % 2), 20 + (i % 3) * 6, '#2a2222'); }
+          hills(C.fc, 99, 3322, 28, '#5a4034', '#8a644c'); hills(C.fc, 99, 3332, 18, '#46322c', '#70503e');
+          derrick(C.fc, 180 + ox, 99, 42, '#2e262a', '#6e5244'); flame(C.fc, 180 + ox, 57, 8); smokePlume(C.fc, 180 + ox, 52, 24, '#2a1e20', '#3c2c2a');
+          derrick(C.fc, 480 + ox, 99, 34, '#2e262a', '#6e5244'); flame(C.fc, 480 + ox, 65, 7); smokePlume(C.fc, 480 + ox, 60, 20, '#2a1e20', '#3c2c2a');
+          for (let i = 0; i < 12; i++) { const x = 20 + i * 54 + ((i * 17) % 19) + ox; cactus(C.nc, x, 98 + (i % 2), 12 + (i % 3) * 4, '#4a4638', '#6e6650'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // SKYWAY 19. Present: night interstate above the harbor and reactor.
+    skyway: {
+      // PAST: the old harbor at dusk. Stone bridge towers, brick warehouses,
+      // gas lamps, brickworks chimneys and an observatory on the hill.
+      past: () => {
+        const [sky, sc] = skyPane([['#1a1c40', 14], ['#2a2a58', 28], ['#443a68', 42], ['#664a6c', 56], ['#8e5e62', 70], ['#b87a56', 82], ['#e6a660', 92]], 95);
+        stars(sc, 9021, 70, 40, ['#fff2c8', '#cfe0ff', '#ffffff']);
+        sunCut(sc, 214, 66, 20, ['#fff6d0', '#ffe2a0', '#ffc070', '#ee9450'], 95);
+        cloud(sc, 40, 30, 84, '#c08a78', '#8a5c66', '#4a3658'); cloud(sc, 160, 50, 62, '#b87e70', '#7e5462', '#423056');
+        sc.fillStyle = '#1c2a44'; sc.fillRect(0, 95, W, 85);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#17233a' : '#243654');
+        for (let i = 0; i < 26; i++) rect(sc, (i * 61 + 7) % W, 98 + ((i * 43) % 68), 10 + (i % 4) * 6, 1, i % 2 ? '#3a4a66' : '#ffcf7a');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 9101, 14, '#3a3a5e', '#6a5a7a');
+          for (let x = 20 + ox; x < 620 + ox; x += 100) { rect(A.fc, x, 78, 14, 22, '#5a5068'); rect(A.fc, x, 78, 3, 22, '#8a7c90'); rect(A.fc, x - 2, 74, 18, 5, '#6e6078'); rect(A.fc, x + 5, 84, 4, 6, '#ffd88a'); }
+          rect(A.fc, 20 + ox, 88, 600, 4, '#4a4258'); rect(A.fc, 20 + ox, 88, 600, 1, '#8a7c90');
+          for (let x = 30 + ox; x < 620 + ox; x += 50) rect(A.fc, x, 80, 3, 10, '#5a5068');
+          for (let k = 0; k < 5; k++) { const x = 60 + k * 90 + ox; rect(A.fc, x, 80, 52, 20, k % 2 ? '#6a3e34' : '#5a3430'); rect(A.fc, x, 80, 52, 2, '#8a5644'); rect(A.fc, x + 6, 74, 10, 6, '#6a3e34'); for (let wy = 84; wy < 96; wy += 6) for (let wx = x + 6; wx < x + 46; wx += 10) rect(A.fc, wx, wy, 5, 3, (wx + wy) % 4 < 2 ? '#ffd88a' : '#2e1e24'); }
+          for (let x = 26 + ox; x < 640 + ox; x += 72) { rect(A.nc, x, 84, 2, 14, '#2e2c40'); rect(A.nc, x - 2, 82, 6, 3, '#3e3a52'); rect(A.nc, x - 1, 83, 4, 1, '#ffe6a8'); }
+          hills(B.fc, 99, 9111, 18, '#343458', '#62527a');
+          for (let k = 0; k < 4; k++) { const x = 50 + k * 150 + ox; rect(B.fc, x, 84, 96, 16, '#5e3a32'); rect(B.fc, x, 84, 96, 2, '#86523e'); for (let wx = x + 8; wx < x + 88; wx += 14) rect(B.fc, wx, 89, 7, 5, (wx / 14 | 0) % 2 ? '#ffd27a' : '#2e1e24'); rect(B.fc, x + 40, 56, 10, 28, '#6a4438'); rect(B.fc, x + 40, 56, 3, 28, '#8e5c48'); smokePlume(B.fc, x + 45, 54, 26, '#4a3a4c', '#66526a'); }
+          for (let i = 0; i < 7; i++) { const x = 30 + i * 94 + ((i * 17) % 23) + ox; rect(B.nc, x, 90, 34, 8, '#3a3040'); rect(B.nc, x, 90, 34, 1, '#6a5a70'); rect(B.nc, x + 8, 92, 8, 3, '#ffd27a'); }
+          hills(C.fc, 99, 9121, 34, '#3e4260', '#6e6a8c'); hills(C.fc, 99, 9131, 20, '#2e3450', '#565478');
+          dome(C.fc, 250 + ox, 76, 22, '#8a7c90', '#c8b8c0', '#2a2c48', '#ffd88a'); rect(C.fc, 238 + ox, 76, 24, 8, '#6a6078'); rect(C.fc, 264 + ox, 62, 3, 24, '#c8b8c0');
+          for (let k = 0; k < 5; k++) giantTree(C.fc, 70 + k * 40 + ox, 99, 30 + (k % 2) * 8, '#26384a', '#3e566a', '#3a2c2c');
+          for (let k = 0; k < 4; k++) gable(C.fc, 360 + k * 52 + ox, 88, 32, 12, '#cbb2a0', '#7a3a40', '#ffd88a');
+          for (let x = 30 + ox; x < 640 + ox; x += 84) { rect(C.nc, x, 86, 2, 12, '#2e2c40'); rect(C.nc, x - 2, 84, 6, 3, '#3e3a52'); rect(C.nc, x - 1, 85, 4, 1, '#ffe6a8'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: an aurora megacity. Crystal spires on dark water, arc
+      // gates, sky bridges between white towers, mag-lev and an orbital ring.
+      good: () => {
+        const [sky, sc] = skyPane([['#06122e', 14], ['#0c2246', 28], ['#12365e', 42], ['#1a4e76', 56], ['#23708c', 70], ['#3a94a0', 82], ['#6cc0b4', 92]], 95);
+        stars(sc, 5210, 90, 56, ['#ffffff', '#bfe8ff', '#ffe9a8']);
+        for (let b = 0; b < 4; b++) for (let x = 0; x < W; x++) { const y = 18 + b * 10 + Math.round(Math.sin(x * 0.03 + b * 1.3) * 7 + Math.sin(x * 0.012 + b) * 5); if (x % 2 === b % 2) rect(sc, x, y, 1, 2, ['#5fe8c8', '#7f9cff', '#8fe0a0', '#b48cff'][b]); if (x % 5 === 0) rect(sc, x, y - 1, 1, 1, '#c8fff0'); }
+        haloRings(sc, 250, 34, 12, '#9fe8ff', 2); sunCut(sc, 250, 34, 11, ['#ffffff', '#e8fbff', '#bfeeff', '#8fdcf4'], 95);
+        sc.fillStyle = '#0e2244'; sc.fillRect(0, 95, W, 85);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#0a1a38' : '#16305a');
+        for (let i = 0; i < 40; i++) rect(sc, (i * 53 + 11) % W, 98 + ((i * 37) % 72), 8 + (i % 4) * 5, 1, i % 3 === 0 ? '#7fe8d8' : '#3a7a9a');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          for (const q of [[70, 56], [130, 40], [410, 64], [470, 46], [570, 50]]) spireCrystal(A.fc, q[0] + ox, 96, q[1], '#bfe8f4', '#ffffff', '#5fe8f8');
+          arcGate(A.fc, 280 + ox, 96, 34, '#8fdcf0', '#ffffff', '#ffe89a');
+          for (const q of [[190, 44], [360, 38]]) spireCrystal(A.fc, q[0] + ox, 96, q[1], '#a8e0f0', '#e8fbff', '#8fe8a0');
+          for (let i = 0; i < 8; i++) { const x = 24 + i * 80 + ((i * 13) % 19) + ox; rect(A.nc, x, 94, 30, 4, '#1e4664'); rect(A.nc, x, 94, 30, 1, '#8fe8f8'); crystalCluster(A.nc, x + 15, 94, 10 + (i % 3) * 4, '#8fe0f0', '#ffffff'); }
+          const fp = slabPano(640, 98, 9212, { count: 22, minW: 12, maxW: 28, minH: 28, maxH: 84, baseCols: ['#dff2f8', '#c2e4f0', '#f2fafc', '#a8d4e8', '#e8f6fa', '#9fd0e4'], edgeCols: ['#8fe0f0', '#6fd0e8', '#5fe8c8'], winCols: ['#5fe8f8', '#9ff4ff', '#ffffff', '#ffe89a', '#7fe8b0'], darkWinCols: ['#3a7a9a', '#2e6a8a'], winChance: 0.6, winW: 2, winH: 2, gapX: 2, gapY: 2, spireChance: 0.55, tierChance: 0.5, roofLights: '#7fe8b0', beacon: '#ff6a6a' });
+          B.fc.drawImage(fp, 0, 0);
+          rect(B.fc, 40 + ox, 56, 240, 2, '#eaf6fb'); rect(B.fc, 40 + ox, 56, 240, 1, '#ffffff'); for (let k = 0; k < 8; k++) rect(B.fc, 60 + k * 30 + ox, 58, 2, 8, '#8fe0f0');
+          dome(B.fc, 420 + ox, 98, 22, '#eaf6fb', '#ffffff', '#5fe8f8', '#7fe8b0');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 54 + ((i * 17) % 19) + ox; rect(B.nc, x, 95, 26, 4, '#1e4664'); rect(B.nc, x, 95, 26, 1, '#8fe8f8'); }
+          hills(C.fc, 99, 9222, 30, '#1c6a78', '#4ec4c0'); hills(C.fc, 99, 9232, 20, '#124e62', '#2e9aa4');
+          for (let k = 0; k < 7; k++) spireCrystal(C.fc, 60 + k * 88 + ox, 92 - (k % 3) * 8, 28 + (k % 3) * 10, '#bfe8f4', '#ffffff', '#5fe8f8');
+          for (let a = 0; a < 360; a += 3) { const t = a * Math.PI / 180; rect(C.fc, Math.round(330 + ox + Math.cos(t) * 130), Math.round(40 + Math.sin(t) * 24), 2, 2, a % 15 === 0 ? '#ffe89a' : '#8fe8f8'); }
+        }
+        monorail(C.nc, 88, '#cfeaf6', '#ffffff', '#8fe8f8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the blackout city. A broken skyline under a red eclipse,
+      // a snapped sky bridge, a fallen overpass and a burning reactor dome.
+      bad: () => {
+        const [sky, sc] = skyPane([['#0c0a16', 14], ['#181226', 28], ['#281a36', 42], ['#3e2238', 56], ['#5a2a34', 70], ['#7a3430', 82], ['#9a442e', 92]], 95);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 23 * 23 && d2 > 17 * 17) rect(sc, 100 + dx, 46 + dy, 1, 1, d2 > 21 * 21 ? '#c84a3a' : '#ffb060'); }
+        disc(sc, 100, 46, 17, '#0c0810');
+        cloud(sc, 120, 24, 90, '#44283c', '#2c1a2c', '#160e1c'); cloud(sc, 240, 40, 68, '#4e2c3a', '#301c2c', '#180e1c');
+        for (let sx = 30; sx < W; sx += 66) smokePlume(sc, sx, 97, 24 + (sx % 3) * 8, '#241a24', '#34242c');
+        sc.fillStyle = '#141426'; sc.fillRect(0, 95, W, 85);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#0e0e1e' : '#1e1e34');
+        for (let i = 0; i < 34; i++) rect(sc, (i * 61 + 7) % W, 98 + ((i * 41) % 72), 8 + (i % 4) * 5, 1, i % 3 === 0 ? '#c8462e' : '#2a2a44');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        const fp = badBlockPano(640, 99, 9301, { count: 22, minW: 14, maxW: 34, minH: 22, maxH: 70 }); A.fc.drawImage(fp, 0, 0);
+        for (const ox of [-640, 0, 640]) {
+          for (const q of [[90, 56, 1], [300, 66, -1], [520, 52, 1]]) badSpire(A.fc, q[0] + ox, q[1], q[2]);
+          for (let x = 40 + ox; x < 620 + ox; x += 80) { rect(A.fc, x, 82, 56, 3, '#2e2630'); rect(A.fc, x + 10, 85, 4, 11, '#241e26'); rect(A.fc, x + 40, 85, 4, 11, '#241e26'); if ((x / 80 | 0) % 3 === 1) { rect(A.fc, x + 24, 82, 8, 6, '#3a2e34'); flame(A.fc, x + 28, 82, 6); } }
+          for (let i = 0; i < 12; i++) { const bx = 10 + i * 52 + ox; rect(A.nc, bx, 94, 38, 12, '#2a2430'); rect(A.nc, bx, 94, 38, 1, '#4e4048'); for (let k = 0; k < 4; k++) rect(A.nc, bx + 4 + k * 9, 97, 5, 4, k % 2 ? '#ff7a4a' : '#12101a'); if (i % 3 === 0) flame(A.nc, bx + 20, 94, 7); }
+          const fp1 = badBlockPano(640, 99, 9311, { count: 20, minW: 16, maxW: 38, minH: 20, maxH: 64 }); B.fc.drawImage(fp1, 0, 0);
+          for (let px = 60 + ox; px < 420 + ox; px += 44) { const hh = 26 - (((px - ox - 60) / 44 | 0) % 3) * 4; rect(B.fc, px, 99 - hh, 6, hh, '#2e2a36'); rect(B.fc, px, 99 - hh, 2, hh, '#5a4a54'); }
+          lineRects(B.fc, 56 + ox, 68, 250 + ox, 78, 30, '#2e2a36', 5); lineRects(B.fc, 250 + ox, 78, 300 + ox, 98, 16, '#241e2a', 5); lineRects(B.fc, 300 + ox, 98, 440 + ox, 82, 24, '#2e2a36', 5);
+          badStacks(B.fc, [[480, 44], [520, 38]], ox);
+          for (let i = 0; i < 9; i++) { const x = 24 + i * 70 + ((i * 13) % 21) + ox; rect(B.nc, x, 94, 34, 10, '#241e2a'); rect(B.nc, x, 94, 34, 1, '#483a44'); deadTree(B.nc, x + 12, 94, 16 + (i % 3) * 5, '#1e1a22'); rect(B.nc, x + 4, 97, 6, 3, '#ff7a4a'); }
+          hills(C.fc, 99, 9322, 28, '#2e2438', '#5a3c48'); hills(C.fc, 99, 9332, 18, '#221c2c', '#46303c');
+          dome(C.fc, 220 + ox, 78, 26, '#3a2e3a', '#6a4a52', '#1a1420', '#ff8a4a'); rect(C.fc, 194 + ox, 94, 54, 8, '#2e242e'); flame(C.fc, 220 + ox, 72, 10); smokePlume(C.fc, 220 + ox, 64, 30, '#241a22', '#38262c');
+          badStacks(C.fc, [[430, 42], [464, 34]], ox);
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 20 + (i % 3) * 8, '#1e1a24');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // PARADOX CITY. Present: purple clockwork capital with the star gate.
+    paradox: {
+      // PAST: a clockwork renaissance town. Stone clock towers over a market
+      // square, arcades, villas, a windmill, aqueduct and a hilltop abbey.
+      past: () => {
+        const [sky, sc] = skyPane([['#3a2c66', 14], ['#64407a', 28], ['#9a547c', 42], ['#c86c74', 56], ['#e88a6c', 70], ['#f6ac78', 82], ['#ffd09a', 93]], 96);
+        sunRays(sc, 160, 50, 20, 108, 95, '#ffe6bc', 9); sunCut(sc, 160, 50, 20, ['#fffce8', '#fff2c0', '#ffd890', '#ffb468'], 95);
+        cloud(sc, 40, 24, 78, '#ffd8b2', '#e08c7c', '#86486c'); cloud(sc, 230, 30, 70, '#ffd2a8', '#d88072', '#7c4466'); cloud(sc, 140, 58, 50, '#ffca9c', '#cc7468', '#743e60');
+        sc.fillStyle = '#6a5a5a'; sc.fillRect(0, 95, W, 85);
+        for (let i = 0; i < 90; i++) { const x = (i * 47 + 9) % W, y = 100 + ((i * 29) % 74); rect(sc, x, y, 8 + (i % 4) * 4, 1, i % 2 ? '#5c4e50' : '#7a6a66'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          clockTower(A.fc, 140 + ox, 99, 74, '#c8a07a', '#ffe0b4', '#fff2c8', '#8a4a3e', '#3a2a2c');
+          clockTower(A.fc, 180 + ox, 99, 40, '#b8906e', '#f0d0a4', '#fff2c8', '#7a4038', '#3a2a2c');
+          for (let k = 0; k < 4; k++) gable(A.fc, 232 + k * 58 + ox, 84, 44, 15, '#d8b892', '#96463a', '#5a3a28');
+          for (let k = 0; k < 3; k++) gable(A.fc, 20 + k * 36 + ox, 88, 28, 11, '#cbb08a', '#7a3a34', '#5a3a28');
+          for (let x = 24 + ox; x < 640 + ox; x += 70) { rect(A.nc, x, 96, 38, 3, '#7a6a62'); rect(A.nc, x, 96, 38, 1, '#a8968a'); rect(A.nc, x + 4, 93, 2, 3, '#4a3a3a'); rect(A.nc, x + 30, 93, 2, 3, '#4a3a3a'); }
+          oldArcade(B.fc, 40 + ox, 300 + ox, 78, '#c09a76', '#ecc8a0'); oldArcade(B.fc, 360 + ox, 610 + ox, 80, '#b48e6c', '#e2bc94');
+          for (let k = 0; k < 3; k++) { gable(B.fc, 80 + k * 70 + ox, 84, 40, 15, '#e0c49c', '#9a4838', '#5a3828'); windmill(B.fc, 470 + k * 20 + ox, 99, 38 - k * 4, '#c8a882', '#f2d8b0'); }
+          hills(C.fc, 99, 4121, 34, '#8a7478', '#c8a8a0'); hills(C.fc, 99, 4131, 22, '#6e5c66', '#a88c8c');
+          clockTower(C.fc, 250 + ox, 70, 44, '#c8a07a', '#ffe0b4', '#fff2c8', '#8a4a3e', '#3a2a2c');
+          for (let k = 0; k < 7; k++) giantTree(C.fc, 64 + k * 64 + ox, 98, 30 + (k % 3) * 8, '#34543e', '#52744e', '#463224');
+          for (let x = 30 + ox; x < 640 + ox; x += 120) { gable(C.nc, x, 90, 24, 10, '#d8bc96', '#8a4438', '#ffe6b0'); rect(C.nc, x + 6, 95, 4, 4, '#5a3a28'); }
+        }
+        treeLine(A.nc, 640, 98, 4141, ['#3a5a48', '#4c7254', '#608a60']); treeLine(B.nc, 640, 98, 4142, ['#3a5a48', '#4c7254', '#608a60']);
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the luminous time capital. A giant golden ring gate, white
+      // gold crystal spires, sky bridges, domes and a floating sanctuary.
+      good: () => {
+        const [sky, sc] = skyPane([['#0c2a5a', 14], ['#12467e', 28], ['#1c6a9c', 42], ['#3a9ab4', 56], ['#6cc8c0', 70], ['#a8e6c4', 82], ['#f0f2c0', 92]], 94);
+        haloRings(sc, 240, 36, 16, '#ffe9a0', 3); sunCut(sc, 240, 36, 15, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 94);
+        for (let b = 0; b < 3; b++) for (let x = 0; x < W; x++) { const y = 12 + b * 9 + Math.round(Math.sin(x * 0.028 + b * 1.4) * 6); if (x % 2 === b % 2) rect(sc, x, y, 1, 2, ['#ffe9a0', '#8fe8d8', '#9fd0ff'][b]); }
+        cloud(sc, 40, 22, 80, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 150, 46, 58, '#ffffff', '#e6f4fa', '#aed6e8');
+        rainbow(sc, 60, 94, 56);
+        sc.fillStyle = '#2a8a9a'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#237888' : '#3aa4b0');
+        for (let i = 0; i < 60; i++) rect(sc, (i * 53 + 11) % W, 98 + ((i * 37) % 74), 2 + (i % 3), 1, '#e0f8e8');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          arcGate(A.fc, 300 + ox, 98, 64, '#ffe9a0', '#fffbe0', '#8fe8d8'); arcGate(A.fc, 300 + ox, 98, 46, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (const q of [[80, 58], [140, 40], [470, 62], [540, 44], [600, 36]]) spireCrystal(A.fc, q[0] + ox, 98, q[1], '#ffe9b8', '#ffffff', '#8fe8d8');
+          for (let i = 0; i < 9; i++) { const x = 22 + i * 70 + ((i * 13) % 17) + ox; rect(A.nc, x, 96, 28, 4, '#f2fafc'); rect(A.nc, x, 96, 28, 1, '#ffffff'); crystalCluster(A.nc, x + 14, 96, 10 + (i % 3) * 4, '#ffe9b0', '#ffffff'); }
+          const fp = slabPano(640, 98, 4212, { count: 20, minW: 14, maxW: 30, minH: 28, maxH: 82, baseCols: ['#fff4d8', '#f2e2bc', '#fffaf0', '#e8d8b8', '#f6ecd0'], edgeCols: ['#ffe9a0', '#8fe8d8', '#ffe08a'], winCols: ['#8fe8f8', '#5fe0d0', '#ffe89a', '#ffffff'], darkWinCols: ['#c8b890', '#b8a880'], winChance: 0.55, winW: 2, winH: 2, gapX: 2, gapY: 2, spireChance: 0.6, tierChance: 0.5, roofLights: '#ffe89a', beacon: '#8fe8d8' });
+          B.fc.drawImage(fp, 0, 0);
+          rect(B.fc, 40 + ox, 56, 240, 2, '#fff6dc'); rect(B.fc, 40 + ox, 56, 240, 1, '#ffffff'); for (let k = 0; k < 8; k++) rect(B.fc, 60 + k * 30 + ox, 58, 2, 8, '#ffe9a0');
+          dome(B.fc, 430 + ox, 98, 24, '#fff4d8', '#ffffff', '#8fe8d8', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 54 + ((i * 17) % 19) + ox; rect(B.nc, x, 96, 26, 4, '#f6ecd0'); rect(B.nc, x, 96, 26, 1, '#ffffff'); rect(B.nc, x + 5, 98, 16, 1, '#8fe8d8'); }
+          hills(C.fc, 100, 4222, 30, '#5cc8b8', '#b0f0d8'); hills(C.fc, 101, 4232, 20, '#3aa8a0', '#7fe0d0');
+          dome(C.fc, 240 + ox, 98, 28, '#fff4d8', '#ffffff', '#8fe8d8', '#ffe89a'); spireCrystal(C.fc, 240 + ox, 68, 32, '#ffe9b8', '#ffffff', '#8fe8d8');
+          for (const q of [[80, 50], [150, 38], [430, 54], [520, 40], [600, 46]]) spireCrystal(C.fc, q[0] + ox, 98, q[1], '#ffe9b8', '#f6ecd0', '#8fe8d8');
+          for (let a = 0; a < 360; a += 4) { const t = a * Math.PI / 180; rect(C.fc, Math.round(330 + ox + Math.cos(t) * 150), Math.round(34 + Math.sin(t) * 20), 2, 2, a % 20 === 0 ? '#ffe89a' : '#8fe8d8'); }
+          for (let i = 0; i < 12; i++) { const x = 18 + i * 52 + ((i * 13) % 17) + ox; rect(C.nc, x, 96, 24, 4, '#f6ecd0'); rect(C.nc, x, 96, 24, 1, '#ffffff'); crystalCluster(C.nc, x + 12, 96, 8 + (i % 3) * 3, '#ffe9b0', '#ffffff'); }
+        }
+        monorail(C.nc, 88, '#fff4d8', '#ffffff', '#8fe8d8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the broken timeline. Cracked clock towers, a giant crashed
+      // ring gate, tumbling debris and a burning time core under a red eclipse.
+      bad: () => {
+        const [sky, sc] = skyPane([['#140c1c', 14], ['#24122a', 28], ['#3a1a34', 42], ['#56243a', 56], ['#76303a', 70], ['#963c36', 82], ['#b84c30', 92]], 95);
+        for (let dy = -20; dy <= 20; dy++) for (let dx = -20; dx <= 20; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 25 * 25 && d2 > 19 * 19) rect(sc, 230 + dx, 46 + dy, 1, 1, d2 > 23 * 23 ? '#9a2a3a' : '#ff7a5a'); }
+        disc(sc, 230, 46, 19, '#100810');
+        bolt(sc, 70, 10, 44, '#ffd0a0', 2); bolt(sc, 286, 20, 30, '#ff9a7a', 1);
+        cloud(sc, 40, 26, 90, '#4a2838', '#2e1a2c', '#160e1c'); cloud(sc, 200, 36, 72, '#542c3a', '#341c2e', '#180e1e');
+        for (let sx = 30; sx < W; sx += 60) smokePlume(sc, sx, 98, 28 + (sx % 3) * 10, '#241824', '#36242e');
+        sc.fillStyle = '#241c2c'; sc.fillRect(0, 95, W, 85);
+        for (let i = 0; i < 70; i++) { const x = (i * 43 + 7) % W, y = 100 + ((i * 31) % 74); rect(sc, x, y, 6 + (i % 4) * 4, 1, i % 2 ? '#1c1624' : '#32283a'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        const fp = badBlockPano(640, 99, 4401, { count: 20, minW: 14, maxW: 34, minH: 22, maxH: 66 }); A.fc.drawImage(fp, 0, 0);
+        for (const ox of [-640, 0, 640]) {
+          clockTower(A.fc, 120 + ox, 99, 66, '#4a3a48', '#7a5a5e', '#ff9a6a', '#3a2434', '#1a1220');
+          clockTower(A.fc, 470 + ox, 99, 54, '#463644', '#74545a', '#ff8a5a', '#362032', '#1a1220');
+          badSpire(A.fc, 250 + ox, 58, -1); badSpire(A.fc, 300 + ox, 46, 1); badSpire(A.fc, 580 + ox, 52, -1);
+          for (let i = 0; i < 16; i++) rect(A.fc, (i * 41 + 13) % 640 + ox, 30 + (i * 23) % 50, 3, 2, i % 3 === 0 ? '#ff8a5a' : '#3a2c38');
+          for (let i = 0; i < 12; i++) { const bx = 10 + i * 52 + ox; rect(A.nc, bx, 94, 38, 12, '#241c2a'); rect(A.nc, bx, 94, 38, 1, '#463644'); for (let k = 0; k < 4; k++) rect(A.nc, bx + 4 + k * 9, 97, 5, 4, k % 2 ? '#ff7a4a' : '#12101a'); if (i % 3 === 0) flame(A.nc, bx + 20, 94, 7); }
+          hills(B.fc, 99, 4412, 26, '#34283a', '#5c4050');
+          arcGate(B.fc, 300 + ox, 99, 52, '#5a4a5c', '#8a6a6c', '#ff8a5a'); for (let k = 0; k < 26; k++) rect(B.fc, 250 + k * 4 + ox, 44 + (k % 4) * 3, 3, 2, '#2a2030');
+          badStacks(B.fc, [[120, 42], [500, 38]], ox);
+          for (let i = 0; i < 10; i++) { const x = 22 + i * 64 + ((i * 13) % 19) + ox; deadTree(B.nc, x, 98 + (i % 2), 18 + (i % 3) * 6, '#1e1822'); if (i % 2 === 0) { rect(B.nc, x + 2, 96, 4, 3, '#ff7a4a'); flame(B.nc, x + 4, 90, 5); } }
+          hills(C.fc, 99, 4422, 30, '#2e2434', '#563a48'); hills(C.fc, 99, 4432, 18, '#221a2a', '#42303e');
+          for (let dy = -20; dy <= 20; dy++) for (let dx = -20; dx <= 20; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 20 * 20) rect(C.fc, 240 + ox + dx, 84 + dy, 1, 1, d2 > 15 * 15 ? '#ff8a4a' : d2 > 9 * 9 ? '#ffc060' : '#fff0b0'); }
+          smokePlume(C.fc, 240 + ox, 64, 30, '#281c26', '#3c2830'); smokePlume(C.fc, 300 + ox, 76, 26, '#241822', '#36242c');
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 20 + (i % 3) * 8, '#1e1a24');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // RED MESA 19. Present: red-rock desert at golden hour.
+    mesa: {
+      // PAST: the ancient mesa. Big step temples, carved canyon walls, adobe
+      // houses, rock pillars and rows of tall cacti under a hot sky.
+      past: () => {
+        const [sky, sc] = skyPane([['#5a2a4a', 14], ['#8a3e52', 28], ['#b8544e', 42], ['#d86e4a', 56], ['#ee8a4a', 70], ['#f8a85a', 82], ['#ffd088', 93]], 96);
+        haloRings(sc, 250, 40, 22, '#ffe0a0', 2); sunRays(sc, 250, 40, 16, 110, 95, '#ffe2b0', 10); sunCut(sc, 250, 40, 20, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 95);
+        cloud(sc, 30, 26, 80, '#ffcc9a', '#d87a6a', '#7a3e5a'); cloud(sc, 150, 44, 60, '#ffc490', '#cc6e64', '#6e3854');
+        sc.fillStyle = '#a05a40'; sc.fillRect(0, 95, W, 85);
+        for (let i = 0; i < 80; i++) { const x = (i * 47 + 9) % W, y = 100 + ((i * 29) % 74); rect(sc, x, y, 8 + (i % 4) * 5, 1, i % 2 ? '#8e4c38' : '#b86e4c'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 5101, 22, '#8a4a4a', '#c8806a');
+          cragFn(A.fc, 330 + ox, 99, 120, 30, '#a45e4a', '#e09a6e', '#6a3a38'); cragFn(A.fc, 230 + ox, 99, 90, 18, '#96564a', '#d08e6e', '#663a3a');
+          stepTemple(A.fc, 110 + ox, 99, 62, '#c88a5e', '#f4c48a', '#6e3e36'); stepTemple(A.fc, 470 + ox, 99, 38, '#b87c54', '#e6b47e', '#6e3e36');
+          for (let i = 0; i < 11; i++) cactus(A.nc, 16 + i * 60 + ((i * 13) % 19) + ox, 99, 22 + (i % 3) * 10, '#3e6a4a', '#6a9a62');
+          for (let i = 0; i < 6; i++) { rect(A.nc, 30 + i * 105 + ox, 92, 10, 8, '#b07a52'); rect(A.nc, 30 + i * 105 + ox, 92, 10, 1, '#d8a470'); rect(A.nc, 34 + i * 105 + ox, 88, 2, 5, '#6e3e36'); }
+          hills(B.fc, 99, 5111, 26, '#96524a', '#d48a6e'); hills(B.fc, 99, 5121, 14, '#7c4444', '#b87060');
+          stepTemple(B.fc, 50 + ox, 99, 40, '#c88a5e', '#f4c48a', '#6e3e36'); stepTemple(B.fc, 250 + ox, 99, 66, '#d0946a', '#f8cc94', '#6e3e36'); stepTemple(B.fc, 540 + ox, 99, 44, '#bc8058', '#eab882', '#6e3e36');
+          oldArcade(B.fc, 330 + ox, 470 + ox, 84, '#b47a52', '#e6b884');
+          for (let i = 0; i < 12; i++) { const x = 14 + i * 54 + ((i * 17) % 17) + ox; rect(B.nc, x, 94, 30, 6, '#c08a5e'); rect(B.nc, x, 94, 30, 1, '#e8b884'); rect(B.nc, x + 4, 96, 22, 2, '#8a4a3e'); cactus(B.nc, x + 14, 94, 16 + (i % 3) * 6, '#3e6a4a', '#6a9a62'); }
+          hills(C.fc, 99, 5131, 30, '#84484a', '#c67a66'); hills(C.fc, 99, 5141, 16, '#6e3a3e', '#aa665a');
+          cragFn(C.fc, 40 + ox, 99, 190, 74, '#a45e4a', '#e09a6e', '#6a3a38'); cragFn(C.fc, 440 + ox, 99, 190, 66, '#9a5646', '#d69268', '#643638');
+          stepTemple(C.fc, 330 + ox, 99, 56, '#d0946a', '#f8cc94', '#6e3e36');
+          for (let i = 0; i < 8; i++) cactus(C.nc, 20 + i * 82 + ((i * 13) % 23) + ox, 99, 26 + (i % 3) * 10, '#34584a', '#5e8a62');
+          for (let i = 0; i < 5; i++) { rect(C.nc, 50 + i * 130 + ox, 90, 12, 10, '#b07a52'); rect(C.nc, 50 + i * 130 + ox, 90, 12, 1, '#d8a470'); rect(C.nc, 55 + i * 130 + ox, 86, 2, 5, '#6e3e36'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the solar mesa. Rows of solar towers on green terraced
+      // ridges, glass domes, arc gates, crystal farms and groves of trees.
+      good: () => {
+        const [sky, sc] = skyPane([['#123e8e', 14], ['#1e5cae', 28], ['#3484cc', 42], ['#58aade', 56], ['#86cae8', 70], ['#b6e4ea', 82], ['#e6f6dc', 92]], 95);
+        haloRings(sc, 70, 36, 16, '#fff2b0', 3); sunCut(sc, 70, 36, 15, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 95);
+        cloud(sc, 170, 22, 84, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 280, 44, 60, '#ffffff', '#e6f4fa', '#aed6e8'); cloud(sc, 40, 58, 48, '#ffffff', '#e0f0f8', '#a4cfe6');
+        sc.fillStyle = '#5eb87e'; sc.fillRect(0, 95, W, 85);
+        for (let i = 0; i < 80; i++) { const x = (i * 47 + 9) % W, y = 100 + ((i * 29) % 74); rect(sc, x, y, 10 + (i % 4) * 5, 1, i % 2 ? '#4ea86e' : '#74cc90'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 5201, 16, '#5cc27e', '#a8ecb4');
+          cragFn(A.fc, 80 + ox, 99, 150, 32, '#58b478', '#98e0a8', '#3e9462'); cragFn(A.fc, 420 + ox, 99, 170, 40, '#50aa74', '#90dc9e', '#3a8c5e');
+          for (const q of [[130, 150, 54, 74], [190, 150, 54, 64], [480, 170, 50, 80], [560, 170, 50, 68]]) solarTower(A.fc, q[0] + ox, q[1], q[2], '#dff2f8', '#ffffff', '#ffe89a');
+          dome(A.fc, 330 + ox, 99, 26, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(A.fc, 372 + ox, 99, 16, '#e2f4fa', '#ffffff', '#4ad8ec', '#5fe0b0');
+          arcGate(A.fc, 280 + ox, 99, 24, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 54 + ((i * 13) % 19) + ox; rect(A.nc, x, 96, 26, 4, '#f2fafc'); rect(A.nc, x, 96, 26, 1, '#ffffff'); crystalCluster(A.nc, x + 13, 96, 8 + (i % 3) * 3, '#9fe0ee', '#ffffff'); }
+          hills(B.fc, 99, 5211, 30, '#6ec88c', '#b6ecc4'); hills(B.fc, 99, 5221, 18, '#4eb870', '#8fe0a0');
+          for (let k = 0; k < 5; k++) dome(B.fc, 80 + k * 44 + ox, 98, 18, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          solarTower(B.fc, 320 + ox, 98, 72, '#dff2f8', '#ffffff', '#ffe89a'); solarTower(B.fc, 390 + ox, 98, 52, '#dff2f8', '#ffffff', '#ffe89a'); solarTower(B.fc, 545 + ox, 98, 64, '#dff2f8', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 14 + i * 54 + ((i * 17) % 17) + ox; rect(B.nc, x, 95, 28, 4, '#f2fafc'); rect(B.nc, x, 95, 28, 1, '#ffffff'); rect(B.nc, x + 5, 97, 18, 1, '#4ad8ec'); }
+          cragFn(C.fc, 50 + ox, 99, 170, 52, '#54ae76', '#94dea6', '#3a9060'); cragFn(C.fc, 430 + ox, 99, 180, 46, '#4ea870', '#8edaa0', '#368a5c');
+          solarTower(C.fc, 120 + ox, 62, 42, '#dff2f8', '#ffffff', '#ffe89a'); solarTower(C.fc, 190 + ox, 58, 34, '#dff2f8', '#ffffff', '#ffe89a');
+          dome(C.fc, 300 + ox, 98, 24, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); arcGate(C.fc, 300 + ox, 98, 32, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let k = 0; k < 5; k++) giantTree(C.nc, 40 + k * 110 + ox, 98, 26 + (k % 2) * 6, '#2e7a4e', '#54a862', '#4a3626');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the cracked mesa. Dark gouged rock, a burning step temple,
+      // oil derricks and smoke, broken blocks, glowing lava cracks, dead trees.
+      bad: () => {
+        const [sky, sc] = skyPane([['#1c1016', 12], ['#30161c', 26], ['#4c1e20', 40], ['#6e2a22', 54], ['#903a24', 68], ['#b24c28', 80], ['#d0622e', 90]], 95);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 23 * 23 && d2 > 17 * 17) rect(sc, 140 + dx, 44 + dy, 1, 1, d2 > 21 * 21 ? '#c84a2a' : '#ff9a50'); }
+        disc(sc, 140, 44, 17, '#120a0e');
+        cloud(sc, 40, 24, 86, '#54282a', '#341a1e', '#180c10'); cloud(sc, 180, 40, 66, '#5e2e2c', '#3a1e20', '#1a0e12');
+        for (let sx = 30; sx < W; sx += 58) smokePlume(sc, sx, 97, 30 + (sx % 3) * 10, '#26161a', '#3a2222');
+        sc.fillStyle = '#3c2228'; sc.fillRect(0, 95, W, 85);
+        for (let i = 0; i < 80; i++) { const x = (i * 47 + 9) % W, y = 100 + ((i * 29) % 74); rect(sc, x, y, 8 + (i % 4) * 5, 1, i % 3 === 0 ? '#ff7a3a' : (i % 2 ? '#2c181e' : '#4c2c30')); }
+        for (let i = 0; i < 5; i++) { const y = 104 + i * 16; let x = 0; while (x < W) { const len = 20 + ((x * 7 + i * 31) % 60); rect(sc, x, y + Math.round(Math.sin(x * 0.05 + i) * 3), len, 1, i % 2 ? '#ff8a3a' : '#ffbe5a'); x += len + 10 + (i * 7) % 20; } }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 5301, 20, '#4a2628', '#7a4436');
+          cragFn(A.fc, 60 + ox, 99, 170, 50, '#4a2a2c', '#7e4a3a', '#301a20'); cragFn(A.fc, 420 + ox, 99, 180, 58, '#44262a', '#764234', '#2c181e');
+          stepTemple(A.fc, 320 + ox, 99, 50, '#5a3a36', '#8a5a48', '#221418'); stepTemple(A.fc, 360 + ox, 99, 30, '#523430', '#805242', '#221418');
+          for (let i = 0; i < 10; i++) { const x = 14 + i * 62 + ((i * 13) % 19) + ox; deadTree(A.nc, x, 99, 18 + (i % 3) * 6, '#221418'); if (i % 3 === 0) flame(A.nc, x + 2, 99 - 18 - (i % 3) * 6 + 8, 6); }
+          const fp = badBlockPano(640, 99, 5311, { count: 16, minW: 14, maxW: 34, minH: 18, maxH: 46 }); B.fc.drawImage(fp, 0, 0);
+          derrick(B.fc, 110 + ox, 99, 46, '#2c1c20', '#6e4634'); flame(B.fc, 110 + ox, 53, 8); smokePlume(B.fc, 110 + ox, 48, 26, '#28161a', '#3c2222');
+          derrick(B.fc, 430 + ox, 99, 38, '#2c1c20', '#6e4634'); flame(B.fc, 430 + ox, 61, 7); smokePlume(B.fc, 430 + ox, 56, 22, '#28161a', '#3c2222');
+          for (let i = 0; i < 9; i++) { const x = 20 + i * 68 + ((i * 17) % 21) + ox; rect(B.nc, x, 94, 34, 9, '#2c1a20'); rect(B.nc, x, 94, 34, 1, '#5a3a34'); rect(B.nc, x + 6, 96, 8, 4, i % 2 ? '#ff7a3a' : '#140c10'); if (i % 2 === 0) flame(B.nc, x + 20, 94, 7); }
+          hills(C.fc, 99, 5322, 30, '#44262a', '#74402f'); hills(C.fc, 99, 5332, 18, '#341c20', '#5c3028');
+          cragFn(C.fc, 40 + ox, 99, 190, 62, '#4a2a2c', '#7e4a3a', '#301a20'); cragFn(C.fc, 440 + ox, 99, 190, 56, '#44262a', '#764234', '#2c181e');
+          derrick(C.fc, 120 + ox, 74, 40, '#2c1c20', '#6e4634'); flame(C.fc, 120 + ox, 34, 8); smokePlume(C.fc, 120 + ox, 28, 24, '#28161a', '#3c2222');
+          derrick(C.fc, 540 + ox, 78, 36, '#2c1c20', '#6e4634'); flame(C.fc, 540 + ox, 42, 7); smokePlume(C.fc, 540 + ox, 36, 22, '#28161a', '#3c2222');
+          for (let i = 0; i < 12; i++) { const x = 18 + i * 54 + ((i * 17) % 19) + ox; if (i % 2) cactus(C.nc, x, 99, 14 + (i % 3) * 5, '#3a2c2c', '#5a403a'); else { deadTree(C.nc, x, 99, 18 + (i % 3) * 6, '#221418'); flame(C.nc, x + 2, 82, 6); } }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // NEON HARBOR 19. Present: neon-lit port city by the docks.
+    harbor: {
+      // PAST: the old port at dawn. A stone lighthouse, galleons in the bay,
+      // brick warehouses, arcades, a windmill, gas lamps and wooden docks.
+      past: () => {
+        const [sky, sc] = skyPane([['#2a2a5e', 14], ['#44386e', 28], ['#6e4678', 42], ['#9a5874', 56], ['#c66e68', 70], ['#e88a60', 82], ['#ffb478', 93]], 94);
+        stars(sc, 6601, 60, 34, ['#fff2c8', '#ffffff', '#cfe0ff']);
+        sunRays(sc, 180, 60, 16, 104, 92, '#ffe0b0', 9); sunCut(sc, 180, 60, 18, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 94);
+        cloud(sc, 30, 26, 80, '#ffd0a8', '#d87e72', '#7c4466'); cloud(sc, 230, 42, 62, '#ffc89c', '#cc7468', '#743e60');
+        sc.fillStyle = '#2a5a7a'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#224c6c' : '#346c8c');
+        for (let i = 0; i < 24; i++) rect(sc, (i * 61 + 7) % W, 98 + ((i * 43) % 68), 10 + (i % 4) * 6, 1, i % 2 ? '#3e7896' : '#ffcf8a');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 6101, 14, '#3e3e66', '#6e607e');
+          beacon(A.fc, 90 + ox, 97, 44, '#d6c2a0', '#fff0cc', '#fff2b0');
+          for (const q of [[160, 0.95], [290, 0.8], [430, 1.05], [560, 0.72]]) sailShip(A.fc, q[0] + ox, 90, q[1], '#5a3c30', '#c89a6a', '#f6e6c4');
+          gable(A.fc, 350 + ox, 84, 36, 14, '#d8c09a', '#96463a', '#ffd88a'); gable(A.fc, 410 + ox, 86, 28, 12, '#cbb28c', '#7a3a34', '#ffd88a');
+          for (let x = 24 + ox; x < 640 + ox; x += 64) { rect(A.nc, x, 95, 46, 7, '#8a6a44'); rect(A.nc, x, 95, 46, 1, '#c89a66'); rect(A.nc, x + 4, 93, 2, 2, '#5a4030'); rect(A.nc, x + 40, 93, 2, 2, '#5a4030'); }
+          for (let x = 40 + ox; x < 640 + ox; x += 96) { rect(A.nc, x, 84, 2, 12, '#3a2c30'); rect(A.nc, x - 2, 82, 6, 3, '#4a3a40'); rect(A.nc, x - 1, 83, 4, 1, '#ffe6a8'); }
+          oldArcade(B.fc, 40 + ox, 280 + ox, 76, '#a86e4a', '#e0ac78'); oldArcade(B.fc, 350 + ox, 600 + ox, 78, '#9e6646', '#d8a270');
+          for (let k = 0; k < 5; k++) { gable(B.fc, 70 + k * 44 + ox, 82, 34, 14, k % 2 ? '#dcc49e' : '#cfb690', k % 2 ? '#964434' : '#7a3a30', '#ffd27a'); rect(B.fc, 80 + k * 44 + ox, 74, 12, 8, k === 2 ? '#b8503a' : '#8a7a62'); }
+          windmill(B.fc, 520 + ox, 99, 42, '#c8b08a', '#f0dcb4');
+          for (let x = 20 + ox; x < 640 + ox; x += 80) { rect(B.nc, x, 96, 34, 4, '#a07a50'); rect(B.nc, x, 96, 34, 1, '#d8b480'); rect(B.nc, x + 5, 90, 22, 6, '#8a5c3c'); rect(B.nc, x + 5, 90, 22, 1, '#bc8c5c'); rect(B.nc, x + 4, 92, 24, 1, '#4a3428'); }
+          hills(C.fc, 99, 6121, 30, '#4e5674', '#8e8c9c'); hills(C.fc, 99, 6131, 18, '#3c4460', '#6e6e84');
+          beacon(C.fc, 110 + ox, 74, 42, '#d6c2a0', '#fff0cc', '#fff2b0');
+          for (let k = 0; k < 6; k++) giantTree(C.fc, 220 + k * 44 + ox, 98, 32 + (k % 2) * 8, '#2e4e4a', '#4c7262', '#463224');
+          for (const q of [[450, 0.9], [570, 0.7]]) sailShip(C.fc, q[0] + ox, 92, q[1], '#50362c', '#c08e60', '#f0dcb8');
+          for (let x = 30 + ox; x < 640 + ox; x += 100) { rect(C.nc, x, 94, 12, 10, '#7a5636'); rect(C.nc, x, 94, 12, 1, '#b08052'); rect(C.nc, x + 10, 96, 8, 8, '#8a6440'); rect(C.nc, x + 10, 96, 8, 1, '#bc8c5c'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the tidal future. Sea turbines and glass domes in clean
+      // blue water, a white port skyline with cranes, arc gates and a mag-lev.
+      good: () => {
+        const [sky, sc] = skyPane([['#0c4e9a', 14], ['#1268b2', 28], ['#2086c8', 42], ['#40a4de', 56], ['#6ec4e8', 70], ['#a2deee', 82], ['#d8f4e0', 93]], 93);
+        haloRings(sc, 250, 34, 15, '#fff2b0', 2); sunCut(sc, 250, 34, 14, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 93);
+        cloud(sc, 30, 22, 82, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 160, 44, 60, '#ffffff', '#e6f4fa', '#aed6e8');
+        rainbow(sc, 60, 93, 56);
+        sc.fillStyle = '#1e94b4'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#1882a2' : '#2aa4c2');
+        for (let i = 0; i < 60; i++) rect(sc, (i * 53 + 11) % W, 96 + ((i * 37) % 76), 2 + (i % 3), 1, '#c8f4f4');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 6201, 12, '#5cc27e', '#a8ecb4');
+          for (const q of [[70, 56], [130, 42], [420, 64], [480, 46], [570, 50]]) turbine(A.fc, q[0] + ox, 96, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          for (const q of [[240, 26], [300, 18]]) dome(A.fc, q[0] + ox, 95, q[1], '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          arcGate(A.fc, 360 + ox, 95, 26, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 54 + ((i * 13) % 19) + ox; rect(A.nc, x, 95, 28, 4, '#f2fafc'); rect(A.nc, x, 95, 28, 1, '#ffffff'); rect(A.nc, x + 5, 97, 18, 1, '#4ad8ec'); }
+          const fp = slabPano(640, 97, 6212, { count: 20, minW: 14, maxW: 30, minH: 26, maxH: 80, baseCols: ['#e4f2f8', '#d2e8f2', '#f2fafc', '#c2e0ee', '#ffffff'], edgeCols: ['#a8dcea', '#8cd0e4', '#5fe0b0'], winCols: ['#4ad8ec', '#8ceaf8', '#ffe89a', '#5fe0b0'], darkWinCols: ['#8cc4d8', '#7ab8d0'], winChance: 0.55, winW: 2, winH: 2, gapX: 2, gapY: 2, spireChance: 0.45, tierChance: 0.5, roofLights: '#5fe0b0' });
+          B.fc.drawImage(fp, 0, 0);
+          for (let k = 0; k < 2; k++) { const x = 80 + k * 250 + ox; lineRects(B.fc, x, 70, x + 44, 34, 14, '#eaf6fb', 3); lineRects(B.fc, x + 44, 34, x + 90, 46, 12, '#d2e8f2', 2); rect(B.fc, x + 84, 46, 10, 6, '#4ad8ec'); }
+          for (let i = 0; i < 12; i++) { const x = 20 + i * 54 + ((i * 17) % 19) + ox; rect(B.nc, x, 96, 30, 4, '#f2fafc'); rect(B.nc, x, 96, 30, 1, '#ffffff'); crystalCluster(B.nc, x + 6, 96, 8 + (i % 3) * 3, '#a4e6f0', '#ffffff'); }
+          hills(C.fc, 99, 6222, 30, '#6ec88c', '#b6ecc4'); hills(C.fc, 99, 6232, 20, '#4eb870', '#8fe0a0');
+          dome(C.fc, 140 + ox, 98, 26, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); dome(C.fc, 500 + ox, 98, 22, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          for (const q of [[250, 48], [320, 38], [390, 52]]) turbine(C.fc, q[0] + ox, 98, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          for (let i = 0; i < 12; i++) { const x = 18 + i * 52 + ((i * 13) % 17) + ox; rect(C.nc, x, 96, 24, 4, '#f2fafc'); rect(C.nc, x, 96, 24, 1, '#ffffff'); rect(C.nc, x + 4, 98, 16, 1, '#4ad8ec'); }
+        }
+        monorail(C.nc, 86, '#dff2f8', '#ffffff', '#8fe8f8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the flooded rust port. Wrecked ships, sunken containers,
+      // snapped gantry cranes, burning stacks, dead trees on a dead sea.
+      bad: () => {
+        const [sky, sc] = skyPane([['#160e18', 12], ['#28141e', 26], ['#421c22', 40], ['#602624', 54], ['#803426', 68], ['#a24428', 80], ['#c0582c', 90]], 94);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 23 * 23 && d2 > 17 * 17) rect(sc, 240 + dx, 48 + dy, 1, 1, d2 > 21 * 21 ? '#c84a2a' : '#ff9a50'); }
+        disc(sc, 240, 48, 17, '#120a0e');
+        cloud(sc, 30, 24, 86, '#54282a', '#341a1e', '#180c10'); cloud(sc, 170, 40, 66, '#5e2e2c', '#3a1e20', '#1a0e12');
+        for (let sx = 30; sx < W; sx += 58) smokePlume(sc, sx, 97, 28 + (sx % 3) * 10, '#26161a', '#3a2222');
+        sc.fillStyle = '#2e3a3a'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#263032' : '#3a4848');
+        for (let i = 0; i < 30; i++) rect(sc, (i * 61 + 7) % W, 98 + ((i * 43) % 70), 10 + (i % 4) * 6, 1, i % 3 === 0 ? '#c8462e' : '#202828');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          wreckShip(A.fc, 50 + ox, 90, 1.25, '#3a3030', '#6e5244', '#a8643a'); wreckShip(A.fc, 360 + ox, 92, 0.95, '#332c2e', '#5e4840', '#96583a');
+          badStacks(A.fc, [[250, 42], [286, 34]], ox);
+          for (let i = 0; i < 6; i++) { const x = 60 + i * 86 + ox; rect(A.fc, x, 76, 40, 14, ['#3e5048', '#5a3a34', '#3a3e52', '#4e4a34'][i % 4]); rect(A.fc, x, 76, 40, 1, '#7a6a5a'); for (let k = 0; k < 5; k++) rect(A.fc, x + 4 + k * 7, 79, 4, 8, '#241c22'); }
+          for (let x = 24 + ox; x < 640 + ox; x += 76) { const ci = (x / 76 | 0) % 4; rect(A.nc, x, 88, 32, 14, ['#2e3e38', '#4a2e2c', '#2e3244', '#3e3a2a'][ci]); rect(A.nc, x, 88, 32, 1, '#5e5448'); rect(A.nc, x + 6, 92, 20, 2, ci % 2 ? '#ff7a3a' : '#141018'); if (ci === 0) flame(A.nc, x + 16, 88, 7); }
+          lineRects(B.fc, 40 + ox, 62, 150 + ox, 30, 16, '#3a2c2c', 3); lineRects(B.fc, 150 + ox, 30, 280 + ox, 42, 14, '#2e2224', 2); rect(B.fc, 270 + ox, 42, 14, 8, '#5a4038'); flame(B.fc, 277 + ox, 42, 6);
+          badStacks(B.fc, [[480, 40], [516, 32]], ox);
+          for (let px = 330 + ox; px < 420 + ox; px += 22) { const hh = 20 - (((px - ox - 330) / 22 | 0) % 3) * 4; rect(B.fc, px, 99 - hh, 4, hh, '#2e262c'); rect(B.fc, px, 99 - hh, 1, hh, '#6e5244'); }
+          for (let i = 0; i < 9; i++) { const x = 18 + i * 70 + ((i * 13) % 21) + ox; deadTree(B.nc, x, 98 + (i % 2), 18 + (i % 3) * 6, '#221a20'); if (i % 3 === 0) { rect(B.nc, x + 8, 94, 20, 8, '#3a2a2c'); flame(B.nc, x + 18, 94, 6); } }
+          hills(C.fc, 99, 6322, 28, '#40282c', '#703e34'); hills(C.fc, 99, 6332, 18, '#321e24', '#582e2c');
+          badStacks(C.fc, [[140, 46], [176, 38], [500, 42]], ox);
+          lineRects(C.fc, 280 + ox, 70, 390 + ox, 38, 16, '#3a2c2c', 3); lineRects(C.fc, 390 + ox, 38, 520 + ox, 50, 14, '#2e2224', 2); rect(C.fc, 510 + ox, 50, 14, 8, '#5a4038'); flame(C.fc, 517 + ox, 50, 7);
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 20 + (i % 3) * 8, '#1e1a24');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // RIDGE PASS 19. Present: mountain pass with railway viaducts and chalets.
+    ridge: {
+      // PAST: the railway pass. A steam train on a stone viaduct, a tunnel
+      // portal, alpine chalets, pines and snowy peaks under a dawn sky.
+      past: () => {
+        const [sky, sc] = skyPane([['#2a3060', 14], ['#484e82', 28], ['#7a5e8a', 42], ['#b06e80', 56], ['#dc8672', 70], ['#f6a878', 82], ['#ffd294', 93]], 96);
+        sunRays(sc, 200, 48, 18, 110, 95, '#ffe2b4', 9); sunCut(sc, 200, 48, 19, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 95);
+        cloud(sc, 30, 24, 82, '#ffd2a6', '#d87e70', '#7a4466'); cloud(sc, 240, 40, 64, '#ffca9c', '#cc7468', '#743e60');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          snowPeak(A.fc, 20 + ox, 99, 170, 48, '#6a6a92', '#9a98b8', '#eef0f8'); snowPeak(A.fc, 420 + ox, 99, 190, 54, '#62628a', '#9290b0', '#eef0f8');
+          for (let x = 10 + ox; x < 640 + ox; x += 60) { rect(A.fc, x, 78, 14, 22, '#8a7c90'); rect(A.fc, x, 78, 3, 22, '#c8b8c0'); rect(A.fc, x - 2, 74, 18, 5, '#6e6078'); }
+          rect(A.fc, 10 + ox, 78, 600, 4, '#6a5c78'); rect(A.fc, 10 + ox, 78, 600, 1, '#c8b8c0');
+          for (let x = 40 + ox; x < 620 + ox; x += 50) { rect(A.fc, x, 82, 4, 14, '#5a5068'); rect(A.fc, x, 82, 1, 14, '#8a7c90'); }
+          steamTrain(A.fc, 60 + ox, 78, '#3a3a4e', '#6e4038', '#ffd88a');
+          for (let x = 20 + ox; x < 640 + ox; x += 50) { rect(A.nc, x, 92, 2, 8, '#3a3444'); rect(A.nc, x - 3, 90, 8, 2, '#4a4454'); }
+          pines(B.fc, 20 + ox, 640 + ox, 99, 7111, 30, '#2e4a4e', '#42686a', 28);
+          cragFn(B.fc, 210 + ox, 99, 180, 52, '#7a6a80', '#b8a4b0', '#4e4658'); rect(B.fc, 272 + ox, 70, 56, 38, '#1e1a28'); arcGate(B.fc, 300 + ox, 99, 26, '#6a5c78', '#b8a4b0', null);
+          gable(B.fc, 60 + ox, 82, 40, 16, '#d8bc98', '#8a4a3e', '#ffd88a'); gable(B.fc, 460 + ox, 84, 32, 14, '#ccb08c', '#7a4038', '#ffd88a'); gable(B.fc, 510 + ox, 86, 26, 12, '#d8bc98', '#8a4a3e', '#ffd88a');
+          for (let k = 0; k < 16; k++) pines(B.nc, 14 + k * 40 + ox, 15 + k * 40 + ox, 99, 7120 + k, 18 + (k % 3) * 5, '#1e3e44', '#2e5a5c', 4);
+          snowPeak(C.fc, 20 + ox, 99, 200, 60, '#5e6088', '#908eb0', '#f2f2fa'); snowPeak(C.fc, 420 + ox, 99, 200, 56, '#585a82', '#8a88aa', '#f2f2fa');
+          for (let k = 0; k < 4; k++) { gable(C.fc, 180 + k * 80 + ox, 86, 44, 16, '#e0c49c', '#8a4438', '#ffd88a'); windmill(C.fc, 198 + k * 80 + ox, 88, 26, '#c8a882', '#f2d8b0'); }
+          pines(C.nc, 20 + ox, 640 + ox, 99, 7131, 26, '#1a343c', '#2a5058', 20);
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the alpine solar resort. Bright snow peaks, rows of solar
+      // towers, glass domes, arc gates, crystal farms, green slopes, mag-lev.
+      good: () => {
+        const [sky, sc] = skyPane([['#10428e', 14], ['#1c62b2', 28], ['#348ad0', 42], ['#5cb2e2', 56], ['#8cd0ec', 70], ['#bae8ec', 82], ['#e6f8dc', 93]], 95);
+        haloRings(sc, 250, 34, 15, '#fff2b0', 2); sunCut(sc, 250, 34, 14, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 95);
+        cloud(sc, 30, 22, 84, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 150, 44, 62, '#ffffff', '#e6f4fa', '#aed6e8');
+        rainbow(sc, 60, 95, 58);
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          snowPeak(A.fc, 20 + ox, 99, 150, 46, '#9ad8f0', '#c8f0fa', '#ffffff'); snowPeak(A.fc, 260 + ox, 99, 190, 58, '#8ad0ec', '#bceaf8', '#ffffff'); snowPeak(A.fc, 520 + ox, 99, 140, 42, '#94d4ee', '#c4eef8', '#ffffff');
+          for (const q of [[135, 62], [190, 52], [395, 70], [450, 56]]) solarTower(A.fc, q[0] + ox, 99, q[1], '#dff2f8', '#ffffff', '#ffe89a');
+          dome(A.fc, 250 + ox, 99, 22, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); arcGate(A.fc, 250 + ox, 99, 30, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 13; i++) { const x = 14 + i * 50 + ((i * 13) % 19) + ox; rect(A.nc, x, 96, 28, 4, '#f2fafc'); rect(A.nc, x, 96, 28, 1, '#ffffff'); crystalCluster(A.nc, x + 14, 96, 8 + (i % 3) * 4, '#a4e6f0', '#ffffff'); }
+          hills(B.fc, 99, 7211, 34, '#6ec88c', '#b6ecc4'); hills(B.fc, 99, 7221, 20, '#4eb870', '#8fe0a0');
+          for (let k = 0; k < 5; k++) dome(B.fc, 70 + k * 46 + ox, 98, 18, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          solarTower(B.fc, 330 + ox, 98, 70, '#dff2f8', '#ffffff', '#ffe89a'); solarTower(B.fc, 400 + ox, 98, 52, '#dff2f8', '#ffffff', '#ffe89a'); solarTower(B.fc, 520 + ox, 98, 62, '#dff2f8', '#ffffff', '#ffe89a');
+          for (let k = 0; k < 12; k++) { const x = 16 + k * 52 + ((k * 17) % 17) + ox; rect(B.nc, x, 95, 28, 4, '#f2fafc'); rect(B.nc, x, 95, 28, 1, '#ffffff'); rect(B.nc, x + 5, 97, 18, 1, '#4ad8ec'); }
+          snowPeak(C.fc, 20 + ox, 99, 170, 52, '#a2dcf2', '#d4f4fc', '#ffffff'); snowPeak(C.fc, 400 + ox, 99, 180, 56, '#96d6f0', '#c8f0fa', '#ffffff');
+          for (const q of [[95, 78], [160, 56], [480, 82], [550, 60], [610, 46]]) solarTower(C.fc, q[0] + ox, 99, q[1], '#dff2f8', '#ffffff', '#ffe89a');
+          dome(C.fc, 300 + ox, 98, 26, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); arcGate(C.fc, 300 + ox, 98, 34, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let k = 0; k < 6; k++) giantTree(C.nc, 36 + k * 100 + ox, 98, 26 + (k % 2) * 6, '#2e7a4e', '#54a862', '#4a3626');
+        }
+        monorail(C.nc, 86, '#dff2f8', '#ffffff', '#8fe8f8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the volcanic pass. Burning peaks, a collapsed viaduct, oil
+      // stacks, snapped overpasses, dead pines under a red eclipse.
+      bad: () => {
+        const [sky, sc] = skyPane([['#160e18', 12], ['#2a141e', 26], ['#461c22', 40], ['#642624', 54], ['#843426', 68], ['#a64428', 80], ['#c45a2c', 90]], 95);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 23 * 23 && d2 > 17 * 17) rect(sc, 220 + dx, 44 + dy, 1, 1, d2 > 21 * 21 ? '#c84a2a' : '#ff9a50'); }
+        disc(sc, 220, 44, 17, '#120a0e');
+        cloud(sc, 40, 24, 86, '#54282a', '#341a1e', '#180c10'); cloud(sc, 190, 40, 66, '#5e2e2c', '#3a1e20', '#1a0e12');
+        for (let sx = 30; sx < W; sx += 62) smokePlume(sc, sx, 97, 30 + (sx % 3) * 10, '#26161a', '#3a2222');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          snowPeak(A.fc, 80 + ox, 99, 170, 64, '#4a2c34', '#70444a', '#6a3a34'); snowPeak(A.fc, 420 + ox, 99, 190, 72, '#442830', '#6a3e46', '#643634');
+          flame(A.fc, 166 + ox, 52, 10); smokePlume(A.fc, 166 + ox, 46, 34, '#2c1a1c', '#44282a'); flame(A.fc, 516 + ox, 48, 10); smokePlume(A.fc, 516 + ox, 42, 34, '#2c1a1c', '#44282a');
+          for (let k = 0; k < 6; k++) { const x = 10 + k * 60 + ox; rect(A.fc, x, 78, 14, 22, '#3a2c34'); rect(A.fc, x, 78, 3, 22, '#5c4650'); if (k === 2 || k === 3) { rect(A.fc, x - 4, 84, 22, 16, '#1c141c'); flame(A.fc, x + 6, 88, 6); } }
+          rect(A.fc, 10 + ox, 78, 600, 4, '#30242c'); rect(A.fc, 10 + ox, 78, 600, 1, '#5c4650'); rect(A.fc, 250 + ox, 68, 90, 14, '#2e2228'); rect(A.fc, 250 + ox, 68, 90, 1, '#5a4038'); flame(A.fc, 290 + ox, 68, 8);
+          for (let x = 30 + ox; x < 640 + ox; x += 70) deadTree(A.nc, x, 98, 16 + (x % 3) * 5, '#221a20');
+          hills(B.fc, 99, 7311, 34, '#3e2630', '#6a3c40');
+          badStacks(B.fc, [[110, 46], [144, 38], [470, 42], [504, 34]], ox);
+          for (let px = 60 + ox; px < 420 + ox; px += 44) { const hh = 26 - (((px - ox - 60) / 44 | 0) % 3) * 4; rect(B.fc, px, 99 - hh, 6, hh, '#2e2630'); rect(B.fc, px, 99 - hh, 2, hh, '#5a4a54'); }
+          lineRects(B.fc, 56 + ox, 68, 250 + ox, 78, 30, '#2e2630', 5); lineRects(B.fc, 250 + ox, 78, 300 + ox, 98, 16, '#241c28', 5); lineRects(B.fc, 300 + ox, 98, 440 + ox, 82, 24, '#2e2630', 5);
+          for (let i = 0; i < 10; i++) deadTree(B.nc, 20 + i * 64 + ((i * 17) % 19) + ox, 98 + (i % 2), 18 + (i % 3) * 7, '#1e1a22');
+          for (let x = 70 + ox; x < 640 + ox; x += 170) { rect(B.nc, x, 94, 30, 8, '#2e2228'); rect(B.nc, x, 94, 30, 1, '#523a38'); flame(B.nc, x + 15, 94, 8); }
+          snowPeak(C.fc, 40 + ox, 99, 190, 76, '#422a32', '#6c4048', '#7a4034'); snowPeak(C.fc, 420 + ox, 99, 200, 68, '#3c262e', '#643a44', '#6e3a32');
+          flame(C.fc, 135 + ox, 38, 11); smokePlume(C.fc, 135 + ox, 32, 36, '#2c1a1c', '#44282a'); flame(C.fc, 520 + ox, 44, 10); smokePlume(C.fc, 520 + ox, 38, 32, '#2c1a1c', '#44282a');
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 18 + (i % 3) * 7, '#1e1a24');
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    },
+    // STORM COAST 19. Present: storm-lashed coast road under black clouds.
+    stormcoast: {
+      // PAST: the old fishing coast at daybreak. A stone beacon on the crags,
+      // galleons on a rough sea, arcaded wharves, a windmill, fishing huts.
+      past: () => {
+        const [sky, sc] = skyPane([['#243052', 14], ['#3c4468', 28], ['#665078', 42], ['#965c78', 56], ['#c27070', 70], ['#e88e62', 82], ['#ffbe84', 93]], 94);
+        sunRays(sc, 150, 58, 16, 104, 92, '#ffe0b0', 8); sunCut(sc, 150, 58, 18, ['#fffbe6', '#fff0bc', '#ffd888', '#ffb860'], 94);
+        cloud(sc, 20, 26, 96, '#b0888c', '#76546c', '#3c3050'); cloud(sc, 210, 40, 76, '#a88088', '#6e4e68', '#362c4c');
+        sc.fillStyle = '#2a5a76'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#224c68' : '#35708a');
+        for (let i = 0; i < 36; i++) { const x = (i * 59 + 5) % W, y = 100 + ((i * 37) % 66); rect(sc, x, y + Math.round(Math.sin(x * 0.1) * 2), 16 + (i % 4) * 6, 1, i % 2 ? '#4a88a0' : '#ffe2b0'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          cragFn(A.fc, 30 + ox, 99, 160, 34, '#6a5a6c', '#a08c98', '#42384c'); cragFn(A.fc, 450 + ox, 99, 160, 28, '#62546a', '#988694', '#3c3448');
+          beacon(A.fc, 110 + ox, 72, 42, '#d6c2a0', '#fff0cc', '#fff2b0');
+          for (const q of [[180, 1.05], [300, 0.8], [360, 0.95], [560, 0.7]]) sailShip(A.fc, q[0] + ox, 92, q[1], '#4e3a34', '#bc9066', '#f2e0bc');
+          gable(A.fc, 470 + ox, 84, 30, 12, '#d8c09a', '#96463a', '#ffd88a'); gable(A.fc, 520 + ox, 86, 26, 11, '#cbb28c', '#7a3a34', '#ffd88a');
+          for (let x = 20 + ox; x < 640 + ox; x += 70) { rect(A.nc, x, 94, 40, 8, '#7a5c3c'); rect(A.nc, x, 94, 40, 1, '#b88c5c'); rect(A.nc, x + 6, 92, 3, 3, '#4e3a30'); rect(A.nc, x + 30, 92, 3, 3, '#4e3a30'); }
+          for (let x = 40 + ox; x < 640 + ox; x += 110) { rect(A.nc, x, 96, 14, 6, '#8a6440'); rect(A.nc, x, 96, 14, 1, '#c0905c'); }
+          oldArcade(B.fc, 30 + ox, 250 + ox, 78, '#a06a48', '#d8a470'); oldArcade(B.fc, 380 + ox, 610 + ox, 76, '#aa724e', '#e0ac78');
+          for (let k = 0; k < 4; k++) { gable(B.fc, 70 + k * 42 + ox, 82, 32, 14, k % 2 ? '#dcc49e' : '#cfb690', k % 2 ? '#964434' : '#7a3a30', '#ffd27a'); rect(B.fc, 80 + k * 42 + ox, 74, 10, 8, k === 1 ? '#b8503a' : '#8a7a62'); }
+          windmill(B.fc, 330 + ox, 99, 46, '#c8b08a', '#f0dcb4');
+          for (let x = 20 + ox; x < 640 + ox; x += 80) { rect(B.nc, x, 96, 30, 4, '#9a7650'); rect(B.nc, x, 96, 30, 1, '#d0ac7c'); rect(B.nc, x + 4, 90, 20, 6, '#86583a'); rect(B.nc, x + 4, 90, 20, 1, '#b88858'); }
+          cragFn(C.fc, 40 + ox, 99, 190, 46, '#62566c', '#9a8a9c', '#3e364c'); cragFn(C.fc, 400 + ox, 99, 190, 40, '#5a5068', '#928294', '#383046');
+          beacon(C.fc, 140 + ox, 64, 44, '#d6c2a0', '#fff0cc', '#fff2b0');
+          for (let k = 0; k < 5; k++) giantTree(C.fc, 240 + k * 40 + ox, 98, 30 + (k % 2) * 8, '#2e4a4a', '#4c6e62', '#463224');
+          for (const q of [[450, 0.85], [560, 0.65]]) sailShip(C.fc, q[0] + ox, 92, q[1], '#4a3530', '#b88a60', '#eedcba');
+          for (let x = 24 + ox; x < 640 + ox; x += 96) { rect(C.nc, x, 94, 12, 10, '#75533a'); rect(C.nc, x, 94, 12, 1, '#a87a50'); rect(C.nc, x + 10, 96, 8, 8, '#855f3e'); rect(C.nc, x + 10, 96, 8, 1, '#b88858'); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // GOOD FUTURE: the tide and wind future. Sea turbines and floating glass
+      // domes on a calm sea, white wind farms on green cliffs, arc gates,
+      // crystal farms, a rainbow and a mag-lev over the bay.
+      good: () => {
+        const [sky, sc] = skyPane([['#0a3e86', 14], ['#1460b0', 28], ['#2288cc', 42], ['#44a8e0', 56], ['#74c8ea', 70], ['#a6e0ee', 82], ['#daf6de', 93]], 93);
+        haloRings(sc, 250, 34, 15, '#fff2b0', 2); sunCut(sc, 250, 34, 14, ['#fffdf0', '#fff6c8', '#ffe89a', '#ffd47a'], 93);
+        cloud(sc, 30, 22, 84, '#ffffff', '#e2f2fa', '#a8d2e8'); cloud(sc, 160, 44, 62, '#ffffff', '#e6f4fa', '#aed6e8');
+        rainbow(sc, 120, 93, 62);
+        sc.fillStyle = '#1e94b8'; sc.fillRect(0, 93, W, 87);
+        for (let y = 96; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#1884a8' : '#2aa6c6');
+        for (let i = 0; i < 60; i++) rect(sc, (i * 53 + 11) % W, 96 + ((i * 37) % 76), 2 + (i % 3), 1, '#c8f4f4');
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 8101, 16, '#5cc27e', '#a8ecb4');
+          for (const q of [[70, 56], [130, 42], [420, 64], [480, 46], [570, 50]]) turbine(A.fc, q[0] + ox, 95, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          for (const q of [[230, 28], [290, 20]]) dome(A.fc, q[0] + ox, 94, q[1], '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0');
+          arcGate(A.fc, 360 + ox, 94, 28, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 54 + ((i * 13) % 19) + ox; rect(A.nc, x, 95, 28, 4, '#f2fafc'); rect(A.nc, x, 95, 28, 1, '#ffffff'); crystalCluster(A.nc, x + 14, 95, 8 + (i % 3) * 3, '#a4e6f0', '#ffffff'); }
+          cragFn(B.fc, 60 + ox, 99, 170, 44, '#5cc27e', '#a4eab4', '#3e9a64'); cragFn(B.fc, 420 + ox, 99, 190, 50, '#56b87c', '#9ce6ae', '#3a9460');
+          for (const q of [[100, 68, 56], [180, 68, 46], [480, 70, 60], [560, 68, 48]]) turbine(B.fc, q[0] + ox, q[1], q[2], '#f4fbfd', '#ffffff', '#ffffff');
+          dome(B.fc, 300 + ox, 98, 26, '#eef8fc', '#ffffff', '#4ad8ec', '#5fe0b0'); arcGate(B.fc, 300 + ox, 98, 34, '#bfeaf4', '#ffffff', '#ffe89a');
+          for (let i = 0; i < 12; i++) { const x = 18 + i * 52 + ((i * 17) % 17) + ox; rect(B.nc, x, 95, 28, 4, '#f2fafc'); rect(B.nc, x, 95, 28, 1, '#ffffff'); rect(B.nc, x + 5, 97, 18, 1, '#4ad8ec'); }
+          cragFn(C.fc, 40 + ox, 99, 190, 58, '#54ae76', '#94dea6', '#3a9060'); cragFn(C.fc, 430 + ox, 99, 190, 52, '#4ea870', '#8edaa0', '#368a5c');
+          for (const q of [[100, 58, 48], [160, 54, 40], [500, 62, 52], [570, 56, 42]]) turbine(C.fc, q[0] + ox, q[1], q[2], '#f4fbfd', '#ffffff', '#ffffff');
+          for (const q of [[260, 58], [340, 70], [410, 52]]) turbine(C.fc, q[0] + ox, 98, q[1], '#f4fbfd', '#ffffff', '#ffffff');
+          for (let i = 0; i < 12; i++) { const x = 16 + i * 52 + ((i * 13) % 17) + ox; rect(C.nc, x, 95, 26, 4, '#f2fafc'); rect(C.nc, x, 95, 26, 1, '#ffffff'); crystalCluster(C.nc, x + 13, 95, 8 + (i % 3) * 3, '#a4e6f0', '#ffffff'); }
+        }
+        monorail(C.nc, 86, '#dff2f8', '#ffffff', '#8fe8f8');
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      },
+      // BAD FUTURE: the black storm. Waterspouts on a dead sea, wrecked ships,
+      // lightning-struck beacons, burning derricks, dead trees under a red sky.
+      bad: () => {
+        const [sky, sc] = skyPane([['#120c1a', 14], ['#22122a', 28], ['#3a1a32', 42], ['#56243a', 56], ['#74303c', 70], ['#923c38', 82], ['#b24c30', 93]], 94);
+        for (let dy = -18; dy <= 18; dy++) for (let dx = -18; dx <= 18; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= 24 * 24 && d2 > 18 * 18) rect(sc, 180 + dx, 44 + dy, 1, 1, d2 > 22 * 22 ? '#c84a3a' : '#ffb060'); }
+        disc(sc, 180, 44, 18, '#0e0812');
+        bolt(sc, 60, 16, 44, '#ffe0b0', 2); bolt(sc, 330, 10, 40, '#ffd0a0', 2); bolt(sc, 480, 30, 32, '#ffb890', 1); bolt(sc, 580, 14, 38, '#ffe0b0', 1);
+        cloud(sc, 10, 22, 110, '#4a2838', '#2c1a2e', '#160e1e'); cloud(sc, 260, 34, 96, '#4e2c38', '#301c2e', '#180e1e'); cloud(sc, 420, 22, 100, '#48283a', '#2a1a2e', '#140e1c');
+        for (let sx = 20; sx < W; sx += 56) smokePlume(sc, sx, 97, 26 + (sx % 3) * 10, '#22161e', '#32202a');
+        sc.fillStyle = '#26303a'; sc.fillRect(0, 94, W, 86);
+        for (let y = 98; y < 180; y += 4) rect(sc, 0, y, W, 1, y % 8 === 0 ? '#1e2830' : '#32404a');
+        for (let i = 0; i < 36; i++) { const x = (i * 59 + 5) % W, y = 100 + ((i * 37) % 66); rect(sc, x, y + Math.round(Math.sin(x * 0.1) * 2), 14 + (i % 4) * 6, 1, i % 3 === 0 ? '#d8563a' : '#4a5a66'); }
+        const A = viewPair(), B = viewPair(), C = viewPair();
+        for (const ox of [-640, 0, 640]) {
+          hills(A.fc, 99, 8301, 16, '#3a2838', '#5e3c48');
+          waterspout(A.fc, 120 + ox, 26, 94, '#4a4058', '#6e6480'); waterspout(A.fc, 330 + ox, 34, 94, '#443c54', '#665e7a'); waterspout(A.fc, 540 + ox, 30, 94, '#4a4058', '#6e6480');
+          wreckShip(A.fc, 190 + ox, 90, 1.0, '#322c34', '#5e4c4c', '#9a603a'); wreckShip(A.fc, 420 + ox, 92, 0.8, '#2e2a32', '#564646', '#8e5836');
+          badStacks(A.fc, [[250, 36]], ox);
+          for (let x = 14 + ox; x < 640 + ox; x += 70) { rect(A.nc, x, 92, 34, 10, '#22222e'); rect(A.nc, x, 92, 34, 1, '#4a4a5c'); rect(A.nc, x + 8, 95, 18, 2, '#d8563a'); }
+          cragFn(B.fc, 50 + ox, 99, 170, 48, '#3e2c3a', '#644250', '#281c2a'); cragFn(B.fc, 430 + ox, 99, 180, 44, '#382836', '#5e3e4c', '#241a28');
+          beacon(B.fc, 130 + ox, 64, 44, '#3a323e', '#66565e', '#ff8a4a'); beacon(B.fc, 520 + ox, 68, 38, '#3a323e', '#66565e', '#ff7a3a');
+          derrick(B.fc, 300 + ox, 98, 42, '#2a1e26', '#5e4238'); flame(B.fc, 300 + ox, 56, 8); smokePlume(B.fc, 300 + ox, 50, 26, '#241620', '#36222a');
+          for (let i = 0; i < 9; i++) { const x = 22 + i * 70 + ((i * 13) % 21) + ox; deadTree(B.nc, x, 98 + (i % 2), 18 + (i % 3) * 6, '#1e1822'); if (i % 3 === 0) { rect(B.nc, x + 8, 94, 18, 6, '#2e222c'); flame(B.nc, x + 17, 94, 6); } }
+          hills(C.fc, 99, 8322, 28, '#342636', '#56384a');
+          waterspout(C.fc, 130 + ox, 22, 95, '#4a4058', '#746a88'); waterspout(C.fc, 420 + ox, 30, 95, '#443c54', '#6a6280'); waterspout(C.fc, 560 + ox, 26, 95, '#4a4058', '#746a88');
+          for (let i = 0; i < 12; i++) deadTree(C.nc, 20 + i * 54 + ((i * 17) % 19) + ox, 98 + (i % 3), 18 + (i % 3) * 7, '#1c1822');
+          for (let x = 60 + ox; x < 640 + ox; x += 160) { rect(C.nc, x, 94, 28, 8, '#2a202c'); rect(C.nc, x, 94, 28, 1, '#4e3a42'); flame(C.nc, x + 14, 94, 7); }
+        }
+        return { sky: sky, views: [{ far: A.f, near: A.n }, { far: B.f, near: B.n }, { far: C.f, near: C.n }] };
+      }
+    }
+  };
+
   // ---------------- bonus stage worlds ----------------
   // Colour-wash a skyline layer while keeping its transparent pixels, used by
   // the dusk harbor (warm wash over the night docks) and storm coast.
@@ -4341,7 +5792,7 @@
   const BLIMP_PAL = {
     present: { body: '#e8e4d8', hi: '#ffffff', shade: '#b8b4a8', dark: '#8a867c', fin: '#c8402e', panel: '#16202c', ink: '#ffd36a', gond: '#5c6874' },
     past: { body: '#f0e0b8', hi: '#fff4d8', shade: '#c8a878', dark: '#9a7c54', fin: '#9a4a32', panel: '#3a2a1e', ink: '#ffe0a0', gond: '#6a5440' },
-    good: { body: '#f4fbfd', hi: '#ffffff', shade: '#b8e0ee', dark: '#8cc4d8', fin: '#ffd36a', panel: '#0e3a4a', ink: '#5fe0f0', gond: '#5a8ea0' },
+    good: { body: '#efd3a4', hi: '#fff1d2', shade: '#c08c58', dark: '#8a5c30', fin: '#e0653c', panel: '#3a2312', ink: '#ffd36a', gond: '#7a5430' },
     bad: { body: '#4a3a38', hi: '#6e5244', shade: '#2e2628', dark: '#1c1618', fin: '#6e4a3a', panel: '#141018', ink: '#ff8a4a', gond: '#2a2224' }
   };
   const blimpCache = {};
@@ -4394,17 +5845,1299 @@
     }
   };
 
+  // ---------------- 2.5D parallax city skylines (present day) ----------------
+  // Every present-day view has three 640x180 layers that tile left to right:
+  //   far  - hazy distant skyline, slow scroll (0.20)
+  //   mid  - main volumetric city towers and landmarks (0.42)
+  //   near - low-rise street fronts, trees and street lamps (0.72)
+  // Buildings are 2.5D block sprites: lit front facade, darker right side
+  // face and a lighter roof, so the skyline reads as solid blocks with depth.
+  // Colour does much of the depth work: far layers wash toward the sky haze,
+  // near layers keep full contrast.
+  const vHexCache = new Map();
+  function vRgb(h) {
+    let v = vHexCache.get(h);
+    if (!v) { v = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; vHexCache.set(h, v); }
+    return v;
+  }
+  function vHex(r, g, b) {
+    r = Math.max(0, Math.min(255, Math.round(r))); g = Math.max(0, Math.min(255, Math.round(g))); b = Math.max(0, Math.min(255, Math.round(b)));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+  function vMix(a, b, t) {
+    const A = vRgb(a), B = vRgb(b);
+    return vHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
+  }
+  function vShade(h, f) {
+    const A = vRgb(h);
+    if (f >= 1) { const k = f - 1; return vHex(A[0] + (255 - A[0]) * k, A[1] + (255 - A[1]) * k, A[2] + (255 - A[2]) * k); }
+    return vHex(A[0] * f, A[1] * f, A[2] * f);
+  }
+  function vEllipse(c, cx, cy, rx, ry, col) {
+    for (let dy = -ry; dy <= ry; dy++) {
+      const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry))));
+      rect(c, cx - hw, cy + dy, hw * 2 + 1, 1, col);
+    }
+  }
+  // Per-layer palette. hazeAmt washes every colour toward haze (depth fog).
+  function vPal(o) {
+    const hz = o.haze || '#a8c8dc', amt = o.hazeAmt || 0;
+    const H = col => (amt > 0 ? vMix(col, hz, amt) : col);
+    const P = {
+      amt: amt, haze: hz, H: H,
+      cols: o.cols.map(H),
+      lit: (o.lit || ['#ffe6a8', '#ffd27a']).map(c => H(vMix(c, hz, amt * 0.55))),
+      dark: (o.dark || ['#38505e', '#2f4552', '#435a68']).map(H),
+      litHi: H(o.litHi || '#fff7dc'),
+      roofTint: H(o.roof || o.cols[0]),
+      trim: H(o.trim || '#d8ccb4'),
+      green: (o.green || ['#2e6a48', '#3f7e52', '#245a3c']).map(H),
+      trunk: H(o.trunk || '#4a3a2a'),
+      lamp: H(o.lamp || '#ffe4a8'),
+      metal: H(o.metal || '#5f6a76'),
+      white: H(o.white || '#eef2ee'),
+      red: H(o.red || '#b8483a'),
+      neon: (o.neon || ['#e8604c', '#2f9aa8', '#f0c84a']).map(H),
+      beacon: H(o.beacon || '#ff5a3a')
+    };
+    return P;
+  }
+  // Window grid for the front facade of a building block.
+  function vWindows(c, x, top, bw, bh, P, r, o) {
+    const ww = o.winW || 2, wh = o.winH || 2;
+    const gx = ww + (o.gapX == null ? 2 : o.gapX), gy = wh + (o.gapY == null ? 2 : o.gapY);
+    const mx = o.winM == null ? 2 : o.winM, mt = o.winTop == null ? 3 : o.winTop, mb = o.winBot == null ? 2 : o.winBot;
+    const x0 = x + mx, x1 = x + bw - mx, y0 = top + mt, y1 = top + bh - mb;
+    if (x1 - x0 < ww || y1 - y0 < wh) return;
+    const n = Math.max(1, Math.floor((x1 - x0 - ww) / gx) + 1);
+    const stepX = n > 1 ? (x1 - x0 - ww) / (n - 1) : 0;
+    const ch = o.winChance == null ? 0.28 : o.winChance;
+    for (let yy = y0; yy + wh <= y1; yy += gy) {
+      for (let k = 0; k < n; k++) {
+        const xx = Math.round(x0 + k * stepX);
+        if (r() < ch) {
+          rect(c, xx, yy, ww, wh, P.lit[Math.floor(r() * P.lit.length)]);
+          if (wh >= 2 && r() < 0.35) rect(c, xx, yy, ww, 1, P.litHi);
+        } else {
+          rect(c, xx, yy, ww, wh, P.dark[Math.floor(r() * P.dark.length)]);
+          if (wh >= 2 && r() < 0.22) rect(c, xx, yy, ww, 1, vShade(P.dark[0], 0.55));
+        }
+      }
+    }
+  }
+  // Rooftop clutter on the roof plane (roof front edge at y=top, back at top-dy).
+  function vRoofStuff(c, x, top, bw, d, dy, P, r, o) {
+    if (bw < 6) return;
+    const midX = x + Math.round(bw * 0.5 + d * 0.35), midY = top - Math.max(1, Math.round(dy * 0.5));
+    if (r() < (o.tankChance == null ? 0.3 : o.tankChance) && bw >= 10) {
+      const tx = x + Math.round(bw * 0.2 + d * 0.25), ty = top - Math.max(1, Math.round(dy * 0.35));
+      rect(c, tx, ty - 5, 5, 5, P.metal); rect(c, tx, ty - 5, 1, 5, vShade(P.metal, 1.5));
+      rect(c, tx - 1, ty - 7, 7, 2, vShade(P.metal, 0.7)); rect(c, tx, ty - 1, 5, 1, vShade(P.metal, 0.5));
+    }
+    if (bw >= 8 && r() < 0.5) {
+      const ax = x + Math.round(bw * 0.55 + d * 0.3), ay = top - Math.max(1, Math.round(dy * 0.4));
+      rect(c, ax, ay - 3, 4, 3, vShade(P.metal, 0.8)); rect(c, ax, ay - 3, 4, 1, vShade(P.metal, 1.35));
+    }
+    if (r() < (o.mastChance == null ? 0.5 : o.mastChance)) {
+      const mh = 5 + Math.floor(r() * (o.mastH || 9));
+      rect(c, midX, midY - mh, 1, mh, P.metal);
+      rect(c, midX, midY - mh - 1, 1, 1, P.beacon);
+    }
+    if (o.roofLights && bw >= 9 && r() < 0.45) { rect(c, x + 2 + Math.round(d * 0.2), top - 1, 1, 1, P.lamp); rect(c, x + bw - 2 + Math.round(d * 0.75), top - dy, 1, 1, P.lamp); }
+    if (o.roofGarden && bw >= 12 && r() < 0.35) {
+      const gx = x + Math.round(bw * 0.25 + d * 0.2);
+      disc(c, gx + 2, top - 2, 2, P.green[0]); disc(c, gx + 6, top - 2, 2, P.green[1 % P.green.length]); rect(c, gx + 1, top - 1, 7, 1, P.green[0]);
+    }
+  }
+  // One 2.5D building block: front facade, darker right side face, lighter roof.
+  function vBuilding(c, x, base, bw, bh, P, r, o) {
+    o = o || {};
+    const d = clamp(Math.round(bw * (o.depthK == null ? 0.2 : o.depthK)), 2, o.maxDepth || 9);
+    const dy = Math.max(1, Math.round(d * 0.55));
+    const src = P.cols[Math.floor(r() * P.cols.length)];
+    const front = src, side = vShade(src, 0.7), sideDk = vShade(src, 0.52), hi = vShade(src, 1.32);
+    const roof = vMix(vShade(src, 1.14), P.roofTint, 0.3), roofHi = vShade(roof, 1.32), roofDk = vShade(roof, 0.72);
+    let tier = null;
+    if (bw >= 11 && bh >= 20 && r() < (o.tierChance == null ? 0.4 : o.tierChance)) {
+      const th = Math.max(4, Math.min(bh - 6, Math.round(bh * (0.1 + r() * 0.18))));
+      tier = { h: th, w: Math.max(5, Math.round(bw * (0.5 + r() * 0.24))) };
+      tier.dx = Math.round((bw - tier.w) / 2);
+    }
+    const bodyH = bh - (tier ? tier.h : 0);
+    const top = base - bodyH, fullTop = base - bh;
+    // right side face
+    poly(c, x + bw, top, x + bw + d, top - dy, x + bw + d, base - dy, x + bw, base, side);
+    rect(c, x + bw + d - 1, top - dy + 1, 1, Math.max(1, bodyH - 1), sideDk);
+    if (bodyH > 14 && bw >= 10) {
+      const sw = Math.max(1, d - 2);
+      for (let yy = top + 5; yy < base - 5; yy += 5) rect(c, x + bw + 1, yy - Math.round(dy * (yy - top) / Math.max(1, bodyH)), sw, 1, vShade(src, 0.46));
+    }
+    // front facade
+    rect(c, x, top, bw, bodyH, front);
+    rect(c, x, top, 1, bodyH, hi);
+    rect(c, x + bw - 1, top, 1, bodyH, side);
+    rect(c, x, top, bw, 1, hi);
+    rect(c, x, base - 1, bw, 1, sideDk);
+    if (o.trim && bw >= 9) for (let yy = top + 8; yy < base - 6; yy += 10) rect(c, x + 1, yy, bw - 2, 1, P.trim);
+    vWindows(c, x, top, bw, bodyH, P, r, o);
+    // shop front along the pavement
+    if (o.shop && bodyH >= 11) {
+      const sh = Math.min(7, Math.max(4, Math.round(bodyH * 0.22)));
+      rect(c, x + 1, base - sh, bw - 2, sh, vShade(src, 0.58));
+      rect(c, x + 1, base - sh, bw - 2, 1, P.trim);
+      for (let sx = x + 2; sx + 3 < x + bw - 1; sx += 5) rect(c, sx, base - sh + 2, 3, sh - 3, r() < 0.7 ? P.lit[Math.floor(r() * P.lit.length)] : P.dark[0]);
+      if (r() < 0.55) { const ac = P.neon[Math.floor(r() * P.neon.length)]; for (let sx = x + 1; sx < x + bw - 2; sx += 3) rect(c, sx, base - sh + 1, 2, 1, ac); }
+    }
+    // roof plane
+    poly(c, x, top, x + bw, top, x + bw + d, top - dy, x + d, top - dy, roof);
+    rect(c, x + d, top - dy, bw, 1, roofHi);
+    rect(c, x + 1, top - 1, bw - 1, 1, roofDk);
+    if (tier) {
+      const tx = x + tier.dx, tw = tier.w, th = tier.h, tTop = fullTop, tBase = top - Math.round(dy * 0.2);
+      const td = Math.max(1, d - 2), tdy = Math.max(1, dy - 1);
+      poly(c, tx + tw, tTop, tx + tw + td, tTop - tdy, tx + tw + td, tBase - tdy, tx + tw, tBase, side);
+      rect(c, tx, tTop, tw, tBase - tTop, front);
+      rect(c, tx, tTop, 1, tBase - tTop, hi); rect(c, tx + tw - 1, tTop, 1, tBase - tTop, side); rect(c, tx, tTop, tw, 1, hi);
+      poly(c, tx, tTop, tx + tw, tTop, tx + tw + td, tTop - tdy, tx + td, tTop - tdy, roof);
+      rect(c, tx + td, tTop - tdy, tw, 1, roofHi);
+      vWindows(c, tx, tTop, tw, Math.max(2, tBase - tTop), P, r, { winW: 1, winH: 1, gapX: 1, gapY: 2, winM: 2, winTop: 2, winBot: 1, winChance: o.winChance });
+      if (r() < (o.spireChance == null ? 0.5 : o.spireChance)) {
+        const sh2 = 6 + Math.floor(r() * (o.spireH || 14)), sx = tx + Math.round(tw * (0.35 + r() * 0.3));
+        rect(c, sx, tTop - tdy - sh2, 1, sh2, P.metal);
+        if (r() < 0.5) rect(c, sx - 1, tTop - tdy - Math.round(sh2 * 0.55), 3, 1, P.metal);
+        rect(c, sx, tTop - tdy - sh2 - 1, 1, 1, P.beacon);
+      } else vRoofStuff(c, tx, tTop - Math.round(tdy * 0.2), tw, td, tdy, P, r, o);
+    } else if (r() < (o.pyramidChance || 0) && bw >= 12) {
+      const ph = Math.min(14, Math.max(6, Math.round(bw * 0.55)));
+      for (let k = 0; k < ph; k++) {
+        const ww = Math.max(1, Math.round(bw * (1 - k / ph))), xx = x + Math.round((bw - ww) / 2) + Math.round(d * (k / ph));
+        rect(c, xx, top - dy - k, ww, 1, k === 0 ? roofDk : vMix(front, roof, 0.4 + (k % 2) * 0.15));
+        rect(c, xx + ww - 1, top - dy - k, 1, 1, side);
+      }
+      rect(c, x + Math.round(bw / 2) + d - 1, top - dy - ph - 5, 1, 5, P.metal);
+    } else if (r() < (o.spireChance == null ? 0.4 : o.spireChance)) {
+      const sh2 = 6 + Math.floor(r() * (o.spireH || 14)), sx = x + Math.round(bw * (0.35 + r() * 0.3)) + Math.round(d * 0.5);
+      rect(c, sx, top - dy - sh2, 1, sh2, P.metal);
+      if (r() < 0.5) rect(c, sx - 1, top - dy - Math.round(sh2 * 0.6), 3, 1, P.metal);
+      rect(c, sx, top - dy - sh2 - 1, 1, 1, P.beacon);
+    } else vRoofStuff(c, x, top, bw, d, dy, P, r, o);
+  }
+  // Opaque base band under a layer.
+  function vBand(c, base, b) {
+    if (b.style === 'hills') { hills(c, base, b.seed || 1, b.amp || 12, b.col, b.hi || b.col); return; }
+    const h = b.h || 14;
+    if (b.style === 'range') {
+      for (let x = 0; x < 640; x++) {
+        const u = x / 640 * Math.PI * 2, hh = Math.round((b.amp || 8) * (0.5 + 0.3 * Math.sin(u * 3 + (b.seed || 0)) + 0.18 * Math.sin(u * 7 + 1.3)));
+        if (hh > 0) rect(c, x, base - hh, 1, hh + h, b.col);
+        if (hh > 1) rect(c, x, base - hh, 1, 1, b.hi || b.col);
+      }
+      return;
+    }
+    rect(c, 0, base, 640, h, b.col);
+    if (!b.col2) return;
+    if (b.style === 'water') {
+      for (let y = base + 2; y < base + h; y += 3) for (let x = (y % 2 ? 0 : 9); x < 640; x += 23) rect(c, x + ((y * 3) % 17), y, 5 + (x % 7), 1, b.col2);
+    } else {
+      for (let y = base + 1; y < base + h; y += 2) for (let x = (y % 4 ? 0 : 5); x < 640; x += 11) rect(c, x + (y % 3), y, 4, 1, b.col2);
+    }
+  }
+  // A full 640px row of volumetric buildings, evenly slotted so it tiles.
+  function vRow(seed, base, o) {
+    const [cv, c] = mk(640, 180), r = rng(seed), P = o.P;
+    if (o.band) vBand(c, base, o.band);
+    const count = o.count || 14, step = 640 / count;
+    for (let i = 0; i < count; i++) {
+      const bw = Math.min(o.maxW, Math.round((o.minW || 10) + r() * ((o.maxW || 24) - (o.minW || 10))));
+      let bh = Math.round((o.minH || 10) + Math.pow(r(), o.hPow == null ? 1.3 : o.hPow) * ((o.maxH || 40) - (o.minH || 10)));
+      const sd = clamp(Math.round(bw * (o.depthK == null ? 0.2 : o.depthK)), 2, o.maxDepth || 9);
+      const jy = o.jy ? Math.floor(r() * (o.jy + 1)) : 0;
+      if (o.heights && o.heights[i] != null) bh = o.heights[i];
+      const gapK = r();
+      if ((o.skip && o.skip(i)) || bh <= 0) continue;
+      const room = Math.max(0, step - bw - sd - 3);
+      const x0 = Math.round(i * step + 2 + gapK * room * (o.jitter == null ? 0.8 : o.jitter));
+      for (const ox of [-640, 0, 640]) vBuilding(c, x0 + ox, base + jy, bw, bh, P, rng(seed * 31 + i * 977 + 13 + (o.sub || 0)), o);
+    }
+    return cv;
+  }
+
+  // ---- nature and street furniture for the near layers ----
+  function vPalm(c, x, base, h, P) {
+    const lean = (h % 2 ? 1 : -1) * Math.round(h * 0.12);
+    lineRects(c, x, base, x + lean, base - h, 8, P.trunk, 2);
+    lineRects(c, x, base, x + lean, base - h, 8, vShade(P.trunk, 1.35), 1);
+    const tx = x + lean, ty = base - h;
+    for (const q of [[-7, 1], [7, 1], [-5, -1], [5, -1], [0, -3], [-9, 0], [9, 0]]) {
+      lineRects(c, tx, ty, tx + q[0], ty + q[1], 6, P.green[0], 2);
+      lineRects(c, tx, ty - 1, tx + q[0], ty + q[1] - 1, 6, P.green[1 % P.green.length], 1);
+    }
+    rect(c, tx - 1, ty, 3, 2, P.green[2 % P.green.length]);
+  }
+  function vPine(c, x, base, h, P) {
+    rect(c, x, base - Math.round(h * 0.3), 2, Math.round(h * 0.3), P.trunk);
+    const top = base - h;
+    for (let k = 0; k < 3; k++) {
+      const y0 = top + Math.round(h * 0.14 * k), y1 = top + Math.round(h * (0.44 + k * 0.2));
+      for (let y = y0; y < y1; y++) {
+        const ww = Math.max(1, Math.round((y - y0 + 1) / Math.max(1, y1 - y0) * (3 + k * 2.2)));
+        rect(c, x - ww + 1, y, ww * 2, 1, k % 2 ? P.green[0] : P.green[1 % P.green.length]);
+        rect(c, x - ww + 1, y, 1, 1, P.green[2 % P.green.length]);
+      }
+    }
+  }
+  function vCypress(c, x, base, h, P) {
+    rect(c, x, base - 3, 2, 3, P.trunk);
+    for (let y = 0; y < h - 2; y++) {
+      const t = y / Math.max(1, h - 3), ww = Math.max(1, Math.round(Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.08)) * (h * 0.15)));
+      rect(c, x - ww + 1, base - h + y, ww * 2, 1, t < 0.5 ? P.green[1 % P.green.length] : P.green[0]);
+      if (ww > 1) rect(c, x - ww + 1, base - h + y, 1, 1, P.green[2 % P.green.length]);
+    }
+  }
+  function vRoundTree(c, x, base, r, P) {
+    rect(c, x, base - Math.max(3, r), 2, Math.max(3, r), P.trunk);
+    disc(c, x + 1, base - r - 2, r, P.green[0]);
+    disc(c, x - Math.round(r * 0.5), base - r, Math.round(r * 0.7), P.green[1 % P.green.length]);
+    disc(c, x + Math.round(r * 0.4), base - r - 3, Math.round(r * 0.55), P.green[2 % P.green.length]);
+  }
+  function vLamp(c, x, base, h, P, dbl) {
+    rect(c, x, base - h, 1, h, P.metal);
+    if (dbl) { rect(c, x - 4, base - h, 9, 1, P.metal); rect(c, x - 5, base - h + 1, 2, 1, P.lamp); rect(c, x + 4, base - h + 1, 2, 1, P.lamp); }
+    else { rect(c, x + 1, base - h, 4, 1, P.metal); rect(c, x + 4, base - h + 1, 2, 1, P.lamp); }
+  }
+  function vCactus(c, x, base, h, P) {
+    rect(c, x, base - h, 2, h, P.green[0]); rect(c, x, base - h, 1, h, P.green[1 % P.green.length]);
+    rect(c, x - 3, base - Math.round(h * 0.6), 3, 2, P.green[0]); rect(c, x - 3, base - Math.round(h * 0.6), 1, Math.round(h * 0.3), P.green[0]);
+    rect(c, x + 2, base - Math.round(h * 0.45), 3, 2, P.green[0]); rect(c, x + 4, base - Math.round(h * 0.45), 1, Math.round(h * 0.24), P.green[0]);
+  }
+  // ---- hero landmarks ----
+  function vNeedle(c, x, base, h, P) {
+    const topY = base - h;
+    for (let y = 0; y < 16; y++) { const ww = 3 + Math.round(y / 16 * 5); rect(c, x - ww, base - 16 + y, ww, 1, P.metal); rect(c, x, base - 16 + y, ww + 1, 1, vShade(P.metal, 0.75)); rect(c, x - ww, base - 16 + y, 1, 1, vShade(P.metal, 1.4)); }
+    const cy = topY + 16, shaftB = base - 14;
+    for (let y = cy; y < shaftB; y++) { const t = (y - cy) / Math.max(1, shaftB - cy), ww = 3 + Math.round(t * 2); rect(c, x - 1, y, ww, 1, P.metal); rect(c, x - 1, y, 1, 1, vShade(P.metal, 1.45)); }
+    vEllipse(c, x, cy + 3, 13, 3, vShade(P.metal, 0.7));
+    vEllipse(c, x, cy, 12, 3, vShade(P.metal, 1.15));
+    vEllipse(c, x, cy - 1, 9, 2, vShade(P.metal, 1.5));
+    rect(c, x - 11, cy + 1, 23, 1, P.lit[0]);
+    for (let k = -8; k <= 8; k += 4) rect(c, x + k, cy - 1, 2, 1, P.dark[0]);
+    rect(c, x - 3, cy - 5, 7, 2, vShade(P.metal, 1.25));
+    for (let y = cy - 5; y > topY; y--) { const ww = 1 + Math.round((y - topY) / 12); rect(c, x - (ww >> 1), y - 1, ww, 1, y % 5 === 0 ? P.lit[0] : P.metal); }
+    rect(c, x, topY - 3, 1, 4, P.metal); rect(c, x, topY - 4, 1, 1, P.beacon);
+  }
+  function vClockTower(c, x, base, h, P, o) {
+    o = o || {};
+    const bw = o.w || 16, top = base - h, body = o.col || P.cols[0], side = vShade(body, 0.7), hi = vShade(body, 1.3), d = 4, dy = 2;
+    poly(c, x + bw / 2, top, x + bw / 2 + d, top - dy, x + bw / 2 + d, base - dy, x + bw / 2, base, side);
+    rect(c, x - bw / 2, top, bw, h, body); rect(c, x - bw / 2, top, 1, h, hi); rect(c, x + bw / 2 - 1, top, 1, h, side);
+    poly(c, x - bw / 2, top, x + bw / 2, top, x + bw / 2 + d, top - dy, x - bw / 2 + d, top - dy, vShade(body, 1.15));
+    rect(c, x - bw / 2 - 1, top + 2, bw + 2, 1, P.trim);
+    rect(c, x - bw / 2 - 1, top + 21, bw + 2, 1, P.trim);
+    disc(c, x, top + 13, 5, P.trim); disc(c, x, top + 13, 4, P.litHi);
+    rect(c, x, top + 10, 1, 4, P.dark[0]); rect(c, x + 1, top + 13, 3, 1, P.dark[0]);
+    for (const k of [-1, 1]) rect(c, x + k * 3 - 1, top + 23, 3, 5, P.dark[0]);
+    const ry = top - 10;
+    for (let y = ry; y < top; y++) { const t = (top - y) / 10, ww = Math.max(1, Math.round(bw * 0.62 * (1 - t * 0.8))); rect(c, x - (ww >> 1), y, ww, 1, y < ry + 3 ? hi : body); }
+    rect(c, x - 1, ry - 6, 2, 7, P.metal); rect(c, x - 2, ry - 3, 4, 1, P.metal);
+    for (let wy = top + 27; wy < base - 4; wy += 7) for (const k of [-1, 1]) rect(c, x + k * 4 - 1, wy, 2, 4, P.dark[0]);
+  }
+  function vDomeBldg(c, x, base, w, h, r, P, o) {
+    o = o || {};
+    const body = o.col || P.cols[0], side = vShade(body, 0.72), hi = vShade(body, 1.3), d = 5, dy = 3, cx = x + 2;
+    poly(c, x + w / 2, base - h, x + w / 2 + d, base - h - dy, x + w / 2 + d, base - dy, x + w / 2, base, side);
+    rect(c, x - w / 2, base - h, w, h, body); rect(c, x - w / 2, base - h, 1, h, hi); rect(c, x + w / 2 - 1, base - h, 1, h, side);
+    rect(c, x - w / 2 - 1, base - h, w + 2, 2, P.trim);
+    const dc = o.dome || vShade(body, 1.22);
+    for (let y = 0; y <= r; y++) {
+      const t = y / r, hw = Math.round(r * Math.sqrt(Math.max(0, 1 - t * t)));
+      rect(c, cx - hw, base - h - r + y, hw * 2, 1, dc);
+      if (hw > 2) { rect(c, cx - hw, base - h - r + y, Math.max(1, Math.round(hw * 0.55)), 1, t < 0.45 ? vShade(dc, 1.3) : dc); rect(c, cx + Math.round(hw * 0.42), base - h - r + y, Math.max(1, Math.round(hw * 0.6)), 1, vShade(dc, 0.72)); }
+    }
+    rect(c, cx, base - h - r - 5, 2, 6, P.trim); rect(c, cx - 2, base - h - r - 3, 6, 1, P.trim);
+    for (let wx = x - w / 2 + 3; wx < x + w / 2 - 3; wx += 5) rect(c, wx, base - h + 4, 2, Math.min(6, h - 6), P.lit[Math.floor((wx + 3) % P.lit.length)]);
+  }
+  function vPyramidTower(c, x, base, w, h, P) {
+    const col = P.cols[0], d = 6;
+    rect(c, x - w / 2 - 9, base - Math.round(h * 0.32), 9, Math.round(h * 0.32), vShade(col, 0.88));
+    rect(c, x - w / 2 - 9, base - Math.round(h * 0.32), 9, 1, vShade(col, 1.3));
+    rect(c, x + w / 2 + d, base - Math.round(h * 0.32), 9, Math.round(h * 0.32), vShade(col, 0.66));
+    for (let y = 0; y < h; y++) {
+      const t = y / h, ww = Math.max(2, Math.round(w * (0.14 + 0.86 * t))), top = base - h + y, half = ww >> 1;
+      rect(c, x - half, top, ww, 1, col);
+      rect(c, x - half, top, 1, 1, vShade(col, 1.3));
+      const rw = Math.round(d * (0.2 + 0.8 * t));
+      poly(c, x + half, top, x + half + rw, top - Math.max(1, Math.round(rw * 0.5)), x + half + rw, top - Math.max(1, Math.round(rw * 0.5)) + 1, x + half, top + 1, vShade(col, 0.68));
+      if (y > 8 && y % 4 === 0) rect(c, x - half + 2, top, Math.max(1, ww - 4), 1, P.dark[(y / 4 | 0) % P.dark.length]);
+      if (y % 10 === 0) rect(c, x - half + 1, top, Math.max(1, ww - 2), 1, vShade(col, 1.2));
+    }
+    rect(c, x, base - h - 11, 1, 11, P.metal); rect(c, x, base - h - 12, 1, 1, P.beacon);
+    for (let wy = base - Math.round(h * 0.28); wy < base - 6; wy += 6) for (let wx = x - w / 2 - 6; wx < x - w / 2; wx += 4) rect(c, wx, wy, 2, 3, P.dark[0]);
+  }
+  function vSuspBridge(c, x, waterY, o) {
+    const span = o.span || 110, lane = waterY - (o.clear || 7), tH = o.towerH || 34, col = o.col, hi = o.hi || vShade(col, 1.4), cable = o.cable || o.hi || col;
+    rect(c, x, lane, span, 2, col); rect(c, x, lane, span, 1, hi);
+    for (let px = x + 14; px < x + span; px += 22) rect(c, px, lane + 2, 2, Math.max(2, waterY - lane), vShade(col, 0.7));
+    for (const tx of [x, x + span]) {
+      rect(c, tx - 2, lane - tH, 5, tH + 2, col); rect(c, tx - 2, lane - tH, 1, tH + 2, hi); rect(c, tx + 1, lane - tH, 2, tH + 2, vShade(col, 0.72));
+      rect(c, tx - 3, lane - tH - 2, 7, 3, col); rect(c, tx - 3, lane - tH - 2, 7, 1, hi);
+      rect(c, tx - 1, lane - tH + 7, 3, 1, o.light || '#ffe0a0'); rect(c, tx, lane - tH - 3, 1, 1, o.beacon || '#ff5a3a');
+    }
+    for (let k = 0; k <= 44; k++) {
+      const t = k / 44, px = x + Math.round(span * t), sag = Math.sin(Math.PI * t), cy = lane - tH + Math.round((tH - 5) * sag);
+      rect(c, px, cy, 1, 1, cable);
+      if (k % 4 === 0) rect(c, px, cy + 1, 1, Math.max(1, lane - cy), vShade(cable, 0.84));
+    }
+    for (const q of [[x, -1], [x + span, 1]]) for (let k = 1; k <= 14; k++) rect(c, q[0] + q[1] * k * 2, lane - tH + Math.round(k * k * 0.13), 1, 1, cable);
+    for (let lx = x + 6; lx < x + span; lx += 12) rect(c, lx, lane - 1, 1, 1, o.light || '#ffe0a0');
+  }
+  function vArchBridge(c, x, waterY, span, o) {
+    const deck = waterY - (o.clear || 9), col = o.col, hi = o.hi || vShade(col, 1.35), dk = vShade(col, 0.7), top = deck + 1, spring = waterY + 1;
+    rect(c, x, deck, span, 2, col); rect(c, x, deck, span, 1, hi);
+    for (let px = x + 4; px < x + span; px += 8) rect(c, px, deck - 2, 1, 2, hi);
+    for (let k = 0; k <= 64; k++) {
+      const t = k / 64, px = x + Math.round(span * t), archY = Math.round(spring - (spring - top) * Math.pow(Math.sin(Math.PI * t), 0.7));
+      rect(c, px, archY, 1, 3, col); rect(c, px, archY, 1, 1, hi);
+      if (t < 0.3 || t > 0.7) rect(c, px, top, 1, Math.max(0, archY - top), vShade(col, 0.85));
+      if (k % 10 === 0 && t > 0.12 && t < 0.88) rect(c, px, top, 2, Math.max(0, archY - top), vShade(col, 0.86));
+    }
+  }
+  function vCrane(c, x, base, h, P, o) {
+    o = o || {};
+    const col = o.col || P.metal, hi = vShade(col, 1.4), dk = vShade(col, 0.72), gate = Math.round(h * 0.55), apexY = base - h;
+    rect(c, x, base - gate, 3, gate, col); rect(c, x + 12, base - gate, 3, gate, dk);
+    rect(c, x - 2, base - gate - 3, 21, 3, col); rect(c, x - 2, base - gate - 3, 21, 1, hi);
+    rect(c, x + 6, apexY + 4, 3, gate - 4, col); rect(c, x + 6, apexY + 4, 1, gate - 4, hi);
+    const boom = o.boom || 34;
+    lineRects(c, x + 7, apexY + 6, x + boom, apexY - 2, 22, col, 2); lineRects(c, x + 7, apexY + 5, x + boom, apexY - 3, 22, hi, 1);
+    lineRects(c, x + 7, apexY + 4, x - 6, apexY + 8, 12, dk, 1);
+    const bx = x + boom - 8;
+    rect(c, bx, apexY, 1, 10, dk); rect(c, bx - 5, apexY + 10, 11, 4, o.box || '#3f7f96'); rect(c, bx - 5, apexY + 10, 11, 1, vShade(o.box || '#3f7f96', 1.35));
+    rect(c, x + 7, apexY - 4, 1, 5, col); rect(c, x + 7, apexY - 5, 1, 1, P.beacon);
+    rect(c, x - 4, base - 5, 10, 5, o.box2 || '#c9583c'); rect(c, x - 4, base - 5, 10, 1, vShade(o.box2 || '#c9583c', 1.3));
+  }
+  function vShip(c, x, waterY, s, P, o) {
+    o = o || {};
+    const L = Math.round((o.len || 84) * s), H = Math.round((o.h || 9) * s), hull = o.hull || P.white, band = o.band || P.red, side = vShade(hull, 0.76), y0 = waterY - H;
+    poly(c, x, y0, x + L, y0, x + L - Math.round(5 * s), waterY, x, waterY, hull);
+    poly(c, x + L, y0, x + L + Math.round(5 * s), y0 + 2, x + L + Math.round(2 * s), waterY, x + L - Math.round(5 * s), waterY, side);
+    rect(c, x, waterY - Math.max(2, Math.round(H * 0.3)), L - 2, Math.max(1, Math.round(H * 0.22)), band);
+    rect(c, x, y0, L - 2, 1, vShade(hull, 1.4));
+    const decks = o.decks == null ? 2 : o.decks, dk = o.deck || vShade(hull, 1.1), dkd = vShade(dk, 0.78);
+    let ty = y0;
+    for (let k = 0; k < decks; k++) {
+      const dw = Math.round(L * (0.56 - k * 0.14)), dh = Math.max(3, Math.round(4 * s)), dx = x + Math.round(L * (0.18 + k * 0.07));
+      ty -= dh;
+      rect(c, dx, ty, dw, dh, dk); rect(c, dx, ty, dw, 1, vShade(dk, 1.35)); rect(c, dx + dw - 1, ty, 1, dh, dkd);
+      for (let wx = dx + 3; wx < dx + dw - 3; wx += 4) rect(c, wx, ty + 2, 2, 1, P.lit[(wx / 4 | 0) % P.lit.length]);
+    }
+    if (o.funnel !== false) { const fx = x + Math.round(L * 0.34), fh = Math.max(4, Math.round(7 * s)), fw = Math.max(3, Math.round(4 * s)); rect(c, fx, ty - fh, fw, fh, o.funCol || band); rect(c, fx, ty - fh, fw, 2, '#20262e'); }
+    rect(c, x + Math.round(L * 0.26), ty - 9, 1, 9, P.metal); rect(c, x + Math.round(L * 0.26), ty - 10, 1, 1, P.lamp);
+  }
+  function vLighthouse(c, x, base, h, P) {
+    for (let y = 0; y < h; y++) {
+      const t = y / h, ww = 4 + Math.round(t * 4), col = (y > h * 0.42 && y < h * 0.58) || (y > h * 0.74 && y < h * 0.86) ? P.red : P.white;
+      rect(c, x - (ww >> 1), base - h + y, ww, 1, col); rect(c, x - (ww >> 1), base - h + y, 1, 1, vShade(col, 1.32)); rect(c, x + (ww >> 1) - 1, base - h + y, 1, 1, vShade(col, 0.74));
+    }
+    rect(c, x - 4, base - h - 2, 9, 2, '#2a3440'); rect(c, x - 3, base - h - 5, 7, 3, P.lit[0]); rect(c, x - 3, base - h - 5, 7, 1, P.litHi); rect(c, x - 4, base - h - 7, 9, 2, '#2a3440'); rect(c, x, base - h - 10, 1, 3, '#2a3440');
+    rect(c, x - 12, base - 6, 24, 6, P.white); rect(c, x - 14, base - 8, 28, 2, P.red);
+  }
+  function vMesa(c, x, base, w, h, P, o) {
+    o = o || {};
+    const cols = P.cols, n = cols.length, hi = o.hi || vShade(cols[0], 1.34), sh = o.plateau == null ? 0.56 : o.plateau, skirt = o.skirt == null ? 0.4 : o.skirt;
+    for (let i = 0; i < w; i++) {
+      const u = i / Math.max(1, w - 1), d = Math.min(u, 1 - u) * 2, t = Math.min(1, d / sh), sm = t * t * (3 - 2 * t);
+      const hh = Math.max(2, Math.round(h * (skirt + (1 - skirt) * sm))), y0 = base - hh;
+      const ci = Math.max(0, Math.min(n - 1, Math.floor((1 - hh / h) * n))), col = cols[ci];
+      rect(c, x + i, y0, 1, hh, col);
+      for (let k = 0; k < 4; k++) { const yy = y0 + Math.round(h * (0.1 + k * 0.2)); if (yy < base) rect(c, x + i, yy, 1, k % 2 ? 1 : 2, cols[(k + 1 + ci) % n]); }
+      if (i % 9 === 3) rect(c, x + i, y0 + 3, 1, Math.max(2, hh - 5), vShade(col, 0.72));
+      if (i % 13 === 7) rect(c, x + i, y0 + Math.min(Math.max(1, hh - 5), 8), 1, 3, hi);
+      rect(c, x + i, y0, 1, 1, u < 0.58 ? hi : vShade(col, 1.12));
+      if (u > 0.56) rect(c, x + i, y0, 1, hh, 'rgba(50,16,12,0.26)');
+      if (u > 0.8) rect(c, x + i, y0, 1, hh, 'rgba(36,10,8,0.26)');
+    }
+  }
+  function vRockArch(c, x, base, w, h, P) {
+    const cols = P.cols, hi = vShade(cols[0], 1.34);
+    for (let i = 0; i < w; i++) {
+      const t = i / w, outer = Math.min(i, w - 1 - i) / (w * 0.24);
+      let topH, botH;
+      if (t < 0.24 || t > 0.76) { topH = Math.round(h * Math.min(1, outer * 1.6 + 0.4)); botH = 0; }
+      else { const arch = Math.sin(Math.PI * (t - 0.24) / 0.52); topH = Math.round(h * (0.66 + 0.2 * (1 - arch))); botH = Math.round(h * 0.3 * (1 - arch)); }
+      const y0 = base - topH, y1 = base - botH;
+      rect(c, x + i, y0, 1, Math.max(1, y1 - y0), cols[0]);
+      rect(c, x + i, y0, 1, 1, hi); rect(c, x + i, y0 + 3, 1, 2, cols[1 % cols.length]);
+      if (i > w * 0.6) rect(c, x + i, y0, 1, Math.max(1, y1 - y0), 'rgba(50,16,12,0.22)');
+    }
+  }
+  function vRail(c, base, P, o) {
+    o = o || {};
+    const y = base - (o.h || 10), col = o.col || P.metal;
+    for (const ox of [-640, 0, 640]) {
+      rect(c, 0 + ox, y, 640, 2, col); rect(c, 0 + ox, y, 640, 1, vShade(col, 1.45));
+      for (let px = 14 + ox; px < 640 + ox; px += 46) { rect(c, px, y + 2, 3, base - y + 6, vShade(col, 0.72)); rect(c, px, y + 2, 1, base - y + 6, col); }
+      for (let lx = 6 + ox; lx < 640 + ox; lx += 22) rect(c, lx, y - 2, 4, 2, P.lamp);
+      if (o.train) {
+        const tx = (o.tx || 90) + ox, tl = o.len || 90, tc = o.trainCol || P.white;
+        rect(c, tx, y - 6, tl, 6, tc); rect(c, tx, y - 6, tl, 1, vShade(tc, 1.3)); rect(c, tx, y - 1, tl, 1, vShade(tc, 0.7));
+        for (let k = 0; k < Math.floor(tl / 16); k++) rect(c, tx + 6 + k * 16, y - 5, 7, 3, P.dark[0]);
+        rect(c, tx + tl - 9, y - 5, 6, 4, P.lit[0]); rect(c, tx - 2, y - 4, 2, 3, P.lit[1 % P.lit.length]);
+      }
+    }
+  }
+  function vWaterTower(c, x, base, h, P) {
+    rect(c, x - 4, base - h + 6, 1, h - 6, P.metal); rect(c, x + 4, base - h + 6, 1, h - 6, P.metal); rect(c, x - 4, base - Math.round(h * 0.45), 9, 1, P.metal);
+    rect(c, x - 6, base - h, 13, 8, P.cols[0]); rect(c, x - 6, base - h, 1, 8, vShade(P.cols[0], 1.35)); rect(c, x + 5, base - h, 2, 8, vShade(P.cols[0], 0.7));
+    for (let k = 0; k < 4; k++) rect(c, x - 3 + k * 3, base - h + 2, 1, 5, P.metal);
+    for (let k = 0; k < 3; k++) rect(c, x - 5 + k * 2, base - h - 1 - k, 11 - k * 4, 1, P.trim);
+  }
+  function vSteeple(c, x, base, h, P) {
+    const col = P.white, side = vShade(col, 0.76), hi = vShade(col, 1.2);
+    rect(c, x - 11, base - Math.round(h * 0.4), 22, Math.round(h * 0.4), col); rect(c, x - 11, base - Math.round(h * 0.4), 1, Math.round(h * 0.4), hi); rect(c, x + 9, base - Math.round(h * 0.4), 2, Math.round(h * 0.4), side);
+    for (let k = 0; k < 3; k++) rect(c, x - 8 + k * 6, base - Math.round(h * 0.3), 2, 5, P.dark[0]);
+    poly(c, x - 12, base - Math.round(h * 0.4), x + 11, base - Math.round(h * 0.4), x + 14, base - Math.round(h * 0.44), x - 9, base - Math.round(h * 0.44), vShade(col, 0.7));
+    const tw = 8, tb = base - Math.round(h * 0.4);
+    rect(c, x - tw / 2, base - h + 12, tw, Math.round(h * 0.4) - 12, col); rect(c, x - tw / 2, base - h + 12, 1, Math.round(h * 0.4) - 12, hi); rect(c, x + tw / 2 - 1, base - h + 12, 1, Math.round(h * 0.4) - 12, side);
+    rect(c, x - 2, base - h + 15, 4, 6, P.dark[0]);
+    for (let y = 0; y < 12; y++) { const ww = Math.max(1, Math.round(5 * (1 - y / 12))); rect(c, x - ww, base - h + 12 - 12 + y, ww * 2, 1, y < 3 ? P.trim : col); }
+    rect(c, x, base - h - 6, 1, 7, P.metal); rect(c, x - 2, base - h - 3, 5, 1, P.metal);
+  }
+
+  // Stepped pastel art-deco tower (x is the centre). tiers = [width, height] from the base up.
+  function vDecoTower(c, x, base, P, o) {
+    o = o || {};
+    const col = o.col || P.cols[0], side = vShade(col, 0.72), hi = vShade(col, 1.32), acc = o.acc || P.red, d = 6, dy = 3;
+    const tiers = o.tiers || [[26, 46], [18, 18], [10, 14]];
+    let y = base;
+    for (let k = 0; k < tiers.length; k++) {
+      const bw = tiers[k][0], bh = tiers[k][1], x0 = x - bw / 2, top = y - bh, dd = k === 0 ? d : 3, ddy = k === 0 ? dy : 2;
+      poly(c, x0 + bw, top, x0 + bw + dd, top - ddy, x0 + bw + dd, y - ddy, x0 + bw, y, side);
+      rect(c, x0, top, bw, bh, col); rect(c, x0, top, 1, bh, hi); rect(c, x0 + bw - 1, top, 1, bh, side); rect(c, x0, top, bw, Math.min(2, bh), hi);
+      poly(c, x0, top, x0 + bw, top, x0 + bw + dd, top - ddy, x0 + dd, top - ddy, vMix(vShade(col, 1.15), P.roofTint, 0.4));
+      if (k === 0) {
+        vWindows(c, x0, top, bw, bh, P, rng((o.seed || 7) + k), { winW: 2, winH: 3, gapX: 2, gapY: 2, winChance: o.winChance == null ? 0.24 : o.winChance, winM: 3, winTop: 4, winBot: 2 });
+        for (let yy = top + 5; yy < y - 4; yy += 5) rect(c, x0 + bw + 1, yy - Math.round(dy * (yy - top) / bh), 2, 2, vShade(col, 0.5));
+        rect(c, x0, y - 8, bw, 1, acc); rect(c, x0, y - 9, bw, 1, hi);
+      } else {
+        rect(c, x0 + 3, top + 3, Math.max(2, bw - 6), Math.min(8, bh - 4), P.dark[0]); rect(c, x0 + 3, top + 3, Math.max(2, bw - 6), 1, P.lit[0]);
+      }
+      rect(c, x0, top, bw, 1, acc);
+      y = top;
+    }
+    rect(c, x - 1, y - 4, 2, 6, col); rect(c, x - 1, y - 4, 1, 6, hi);
+    rect(c, x, y - 13, 1, 9, P.metal); rect(c, x, y - 14, 1, 1, P.beacon);
+  }
+
+  // CORAL BAY 19 (present): bright bay city, pastel art-deco downtown, green hills.
+  function vTokyoViews() {
+    const farP = vPal({ haze: '#b6d4de', hazeAmt: 0.58, cols: ['#7f9dac', '#8ea9b4', '#97b0b0', '#758f9e', '#a4b6b2'], lit: ['#f2e8c4', '#e8d4a0', '#d8e4e6'], dark: ['#6f8c9c', '#7a96a2', '#658292'], roof: '#a9c0c0', trim: '#c8d8d6', green: ['#5f8a76', '#6f9a84', '#558070'], metal: '#6a8898', white: '#dfe9e6', red: '#b86a5c' });
+    const midP = vPal({ haze: '#c2dde4', hazeAmt: 0.14, cols: ['#e8d8b4', '#dcc49c', '#c9d8d2', '#e6c8a8', '#f0e4c8', '#b9cfd4', '#d8bca0', '#9fb9c2'], lit: ['#ffe6a0', '#ffd27a', '#fff2c8'], dark: ['#4e6a78', '#5c7884', '#43606e', '#6a8490'], roof: '#f2ead4', trim: '#fff2d8', green: ['#2f7a52', '#3f8f5e', '#266848'], metal: '#66788a', white: '#f6f2e6', red: '#c8503e' });
+    const nearP = vPal({ haze: '#c2dde4', hazeAmt: 0.04, cols: ['#3f6a78', '#4a7884', '#56828a', '#3a6470', '#5f8a8a', '#c8b898', '#d8c8a8', '#3a6068'], lit: ['#ffe2a0', '#ffd27a', '#fff0c0'], dark: ['#274754', '#2f5360', '#1f3c48'], roof: '#7a9094', trim: '#e8dcc0', green: ['#1f6444', '#2c7a50', '#3c8a58', '#185438'], trunk: '#5a4630', lamp: '#ffe8b0', metal: '#4a5c66', neon: ['#e8604c', '#2f9aa8', '#f0c84a'], white: '#e8e2d0', red: '#b84a38' });
+    const shipP = { lit: midP.lit, metal: '#5a6a78', red: '#2f8fa8', dark: midP.dark, white: '#f2efe6', H: midP.H, amt: 0.1 };
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+
+    // 0 LEFT: the bay, a low causeway, port cranes and a cruise ship.
+    const lf = vRow(4101, 97, { P: farP, count: 26, minW: 8, maxW: 18, minH: 8, maxH: 36, hPow: 1.5, band: { style: 'hills', col: '#86a8ae', hi: '#a8c4be', amp: 13, seed: 4242 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.1, tierChance: 0.25, spireChance: 0.22, mastChance: 0.2, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const lm = vRow(4102, 100, { P: midP, count: 12, minW: 12, maxW: 22, minH: 8, maxH: 22, heights: [10, 16, 14, 20, 0, 0, 0, 0, 18, 12, 22, 14], skip: i => (i >= 4 && i <= 7), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.2, tierChance: 0.2, spireChance: 0.1, mastChance: 0.15, tankChance: 0.15, depthK: 0.2, maxDepth: 5, band: { style: 'water', col: '#3f86a6', col2: '#6aa8bc', h: 16 }, jy: 1 });
+    const lmc = lm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vSuspBridge(lmc, 8 + ox, 105, { span: 200, clear: 7, towerH: 11, col: '#cfc8b4', hi: '#f4eedc', cable: '#eee6d0', light: '#ffe0a0' });
+      vCrane(lmc, 224 + ox, 101, 46, { metal: '#3f7f96', beacon: '#ff5a3a', lit: midP.lit }, { boom: 32, box: '#e8c03a', box2: '#c9583c' });
+      vCrane(lmc, 278 + ox, 101, 40, { metal: '#3f7f96', beacon: '#ff5a3a', lit: midP.lit }, { boom: 28, box: '#3aa870', box2: '#3f7f96' });
+      vCrane(lmc, 332 + ox, 101, 48, { metal: '#3f7f96', beacon: '#ff5a3a', lit: midP.lit }, { boom: 30, box: '#c9583c', box2: '#e8c03a' });
+      vShip(lmc, 386 + ox, 104, 1.0, shipP, { len: 84, h: 10, decks: 3, band: '#2f8fa8', funCol: '#e8604c', deck: '#f6f2e6' });
+      for (let q = 0; q < 5; q++) { const bx = 510 + q * 22 + ox; rect(lmc, bx, 95, 18, 6, ['#c9583c', '#3f7f96', '#e8c03a', '#3aa870', '#d8d2c0'][q]); rect(lmc, bx, 95, 18, 1, '#f2e2b8'); }
+    }
+    const ln = vRow(4103, 102, { P: nearP, count: 12, minW: 14, maxW: 26, minH: 7, maxH: 16, heights: [10, 9, 0, 0, 12, 8, 0, 0, 11, 9, 14, 8], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.28, shop: true, tierChance: 0.1, spireChance: 0.05, mastChance: 0.25, tankChance: 0.2, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#3a6470', col2: '#4a7884', h: 16 } });
+    const lnc = ln.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [96, 214, 336, 470]) vPalm(lnc, px + ox, 102, 24 + (px % 7), nearP);
+      for (const lx of [40, 170, 290, 410, 540, 620]) vLamp(lnc, lx + ox, 102, 16, nearP, false);
+    }
+
+    // 1 CENTRE: pastel art-deco downtown.
+    const cf = vRow(4201, 97, { P: farP, count: 24, minW: 9, maxW: 18, minH: 20, maxH: 64, hPow: 1.2, band: { style: 'hills', col: '#86a8ae', hi: '#a8c4be', amp: 10, seed: 4301 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.12, tierChance: 0.5, spireChance: 0.35, mastChance: 0.3, tankChance: 0, depthK: 0.22, maxDepth: 4 });
+    const cm = vRow(4202, 99, { P: midP, count: 13, minW: 15, maxW: 26, minH: 22, maxH: 62, hPow: 1.1, heights: [40, 30, 54, 34, 0, 44, 50, 32, 58, 40, 52, 28, 46], skip: i => i === 4, winW: 2, winH: 3, gapX: 2, gapY: 2, winChance: 0.22, tierChance: 0.62, spireChance: 0.45, spireH: 15, trim: true, mastChance: 0.4, tankChance: 0.2, depthK: 0.24, maxDepth: 7, band: { style: 'solid', col: '#4f7a66', col2: '#5f8a72', h: 14 } });
+    const cmc = cm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vDecoTower(cmc, 222 + ox, 101, midP, { col: '#f0e4c4', acc: '#2f9aa8', seed: 11, tiers: [[28, 44], [20, 18], [11, 15]], winChance: 0.24 });
+      vDecoTower(cmc, 470 + ox, 100, midP, { col: '#f2d8b4', acc: '#e8604c', seed: 23, tiers: [[22, 34], [15, 14], [8, 12]], winChance: 0.22 });
+    }
+    const cn = vRow(4203, 102, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 18, heights: [12, 15, 10, 17, 13, 9, 16, 11, 18, 10, 14, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.3, shop: true, tierChance: 0.25, spireChance: 0.1, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#3f6f5a', col2: '#4f8066', h: 14 } });
+    const cnc = cn.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [30, 80, 140, 205, 262, 318, 380, 438, 500, 560, 615]) vPalm(cnc, px + ox, 102, 22 + (px % 9), nearP);
+      for (const lx of [56, 176, 292, 408, 528, 596]) vLamp(cnc, lx + ox, 102, 15, nearP, false);
+    }
+
+    // 2 RIGHT: green hills, a hillside town and the red-and-white tower.
+    const hf = vRow(4301, 97, { P: farP, count: 22, minW: 8, maxW: 16, minH: 8, maxH: 22, skip: i => (i % 5 === 1 || i % 5 === 2), winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.12, tierChance: 0.15, spireChance: 0.12, mastChance: 0.1, tankChance: 0.1, depthK: 0.24, maxDepth: 4, band: { style: 'hills', col: '#7fa890', hi: '#a4c8aa', amp: 16, seed: 4342 } });
+    const hm = mk(640, 180), hmc = hm[1];
+    hills(hmc, 101, 4333, 27, '#5f9a74', '#8cc29a');
+    hills(hmc, 102, 4344, 17, '#4d8864', '#7ab488');
+    for (let i = 0; i < 15; i++) {
+      const hx = 16 + i * 42 + ((i * 13) % 17), hb = 88 + ((i * 7) % 10);
+      for (const ox of [-640, 0, 640]) vBuilding(hmc, hx + ox, hb, 12 + (i % 3) * 3, 8 + (i % 4) * 2, midP, rng(4400 + i), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.2, depthK: 0.22, maxDepth: 4, tankChance: 0.1, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+    }
+    const toweP = { white: '#f2e6cc', red: '#c85a44', lit: midP.lit, litHi: '#fff2c8' };
+    for (const ox of [-640, 0, 640]) vLighthouse(hmc, 248 + ox, 87, 28, toweP);
+    const [hn, hnc] = mk(640, 180);
+    hills(hnc, 104, 4355, 14, '#3f7a58', '#6aa67e');
+    for (let i = 0; i < 11; i++) {
+      const hx = 14 + i * 58 + ((i * 19) % 23), hb = 100 + (i % 3) * 2;
+      for (const ox of [-640, 0, 640]) {
+        if (i % 3 === 0) { vRoundTree(hnc, hx + 44 + ox, hb - 2, 7 + (i % 3), nearP); vBuilding(hnc, hx + ox, hb, 22, 9 + (i % 2) * 3, nearP, rng(4500 + i), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.1, spireChance: 0, tierChance: 0 }); }
+        else if (i % 3 === 1) vPalm(hnc, hx + 8 + ox, hb, 22 + (i % 4) * 3, nearP);
+        else vRoundTree(hnc, hx + 12 + ox, hb, 6 + (i % 3), nearP);
+      }
+    }
+    for (const ox of [-640, 0, 640]) for (const lx of [100, 250, 402, 548]) vLamp(hnc, lx + ox, 103, 14, nearP, false);
+
+    return [
+      { far: lf, mid: lm, near: ln, sp: sp },
+      { far: cf, mid: cm, near: cn, sp: sp },
+      { far: hf, mid: hm[0], near: hn, sp: sp }
+    ];
+  }
+
+  // Pitched gable roof over a block (top = front top edge of the block).
+  function vGable(c, x, top, bw, d, dy, roof, hi, side) {
+    const h = Math.max(3, Math.round(bw * 0.28));
+    for (let k = 0; k < h; k++) { const ww = Math.max(1, Math.round(bw * (1 - k / h))); rect(c, x + Math.round((bw - ww) / 2), top - k - 1, ww, 1, k === h - 1 ? hi : roof); }
+    poly(c, x + bw, top, x + bw + d, top - dy, x + Math.round(bw / 2) + d, top - dy - h, x + Math.round(bw / 2), top - h, side);
+  }
+
+  // SUNSET COAST (present): warm sunset beaches, bluffs, cypress groves, an arched bridge.
+  function vCoastViews() {
+    const farP = vPal({ haze: '#f4c690', hazeAmt: 0.5, cols: ['#b88a74', '#a87c6e', '#c69a7a', '#9a7a70', '#c07a5c'], lit: ['#ffe0a0', '#ffd27a', '#f8e6c0'], dark: ['#6a5860', '#74606a', '#5c4e58'], roof: '#d8a67c', trim: '#f0d4a8', green: ['#6a7a5a', '#7a8a60', '#5a6a52'], metal: '#6a6470', white: '#f0e0c8', red: '#b8503a' });
+    const midP = vPal({ haze: '#f4c690', hazeAmt: 0.12, cols: ['#e6d4b0', '#d8c29c', '#c8b48e', '#e8dcc0', '#b8a47e', '#d4b890', '#9a7a62'], lit: ['#ffe0a0', '#ffd27a', '#fff0c8'], dark: ['#5e4e50', '#6a5a5c', '#4a3e46'], roof: '#b8684c', trim: '#f2dcb0', green: ['#2f5a3e', '#3e6f4c', '#264a36'], metal: '#5a5058', white: '#f2e6d0', red: '#b84a34' });
+    const rockP = vPal({ haze: '#f4c690', hazeAmt: 0.18, cols: ['#b0705c', '#9a5c50', '#c48468', '#8a544c'], lit: ['#ffe0a0', '#ffd27a'], dark: ['#5e3a3a', '#6a4440'], roof: '#d09a78', trim: '#f2d8b0', green: ['#2f5a3e', '#3e6f4c', '#264a36'], metal: '#5a5058', white: '#f2e6d0', red: '#b84a34' });
+    const nearP = vPal({ haze: '#f4c690', hazeAmt: 0.03, cols: ['#8a6248', '#7a5642', '#9a7050', '#6a4c3e', '#c8a880', '#5e6a54'], lit: ['#ffe2a0', '#ffcf7a', '#fff0c0'], dark: ['#3a3038', '#443840', '#30282e'], roof: '#8a4a3a', trim: '#f0d8ac', green: ['#1f4a34', '#2a6040', '#3a7a4c', '#183c2e'], trunk: '#4a3426', lamp: '#ffe0a0', metal: '#4a3e42', neon: ['#e8704c', '#f0c04a', '#3f8f8a'], white: '#efe6d0', red: '#b8503a' });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+
+    // 0 LEFT: open bay, rocky islet with a lighthouse, sail boats and a far bridge.
+    const lf = mk(640, 180), lfc = lf[1];
+    hills(lfc, 96, 5101, 10, farP.H('#8a8a98'), farP.H('#b8b0a8'));
+    hills(lfc, 97, 5111, 6, farP.H('#9a8078'), farP.H('#d0b090'));
+    for (const ox of [-640, 0, 640]) vSuspBridge(lfc, 250 + ox, 97, { span: 150, clear: 4, towerH: 18, col: '#9a8490', hi: '#c8b0a8', cable: '#b09ca0', light: '#ffe6b0' });
+    const lm = mk(640, 180), lmc = lm[1];
+    vBand(lmc, 99, { style: 'water', col: '#2f7f95', col2: '#4a9cb0', h: 18 });
+    for (const ox of [-640, 0, 640]) {
+      // rocky islet + lighthouse
+      for (let i = 0; i < 64; i++) { const hh = Math.round(6 * Math.sin(Math.PI * i / 63)); rect(lmc, 88 + i + ox, 99 - hh, 1, hh + 2, i < 24 ? '#7a5a54' : '#5a4448'); if (i % 9 === 0) rect(lmc, 88 + i + ox, 99 - hh, 1, 1, '#b88a70'); }
+      vLighthouse(lmc, 120 + ox, 95, 25, { white: '#f2e2c8', red: '#b8503a', lit: midP.lit, litHi: '#fff2c8' });
+      // sail boats
+      sailShip(lmc, 248 + ox, 101, 0.72, '#4a3a44', '#9a7660', '#f4e4c4');
+      sailShip(lmc, 470 + ox, 102, 0.9, '#4a3a44', '#9a7660', '#f2dcb8');
+      // low village on the far shore
+      vBuilding(lmc, 386 + ox, 99, 18, 9, midP, rng(5120), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 4, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      vBuilding(lmc, 410 + ox, 99, 14, 12, midP, rng(5121), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 4, tankChance: 0, mastChance: 0.2, spireChance: 0.4, tierChance: 0 });
+      vBuilding(lmc, 544 + ox, 99, 22, 10, midP, rng(5122), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 4, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+    }
+    const ln = mk(640, 180), lnc = ln[1];
+    hills(lnc, 104, 5203, 7, '#5c6a40', '#98985c');
+    vBand(lnc, 102, { style: 'solid', col: '#c2a068', col2: '#a8874e', h: 12 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [34, 48, 168, 182, 318, 332, 470, 484, 600]) { vCypress(lnc, px + ox, 102 - (px % 3), 22 + (px % 11), nearP); if (px % 34 === 0) vCypress(lnc, px + 7 + ox, 102, 17 + (px % 5), nearP); }
+      vBuilding(lnc, 232 + ox, 102, 28, 11, nearP, rng(5301), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.4, depthK: 0.22, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      vBuilding(lnc, 380 + ox, 102, 20, 9, nearP, rng(5302), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.4, depthK: 0.22, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      for (const lx of [110, 290, 430, 560]) vLamp(lnc, lx + ox, 102, 14, nearP, false);
+    }
+
+    // 1 CENTRE: a bluff inn and a seaside village of gabled houses.
+    const cf = mk(640, 180), cfc = cf[1];
+    hills(cfc, 96, 5401, 14, farP.H('#8a8a98'), farP.H('#b8b0a8'));
+    hills(cfc, 97, 5411, 8, farP.H('#9a8078'), farP.H('#d0b090'));
+    for (let i = 0; i < 12; i++) { const x = 20 + i * 54 + ((i * 13) % 19), y = 90 + ((i * 5) % 5); for (const ox of [-640, 0, 640]) { rect(cfc, x + ox, y, 10, 5, farP.cols[i % 5]); rect(cfc, x + ox - 1, y - 2, 12, 2, farP.H('#a85a48')); } }
+    const cm = mk(640, 180), cmc = cm[1];
+    hills(cmc, 100, 5422, 9, '#5a7a54', '#8aa06a');
+    for (const ox of [-640, 0, 640]) {
+      // grand inn: lobby block, room wing, tower with gable
+      vBuilding(cmc, 214 + ox, 100, 44, 15, midP, rng(5501), { winW: 2, winH: 3, gapX: 2, gapY: 2, winChance: 0.45, depthK: 0.22, maxDepth: 6, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0 });
+      vGable(cmc, 214 + ox, 85, 44, 5, 3, midP.H('#a84c38'), midP.H('#d07a5c'), midP.H('#7a3a30'));
+      vBuilding(cmc, 192 + ox, 100, 20, 26, midP, rng(5502), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.4, depthK: 0.22, maxDepth: 6, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0, trim: true });
+      vGable(cmc, 192 + ox, 74, 20, 4, 2, midP.H('#a84c38'), midP.H('#d07a5c'), midP.H('#7a3a30'));
+      rect(cmc, 199 + ox, 66, 5, 6, midP.H('#8a4a3a')); rect(cmc, 201 + ox, 62, 1, 5, midP.metal);
+      // village houses along the bluff
+      for (const [hx, hw, hh] of [[286, 22, 11], [318, 16, 9], [346, 24, 13], [382, 18, 10], [420, 26, 12], [470, 20, 14], [506, 22, 10], [552, 18, 12], [590, 24, 11]]) {
+        vBuilding(cmc, hx + ox, 100, hw, hh, midP, rng(5510 + hx), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.4, depthK: 0.22, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+        vGable(cmc, hx + ox, 100 - hh, hw, 4, 2, midP.H(hx % 2 ? '#a84c38' : '#3f6f78'), midP.H('#d89a70'), midP.H('#70382e'));
+      }
+      vCypress(cmc, 166 + ox, 100, 30, midP);
+    }
+    const cn = mk(640, 180), cnc = cn[1];
+    hills(cnc, 104, 5433, 8, '#4a6444', '#8a9a5c');
+    vBand(cnc, 102, { style: 'solid', col: '#b8945c', col2: '#a07c48', h: 12 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [26, 40, 96, 110, 178, 250, 264, 330, 398, 412, 476, 540, 554, 612]) vCypress(cnc, px + ox, 102, 20 + (px % 13), nearP);
+      vBuilding(cnc, 300 + ox, 102, 26, 12, nearP, rng(5601), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, depthK: 0.22, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      vGable(cnc, 300 + ox, 90, 26, 4, 2, nearP.H('#8a4030'), nearP.H('#c07050'), nearP.H('#5e2c24'));
+      for (const lx of [70, 210, 370, 510, 596]) vLamp(cnc, lx + ox, 102, 14, nearP, false);
+    }
+
+    // 2 RIGHT: rust cliffs with an arched bridge across a cove.
+    const rf = mk(640, 180), rfc = rf[1];
+    vBand(rfc, 97, { style: 'hills', col: farP.H('#9a7a84'), hi: farP.H('#c8a8a0'), amp: 18, seed: 5720 });
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rfc, 30 + ox, 97, 130, 46, { cols: [farP.H('#b07a70'), farP.H('#9a6a68'), farP.H('#c08a76')] }, { hi: farP.H('#e8b89a') });
+      vMesa(rfc, 430 + ox, 97, 170, 54, { cols: [farP.H('#b07a70'), farP.H('#9a6a68'), farP.H('#c08a76')] }, { hi: farP.H('#e8b89a') });
+    }
+    const rm = mk(640, 180), rmc = rm[1];
+    vBand(rmc, 100, { style: 'water', col: '#2f7f95', col2: '#4a9cb0', h: 16 });
+    const rockM = { cols: ['#b8705a', '#9c5c50', '#c8866a', '#e8aa80', '#8c544c'] };
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rmc, 8 + ox, 100, 112, 42, rockM, { hi: '#eeaa80' });
+      vMesa(rmc, 478 + ox, 100, 152, 50, rockM, { hi: '#eeaa80' });
+      for (const px of [24, 48, 74, 98, 494, 522, 550, 578, 604]) vPine(rmc, px + ox, px < 200 ? 62 + (px % 5) : 54 + (px % 7), 18 + (px % 7), midP);
+      vArchBridge(rmc, 122 + ox, 101, 354, { clear: 23, col: '#c8b090', hi: '#f2dcb8' });
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    hills(rnc, 106, 5733, 8, '#3e5a44', '#6e8a5c');
+    vBand(rnc, 103, { style: 'solid', col: '#4a6446', col2: '#3c5440', h: 14 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [22, 36, 86, 150, 164, 240, 304, 372, 386, 452, 516, 530, 590, 606]) vCypress(rnc, px + ox, 102, 20 + (px % 15), nearP);
+      for (const px of [58, 200, 280, 420, 560]) vRoundTree(rnc, px + ox, 102, 6 + (px % 3), nearP);
+      for (const lx of [118, 344, 484, 620]) vLamp(rnc, lx + ox, 102, 14, nearP, false);
+    }
+    return [
+      { far: lf[0], mid: lm[0], near: ln[0], sp: sp },
+      { far: cf[0], mid: cm[0], near: cn[0], sp: sp },
+      { far: rf[0], mid: rm[0], near: rn[0], sp: sp }
+    ];
+  }
+
+  // SKYWAY 19 (present): night harbor, saucer tower downtown, power station and rail.
+  function vSkywayViews() {
+    const farP = vPal({ haze: '#1c3850', hazeAmt: 0.42, cols: ['#16304a', '#1a3650', '#1f3c54', '#142c44', '#244258'], lit: ['#f2d88a', '#e8c268', '#8fd0b0', '#f0a85a', '#f6e8b8'], dark: ['#0e2438', '#122a40'], roof: '#2a4a64', trim: '#3a5c76', green: ['#123040', '#1a3c4a'], metal: '#3a5c74', white: '#9ab8c8', red: '#c85a44', beacon: '#ff6a4a', lamp: '#ffd27a' });
+    const midP = vPal({ haze: '#24425c', hazeAmt: 0.1, cols: ['#1c3a56', '#22425e', '#18344c', '#2a4a62', '#203c50', '#163046', '#26465c'], lit: ['#f2d88a', '#e8c268', '#f6e8b8', '#f0d070', '#8fd0b0', '#5ca4ac', '#f0a85a'], dark: ['#0e2236', '#12283c', '#0b1c2e'], roof: '#34566e', trim: '#4a6e86', green: ['#123a3a', '#1a4a44'], metal: '#3f627a', white: '#a8c6d2', red: '#c85a44', beacon: '#ff6a4a', lamp: '#ffd27a' });
+    const nearP = vPal({ haze: '#24425c', hazeAmt: 0.02, cols: ['#0d2034', '#122840', '#163048', '#0a1a2c', '#1a3448', '#1e3a4a'], lit: ['#f0d27a', '#e2b85c', '#f4e8bc', '#7fc0b0', '#ff9a5c'], dark: ['#071422', '#0a1a2a', '#0c2032'], roof: '#26445c', trim: '#3a5c74', green: ['#0e2e34', '#164040', '#0a242c'], trunk: '#2a2a2e', lamp: '#ffd27a', metal: '#35566c', neon: ['#ff6a8a', '#5fd8e0', '#ffd27a'], white: '#b8d0da', red: '#d05a44', beacon: '#ff6a4a' });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const cool = (c, x, base, w, h, col, hi, P) => {
+      for (let k = 0; k < h; k++) { const t = k / h, wd = Math.round(w * (0.62 + 0.38 * Math.abs(t - 0.35))); rect(c, x + ((w - wd) >> 1), base - h + k, wd, 1, k % 9 === 0 ? P.trim : col); rect(c, x + ((w - wd) >> 1), base - h + k, Math.max(1, Math.round(wd * 0.22)), 1, hi); }
+      rect(c, x + 2, base - h, w - 4, 2, P.trim); rect(c, x + Math.round(w * 0.6), base - h + 2, Math.max(1, Math.round(w * 0.3)), 1, 'rgba(6,14,26,0.5)');
+      for (let k = 0; k < 4; k++) rect(c, x + 4 + k * 3, base - h - 1 - k, w - 8 - k * 6, 1, P.trim);
+    };
+
+    // 0 LEFT: harbor water, ferries, cranes and a big snow-capped mountain.
+    const lf = vRow(6101, 98, { P: farP, count: 24, minW: 9, maxW: 18, minH: 12, maxH: 44, hPow: 1.5, band: { style: 'solid', col: '#14304a', col2: '#1c3a54', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.4, tierChance: 0.4, spireChance: 0.3, mastChance: 0.3, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const lfc = lf.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (let i = 0; i < 164; i++) {
+        const u = i / 164, h = Math.round(48 * Math.pow(Math.sin(Math.PI * u), 1.3) * (0.86 + 0.14 * Math.sin(i * 0.21))), x = 26 + i + ox, y0 = 99 - h;
+        if (h < 1) continue;
+        rect(lfc, x, y0, 1, h + 6, i < 68 ? '#35566e' : '#2c4a64');
+        if (h > 32) rect(lfc, x, y0, 1, Math.min(11, h - 29), i < 82 ? '#cfe0e8' : '#9dbdce');
+        if (i % 13 === 0) rect(lfc, x, y0, 1, Math.min(10, h * 0.5), 'rgba(12,28,46,0.35)');
+      }
+    }
+    const lm = vRow(6102, 100, { P: midP, count: 12, minW: 12, maxW: 24, minH: 8, maxH: 24, heights: [14, 18, 0, 0, 0, 12, 16, 0, 0, 0, 14, 18], skip: i => (i >= 2 && i <= 4) || (i >= 7 && i <= 9), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.45, tierChance: 0.2, spireChance: 0.15, mastChance: 0.2, tankChance: 0.15, depthK: 0.2, maxDepth: 5, band: { style: 'water', col: '#123048', col2: '#2a5874', h: 16 }, jy: 1 });
+    const lmc = lm.getContext('2d');
+    const ferryP = { lit: midP.lit, metal: '#3f627a', white: '#d8e2e2', red: '#2f8a94', dark: midP.dark, H: midP.H, amt: 0.1 };
+    for (const ox of [-640, 0, 640]) {
+      vCrane(lmc, 116 + ox, 101, 44, { metal: '#4f7f9c', beacon: '#ff6a4a', lit: midP.lit }, { boom: 30, box: '#e8c03a', box2: '#c85a44' });
+      vCrane(lmc, 176 + ox, 101, 38, { metal: '#4f7f9c', beacon: '#ff6a4a', lit: midP.lit }, { boom: 28, box: '#3aa870', box2: '#3f7f96' });
+      vCrane(lmc, 236 + ox, 101, 46, { metal: '#4f7f9c', beacon: '#ff6a4a', lit: midP.lit }, { boom: 32, box: '#c85a44', box2: '#e8c03a' });
+      // ferry / freighter on the harbor
+      vShip(lmc, 286 + ox, 104, 1.0, ferryP, { len: 78, h: 9, decks: 2, band: '#2f8a94', funCol: '#f0c84a', deck: '#d8e2e2' });
+      vSuspBridge(lmc, 384 + ox, 105, { span: 142, clear: 8, towerH: 13, col: '#3a5c74', hi: '#6f94aa', cable: '#5a8098', light: '#ffd27a' });
+      for (let q = 0; q < 5; q++) { const bx = 536 + q * 20 + ox; rect(lmc, bx, 96, 16, 5, ['#c85a44', '#3f7f96', '#e8c03a', '#3aa870', '#d8d2c0'][q]); rect(lmc, bx, 96, 16, 1, '#a8c6d2'); }
+    }
+    const ln = vRow(6103, 102, { P: nearP, count: 12, minW: 14, maxW: 28, minH: 7, maxH: 16, heights: [10, 9, 0, 0, 12, 8, 0, 0, 11, 9, 14, 8], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, tierChance: 0.1, spireChance: 0.05, mastChance: 0.3, tankChance: 0.2, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#0c2236', col2: '#143048', h: 16 } });
+    const lnc = ln.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [30, 86, 150, 204, 260, 322, 380, 440, 500, 560, 614]) vLamp(lnc, lx + ox, 102, 15, nearP, false);
+      for (const px of [112, 236, 402]) { rect(lnc, px + ox, 96, 6, 6, '#26445c'); rect(lnc, px + ox, 96, 6, 1, '#5a8098'); rect(lnc, px + ox, 96, 1, 6, '#3f627a'); }
+    }
+
+    // 1 CENTRE: the night downtown with the saucer tower and a domed hall.
+    const cf = vRow(6201, 99, { P: farP, count: 26, minW: 8, maxW: 18, minH: 22, maxH: 78, hPow: 1.25, band: { style: 'solid', col: '#122c44', col2: '#1a3650', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.45, tierChance: 0.5, spireChance: 0.4, mastChance: 0.35, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const cm = vRow(6202, 100, { P: midP, count: 13, minW: 15, maxW: 26, minH: 26, maxH: 64, hPow: 1.1, heights: [44, 34, 56, 38, 0, 46, 52, 36, 60, 42, 54, 30, 46], skip: i => i === 4, winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.5, tierChance: 0.55, spireChance: 0.45, spireH: 16, trim: true, mastChance: 0.45, tankChance: 0.25, depthK: 0.24, maxDepth: 7, band: { style: 'solid', col: '#10283e', col2: '#183650', h: 14 }, roofLights: true });
+    const cmc = cm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vNeedle(cmc, 222 + ox, 100, 82, { metal: '#5f88a4', lit: midP.lit, litHi: midP.litHi, dark: midP.dark, beacon: '#ff6a4a' });
+      vDomeBldg(cmc, 468 + ox, 100, 34, 16, 13, midP, { col: '#20405c', dome: '#3a6c80' });
+    }
+    const cn = vRow(6203, 102, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 18, heights: [12, 15, 10, 17, 13, 9, 16, 11, 18, 10, 14, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.5, shop: true, tierChance: 0.25, spireChance: 0.1, mastChance: 0.3, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#0c2236', col2: '#143048', h: 14 }, roofLights: true });
+    const cnc = cn.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [26, 84, 150, 212, 282, 340, 404, 466, 528, 592, 632]) vLamp(cnc, lx + ox, 102, 15, nearP, false);
+      for (const px of [62, 174, 250, 372, 496, 566]) vRoundTree(cnc, px + ox, 102, 5 + (px % 3), nearP);
+    }
+
+    // 2 RIGHT: the power station, quay cranes and an elevated rail with a train.
+    const rf = vRow(6301, 97, { P: farP, count: 22, minW: 9, maxW: 20, minH: 10, maxH: 34, hPow: 1.5, band: { style: 'solid', col: '#14304a', col2: '#1c3a54', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.35, tierChance: 0.25, spireChance: 0.25, mastChance: 0.3, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const rfc = rf.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      cool(rfc, 70 + ox, 97, 34, 34, '#1a3850', '#2a4e66', farP);
+      cool(rfc, 112 + ox, 97, 28, 28, '#1a3850', '#2a4e66', farP);
+      cool(rfc, 520 + ox, 97, 36, 38, '#1a3850', '#2a4e66', farP);
+      for (const [sx, sh] of [[170, 52], [196, 42], [560, 56], [596, 44]]) { rect(rfc, sx + ox, 97 - sh, 5, sh, '#1e3c54'); rect(rfc, sx + ox, 97 - sh, 1, sh, '#3f627a'); rect(rfc, sx + ox - 1, 97 - sh + 10, 7, 2, '#2c5068'); rect(rfc, sx + ox + 2, 97 - sh - 3, 1, 3, '#ff6a4a'); }
+    }
+    const rm = mk(640, 180), rmc = rm[1];
+    vBand(rmc, 100, { style: 'water', col: '#123048', col2: '#2a5874', h: 16 });
+    for (const ox of [-640, 0, 640]) {
+      cool(rmc, 52 + ox, 100, 40, 36, '#23465e', '#3a647e', midP);
+      cool(rmc, 104 + ox, 100, 32, 30, '#23465e', '#3a647e', midP);
+      for (const [bx, bh, bw] of [[164, 12, 46], [222, 10, 34], [270, 14, 52]]) vBuilding(rmc, bx + ox, 100, bw, bh, midP, rng(6320 + bx), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.5, depthK: 0.22, maxDepth: 6, tankChance: 0.2, mastChance: 0.3, spireChance: 0.1, tierChance: 0.2, trim: true });
+      vCrane(rmc, 372 + ox, 101, 48, { metal: '#2f5670', beacon: '#ff6a4a', lit: midP.lit }, { boom: 34, box: '#e8c03a', box2: '#c85a44' });
+      vCrane(rmc, 452 + ox, 101, 42, { metal: '#2f5670', beacon: '#ff6a4a', lit: midP.lit }, { boom: 30, box: '#3aa870', box2: '#3f7f96' });
+      for (const [sx, sh] of [[540, 54], [574, 44], [606, 58]]) { rect(rmc, sx + ox, 100 - sh, 6, sh, '#23465e'); rect(rmc, sx + ox, 100 - sh, 1, sh, '#4a748e'); rect(rmc, sx + ox - 1, 100 - sh + 12, 8, 2, '#34566e'); rect(rmc, sx + ox + 2, 100 - sh - 3, 2, 3, '#ff6a4a'); }
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    vBand(rnc, 102, { style: 'solid', col: '#0c2236', col2: '#143048', h: 16 });
+    for (let i = 0; i < 9; i++) { const hx = 14 + i * 72 + ((i * 23) % 21), hh = 8 + (i % 3) * 3; vBuilding(rnc, hx, 102, 34, hh, nearP, rng(6350 + i), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.2, spireChance: 0, tierChance: 0.1 }); }
+    vRail(rnc, 102, nearP, { h: 11, col: '#1d3e58', train: true, tx: 120, len: 104, trainCol: '#c8d8e0', trainBand: '#5fd8e0' });
+    for (const ox of [-640, 0, 640]) { for (const lx of [44, 288, 420, 560]) vLamp(rnc, lx + ox, 102, 17, nearP, false); }
+    return [
+      { far: lf, mid: lm, near: ln, sp: sp },
+      { far: cf, mid: cm, near: cn, sp: sp },
+      { far: rf, mid: rm[0], near: rn[0], sp: sp }
+    ];
+  }
+
+  // PARADOX CITY (present): gold and purple clock towers, domes and floating gate rings.
+  function vParadoxViews() {
+    const farP = vPal({ haze: '#6a4a78', hazeAmt: 0.42, cols: ['#3a2e60', '#443468', '#4e3a70', '#34285a', '#5a4478'], lit: ['#ffd36a', '#ffe6a0', '#8fd8f0', '#ff9a6a', '#c8a0ff'], dark: ['#211a46', '#281e50'], roof: '#6a5a9a', trim: '#8a6aa0', metal: '#7a6a9c', white: '#d8ccf0', red: '#c85a5a', beacon: '#ffd36a', lamp: '#ffe6a0', green: ['#2a4a5a', '#345a66'] });
+    const midP = vPal({ haze: '#6a4a78', hazeAmt: 0.12, cols: ['#46345f', '#523d6b', '#5e4674', '#3c2e56', '#6a4e7a', '#4a3866', '#77587e'], lit: ['#ffd36a', '#ffe6a0', '#ffb347', '#8fd8f0', '#ff9a6a', '#c8a0ff'], dark: ['#1e183e', '#251d48', '#2c234f'], roof: '#8a6a9c', trim: '#c89a64', metal: '#8a74a8', white: '#e8dcf4', red: '#c85a44', beacon: '#ffd36a', lamp: '#ffe6a0', green: ['#2f5a5e', '#3a6a66'] });
+    const nearP = vPal({ haze: '#6a4a78', hazeAmt: 0.02, cols: ['#2a224c', '#332a58', '#3c3064', '#241e44', '#45366c', '#4c3c70'], lit: ['#ffd36a', '#ffe6a0', '#8fd8f0', '#ff9a6a'], dark: ['#120e2c', '#181336', '#1e1840'], roof: '#4a3c74', trim: '#c89a64', metal: '#6a5a8c', white: '#d8ccf0', red: '#c85a44', beacon: '#ffd36a', lamp: '#ffe6a0', green: ['#1e4444', '#2a5652'], neon: ['#ffb347', '#8fd8f0', '#ff6a8a', '#c8a0ff'] });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const gear = (c, gx, gy, r, col, hi) => {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d2 = dx * dx + dy * dy; if (d2 <= r * r && d2 > (r - Math.max(2, r * 0.34)) * (r - Math.max(2, r * 0.34))) rect(c, gx + dx, gy + dy, 1, 1, dx + dy < -r * 0.4 ? hi : col); }
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; rect(c, Math.round(gx + Math.cos(a) * (r + 1)) - 1, Math.round(gy + Math.sin(a) * (r + 1)) - 1, 3, 3, k % 2 ? col : hi); }
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; lineRects(c, gx, gy, gx + Math.cos(a) * (r - 3), gy + Math.sin(a) * (r - 3), r, col, 2); }
+      disc(c, gx, gy, 2, hi); disc(c, gx, gy, 1, '#241c44');
+    };
+    const ringGate = (c, x, y, r, col, hi) => {
+      for (let k = 0; k <= 44; k++) { const a = k / 44 * Math.PI * 2; rect(c, Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 2, 1, k % 2 ? col : hi); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; rect(c, Math.round(x + Math.cos(a) * (r + 4)) - 1, Math.round(y + Math.sin(a) * (r + 4)) - 1, 2, 2, '#ffb347'); }
+      rect(c, x - r + 4, y - 1, r * 2 - 8, 1, hi); rect(c, x - r + 7, y + 2, r * 2 - 14, 1, col);
+    };
+
+    // 0 LEFT: the clockworks district: gear halls, pendulums and an aqueduct.
+    const lf = vRow(7101, 99, { P: farP, count: 24, minW: 9, maxW: 18, minH: 16, maxH: 52, hPow: 1.3, band: { style: 'solid', col: '#3a2c5a', col2: '#463468', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.3, tierChance: 0.4, spireChance: 0.35, mastChance: 0.3, tankChance: 0, depthK: 0.24, maxDepth: 4, roofLights: true });
+    const lm = vRow(7102, 100, { P: midP, count: 12, minW: 14, maxW: 24, minH: 10, maxH: 30, heights: [18, 14, 0, 0, 20, 16, 0, 0, 0, 18, 14, 22], skip: i => (i >= 2 && i <= 3) || (i >= 6 && i <= 8), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.4, tierChance: 0.25, spireChance: 0.2, mastChance: 0.2, tankChance: 0.15, depthK: 0.22, maxDepth: 6, trim: true, band: { style: 'solid', col: '#352b52', col2: '#443662', h: 14 } });
+    const lmc = lm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      // bronze gear hall
+      vBuilding(lmc, 124 + ox, 100, 92, 24, midP, rng(7110), { winW: 2, winH: 3, gapX: 3, gapY: 4, winChance: 0.35, depthK: 0.12, maxDepth: 5, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0, trim: true });
+      rect(lmc, 120 + ox, 74, 100, 3, midP.trim); rect(lmc, 120 + ox, 74, 100, 1, midP.litHi);
+      gear(lmc, 148 + ox, 88, 13, '#c89a64', '#ffe0a0'); gear(lmc, 180 + ox, 94, 9, '#a8805c', '#e8c080'); gear(lmc, 198 + ox, 82, 7, '#c89a64', '#ffe0a0');
+      // pendulum clock tower
+      vClockTower(lmc, 276 + ox, 100, 58, midP, { col: '#5a4472', w: 16 });
+      lineRects(lmc, 286 + ox, 82, 296 + ox, 96, 12, '#c89a64', 1); disc(lmc, 297 + ox, 97, 4, '#ffe0a0'); disc(lmc, 297 + ox, 97, 2, '#a8805c');
+      // big clock face hall + aqueduct arches
+      vBuilding(lmc, 360 + ox, 100, 56, 20, midP, rng(7111), { winW: 2, winH: 3, gapX: 3, gapY: 3, winChance: 0.35, depthK: 0.14, maxDepth: 5, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0 });
+      disc(lmc, 388 + ox, 86, 8, midP.trim); disc(lmc, 388 + ox, 86, 6, '#fff2c8'); rect(lmc, 388 + ox, 81, 1, 6, '#3a2c54'); rect(lmc, 389 + ox, 86, 4, 1, '#3a2c54');
+      for (let ax = 456 + ox; ax < 630 + ox; ax += 34) { rect(lmc, ax, 82, 6, 18, '#5a4672'); rect(lmc, ax, 82, 2, 18, '#a88ac0'); rect(lmc, ax + 6, 78, 28, 5, '#6a5282'); rect(lmc, ax + 6, 78, 28, 1, midP.trim); rect(lmc, ax + 12, 84, 16, 3, '#241c44'); }
+      rect(lmc, 452 + ox, 76, 178, 2, '#c89a64');
+    }
+    const ln = vRow(7103, 102, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 16, heights: [11, 14, 9, 13, 15, 10, 12, 14, 9, 13, 11, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.42, shop: true, tierChance: 0.2, spireChance: 0.1, mastChance: 0.2, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#2c244c', col2: '#3a2e5c', h: 14 } });
+    const lnc = ln.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      // brass pipe along the pavement
+      rect(lnc, 0 + ox, 98, 640, 3, '#8a6a8c'); rect(lnc, 0 + ox, 98, 640, 1, '#e0b070');
+      for (let px = 16 + ox; px < 640 + ox; px += 44) { rect(lnc, px, 96, 4, 8, '#a8805c'); rect(lnc, px, 96, 1, 8, '#e8c080'); }
+      for (const lx of [40, 110, 170, 238, 300, 368, 430, 496, 560, 622]) vLamp(lnc, lx + ox, 102, 15, nearP, false);
+      gear(lnc, 86 + ox, 92, 5, '#c89a64', '#ffe0a0'); gear(lnc, 414 + ox, 92, 5, '#c89a64', '#ffe0a0');
+    }
+
+    // 1 CENTRE: downtown clock towers, glass spires and the floating ring.
+    const cf = vRow(7201, 100, { P: farP, count: 26, minW: 8, maxW: 18, minH: 22, maxH: 76, hPow: 1.25, band: { style: 'solid', col: '#3a2c5a', col2: '#463468', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.4, tierChance: 0.5, spireChance: 0.4, mastChance: 0.3, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const cfc = cf.getContext('2d');
+    for (const ox of [-640, 0, 640]) { ringGate(cfc, 118 + ox, 46, 12, '#e8a84e', '#ffe6a0'); ringGate(cfc, 402 + ox, 38, 10, '#c8a0ff', '#8fd8f0'); }
+    const cm = vRow(7202, 100, { P: midP, count: 13, minW: 15, maxW: 26, minH: 24, maxH: 60, hPow: 1.1, heights: [40, 32, 52, 34, 0, 42, 50, 36, 56, 40, 48, 30, 44], skip: i => i === 4, winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.42, tierChance: 0.55, spireChance: 0.45, spireH: 16, trim: true, mastChance: 0.4, tankChance: 0.2, depthK: 0.24, maxDepth: 7, band: { style: 'solid', col: '#352b52', col2: '#443662', h: 14 }, roofLights: true });
+    const cmc = cm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vClockTower(cmc, 222 + ox, 100, 78, midP, { col: '#5e4674', w: 18 });
+      vPyramidTower(cmc, 468 + ox, 100, 26, 56, { cols: ['#3f6c80', '#4a7c8c'], dark: ['#1e3a4a', '#244454', '#162e3c'], metal: '#8a74a8', beacon: '#8fd8f0' });
+    }
+    const cn = vRow(7203, 102, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 18, heights: [12, 15, 10, 17, 13, 9, 16, 11, 18, 10, 14, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, tierChance: 0.25, spireChance: 0.1, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#2c244c', col2: '#3a2e5c', h: 14 }, roofLights: true });
+    const cnc = cn.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [30, 92, 152, 216, 278, 342, 404, 468, 532, 596, 632]) vLamp(cnc, lx + ox, 102, 15, nearP, false);
+      for (const px of [64, 190, 310, 438, 560]) { rect(cnc, px + ox, 86, 2, 16, nearP.metal); disc(cnc, px + 1 + ox, 85, 4, nearP.trim); disc(cnc, px + 1 + ox, 85, 2, nearP.litHi); rect(cnc, px + 1 + ox, 83, 1, 3, nearP.dark[0]); }
+    }
+
+    // 2 RIGHT: the star gate: observatory domes, halo spires, maglev and portals.
+    const rf = vRow(7301, 99, { P: farP, count: 20, minW: 9, maxW: 18, minH: 12, maxH: 40, hPow: 1.4, skip: i => (i % 4 === 1), band: { style: 'solid', col: '#3a2c5a', col2: '#463468', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.35, tierChance: 0.3, spireChance: 0.3, mastChance: 0.3, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const rfc = rf.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const [dx, dr] of [[90, 15], [300, 19], [520, 14]]) { for (let dy = -dr; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(Math.max(0, dr * dr - dy * dy))); rect(rfc, dx + ox - hw, 99 - 8 + dy, hw * 2, 1, dy < -dr * 0.5 ? '#6a5a9c' : '#4a3a70'); } rect(rfc, dx + ox - 1, 99 - 8 - dr - 6, 3, 8, '#3a2e60'); rect(rfc, dx + ox - 1, 99 - 8 - dr - 8, 3, 2, '#8fd8f0'); }
+      for (const [sx, sh] of [[170, 46], [228, 36], [404, 44], [592, 38]]) { for (let k = 0; k < sh; k++) { const wd = Math.max(1, Math.round((sh - k) / sh * 3)); rect(rfc, sx + ox - wd, 99 - sh + k, wd * 2, 1, k % 6 === 0 ? '#8fd8f0' : '#4a3a70'); } rect(rfc, sx + ox - 4, 99 - sh + 8, 9, 1, '#ffb347'); rect(rfc, sx + ox - 1, 99 - sh - 4, 2, 5, '#c8a0ff'); }
+      ringGate(rfc, 56 + ox, 42, 9, '#e8a84e', '#ffe6a0'); ringGate(rfc, 262 + ox, 34, 8, '#c8a0ff', '#8fd8f0'); ringGate(rfc, 466 + ox, 40, 9, '#e8a84e', '#8fd8f0');
+    }
+    const rm = vRow(7302, 100, { P: midP, count: 12, minW: 14, maxW: 26, minH: 8, maxH: 24, heights: [14, 18, 0, 0, 16, 12, 0, 0, 18, 14, 10, 16], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.4, tierChance: 0.25, spireChance: 0.15, mastChance: 0.2, tankChance: 0.15, depthK: 0.22, maxDepth: 6, band: { style: 'solid', col: '#352b52', col2: '#443662', h: 14 } });
+    const rmc = rm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vDomeBldg(rmc, 116 + ox, 100, 34, 16, 13, midP, { col: '#4a3a70', dome: '#6a7aa8' });
+      vDomeBldg(rmc, 236 + ox, 100, 42, 18, 15, midP, { col: '#4a3a70', dome: '#7a8ab4' });
+      for (const [sx, sh] of [[384, 54], [428, 40], [468, 48]]) { for (let k = 0; k < sh; k++) { const wd = Math.max(1, Math.round((sh - k) / sh * 4)); rect(rmc, sx + ox - wd, 100 - sh + k, wd * 2, 1, k % 7 === 0 ? '#8fd8f0' : '#4a3a70'); } rect(rmc, sx + ox - 5, 100 - sh + 9, 11, 2, '#ffb347'); rect(rmc, sx + ox - 8, 100 - sh + 20, 17, 2, '#c8a0ff'); rect(rmc, sx + ox, 100 - sh - 6, 1, 7, '#c8a0ff'); }
+      ringGate(rmc, 548 + ox, 62, 11, '#e8a84e', '#ffe6a0');
+      vDomeBldg(rmc, 604 + ox, 100, 26, 14, 10, midP, { col: '#4a3a70', dome: '#6a7aa8' });
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    vBand(rnc, 102, { style: 'solid', col: '#2c244c', col2: '#3a2e5c', h: 16 });
+    for (let i = 0; i < 10; i++) { const hx = 10 + i * 64 + ((i * 23) % 19), hh = 7 + (i % 3) * 3; vBuilding(rnc, hx, 102, 28, hh, nearP, rng(7350 + i), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.42, shop: true, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.2, spireChance: 0, tierChance: 0.1 }); }
+    vRail(rnc, 102, nearP, { h: 12, col: '#3a3270', train: true, tx: 230, len: 128, trainCol: '#e8e4f4', trainBand: '#8fd8f0' });
+    for (const ox of [-640, 0, 640]) { for (const lx of [34, 150, 398, 520, 610]) vLamp(rnc, lx + ox, 102, 16, nearP, false); for (const gx of [96, 464]) { rect(rnc, gx + ox - 1, 94, 3, 8, '#4a3e8a'); rect(rnc, gx + ox - 3, 92, 7, 2, '#6a58a8'); rect(rnc, gx + ox, 91, 1, 1, nearP.lamp); } }
+    return [
+      { far: lf, mid: lm, near: ln, sp: sp },
+      { far: cf, mid: cm, near: cn, sp: sp },
+      { far: rf, mid: rm, near: rn[0], sp: sp }
+    ];
+  }
+
+  // RED MESA (present): red rock mesas, small adobe towns, cacti and a gas stop.
+  function vMesaViews() {
+    const farP = vPal({ haze: '#f2a86e', hazeAmt: 0.46, cols: ['#c76a4e', '#b65e48', '#d67a54', '#a85442', '#e08a5c'], lit: ['#ffe0a0', '#ffd27a', '#ffe6b0'], dark: ['#7a443e', '#854c42', '#6c3a38'], roof: '#e09a6a', trim: '#f4c08c', metal: '#7a5a52', white: '#f0d4ac', red: '#a8483a', green: ['#5a7a58', '#688a60', '#4c6a4e'], beacon: '#ffd36a', lamp: '#ffe0a0' });
+    const midP = vPal({ haze: '#f2a86e', hazeAmt: 0.12, cols: ['#d8b488', '#c89a74', '#e0c298', '#b87a5a', '#cc8a62', '#e8d0a8', '#a86850', '#d4a47c'], lit: ['#ffe0a0', '#ffd27a', '#fff0c8'], dark: ['#5a3a34', '#664440', '#4a302e'], roof: '#c87a54', trim: '#f4d0a0', metal: '#7a5a4a', white: '#f2e2c2', red: '#a8483a', green: ['#4e7a52', '#5c8a5a', '#3f6a48'], beacon: '#ffd36a', lamp: '#ffe0a0' });
+    const nearP = vPal({ haze: '#f2a86e', hazeAmt: 0.03, cols: ['#8a5a44', '#9a6a50', '#7a4e3e', '#b0805c', '#a86a4c', '#c89468'], lit: ['#ffe0a0', '#ffd27a', '#fff0c0'], dark: ['#3a2626', '#463030', '#30201f'], roof: '#8a4e3c', trim: '#e8bc8c', metal: '#5a4038', white: '#f0dcb8', red: '#a8483a', green: ['#3f6a48', '#4e7c52', '#325a40'], trunk: '#5a4030', lamp: '#ffe0a0', neon: ['#e8604c', '#f0c04a', '#3f9aa0'] });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const rockFar = { cols: [farP.H('#b05a48'), farP.H('#9c4e44'), farP.H('#c46a50'), farP.H('#e0a070'), farP.H('#8c4648')] };
+    const rockMid = { cols: ['#bc5e48', '#a44e42', '#d07256', '#e8b080', '#8e4640'] };
+
+    // 0 LEFT: canyon mesas, a wooden mine headframe and a few adobe houses.
+    const lfRow = vRow(7401, 98, { P: farP, count: 20, minW: 9, maxW: 18, minH: 8, maxH: 20, skip: i => (i % 4 !== 0), winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.15, tierChance: 0.15, spireChance: 0.1, mastChance: 0.1, tankChance: 0.05, depthK: 0.22, maxDepth: 4, band: { style: 'solid', col: '#a85e46', col2: '#b86c50', h: 14 } });
+    const lfc = lfRow.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vMesa(lfc, 40 + ox, 98, 160, 54, rockFar, { hi: farP.H('#f2b07c') });
+      vMesa(lfc, 260 + ox, 98, 96, 34, rockFar, { hi: farP.H('#f2b07c') });
+      vMesa(lfc, 430 + ox, 98, 170, 60, rockFar, { hi: farP.H('#f2b07c') });
+    }
+    const lmC = mk(640, 180), lmc = lmC[1];
+    for (const ox of [-640, 0, 640]) {
+      vMesa(lmc, 14 + ox, 100, 132, 42, rockMid, { hi: '#f0a470' });
+      vMesa(lmc, 520 + ox, 100, 130, 50, rockMid, { hi: '#f0a470' });
+      vMesa(lmc, 466 + ox, 100, 56, 30, rockMid, { hi: '#f0a470', plateau: 0.4 });
+    }
+    lmc.drawImage(vRow(7402, 100, { P: midP, count: 12, minW: 15, maxW: 26, minH: 8, maxH: 15, heights: [10, 13, 9, 12, 11, 14, 0, 0, 10, 12, 9, 11], skip: i => (i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.28, tierChance: 0.15, spireChance: 0.05, mastChance: 0.15, tankChance: 0.2, depthK: 0.2, maxDepth: 6, jitter: 0.5 }), 0, 0);
+    for (const ox of [-640, 0, 640]) {
+      // mine headframe over the gap
+      const mx = 360 + ox;
+      rect(lmc, mx, 78, 3, 22, '#6a4a34'); rect(lmc, mx + 32, 78, 3, 22, '#6a4a34'); rect(lmc, mx - 2, 76, 41, 3, '#8a6440'); rect(lmc, mx - 2, 76, 41, 1, '#d0a064');
+      lineRects(lmc, mx + 4, 80, mx + 32, 100, 14, '#8a6440', 1); lineRects(lmc, mx + 32, 80, mx + 4, 100, 14, '#8a6440', 1);
+      disc(lmc, mx + 18, 76, 6, '#c89658'); disc(lmc, mx + 18, 76, 3, '#4a3326'); rect(lmc, mx + 17, 58, 2, 13, '#5a4030'); rect(lmc, mx + 17, 58, 11, 3, '#a8483a');
+      rect(lmc, mx - 10, 90, 24, 10, '#8a6448'); rect(lmc, mx - 14, 88, 32, 4, '#664a38');
+    }
+    const ln = mk(640, 180), lnc = ln[1];
+    vBand(lnc, 104, { style: 'solid', col: '#b8684a', col2: '#cf8258', h: 14 });
+    hills(lnc, 102, 7423, 6, '#a85a42', '#d88e62');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [30, 86, 146, 214, 286, 350, 420, 492, 556, 612]) vCactus(lnc, px + ox, 102, 11 + (px % 7), nearP);
+      for (let fx = 60 + ox; fx < 620 + ox; fx += 16) { rect(lnc, fx, 94, 2, 8, nearP.trunk); rect(lnc, fx + 2, 96, 14, 1, nearP.trunk); }
+      for (const lx of [12, 194, 398, 580]) vLamp(lnc, lx + ox, 102, 14, nearP, false);
+      vBuilding(lnc, 250 + ox, 102, 26, 9, nearP, rng(7431), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      vBuilding(lnc, 444 + ox, 102, 30, 8, nearP, rng(7432), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.3, depthK: 0.2, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+    }
+
+    // 1 CENTRE: the desert town: adobe rows, a water tower and the motel sign.
+    const cfRow = vRow(7501, 96, { P: farP, count: 20, minW: 9, maxW: 18, minH: 8, maxH: 20, skip: i => (i % 5 !== 0 && i % 5 !== 1), winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.15, tierChance: 0.15, spireChance: 0.1, mastChance: 0.1, tankChance: 0.05, depthK: 0.22, maxDepth: 4, band: { style: 'solid', col: '#a85e46', col2: '#b86c50', h: 14 } });
+    const cfc = cfRow.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vMesa(cfc, 84 + ox, 96, 150, 46, rockFar, { hi: farP.H('#f2b07c') });
+      vMesa(cfc, 420 + ox, 96, 180, 58, rockFar, { hi: farP.H('#f2b07c') });
+    }
+    const cmC = mk(640, 180), cmc = cmC[1];
+    for (const ox of [-640, 0, 640]) { vMesa(cmc, 448 + ox, 100, 180, 44, rockMid, { hi: '#f0a470' }); vMesa(cmc, 0 + ox, 100, 70, 30, rockMid, { hi: '#f0a470', plateau: 0.4 }); }
+    cmc.drawImage(vRow(7502, 100, { P: midP, count: 12, minW: 16, maxW: 28, minH: 9, maxH: 16, heights: [11, 14, 10, 13, 15, 11, 0, 0, 12, 14, 10, 12], skip: i => (i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.3, tierChance: 0.15, spireChance: 0.05, mastChance: 0.15, tankChance: 0.2, depthK: 0.2, maxDepth: 6, jitter: 0.5 }), 0, 0);
+    for (const ox of [-640, 0, 640]) {
+      // stepped adobe false fronts on the main street
+      rect(cmc, 30 + ox, 86, 22, 3, '#e0c298'); rect(cmc, 38 + ox, 83, 8, 4, '#e0c298'); rect(cmc, 38 + ox, 83, 8, 1, '#f6e0b8');
+      rect(cmc, 182 + ox, 84, 26, 3, '#e8d0a8'); rect(cmc, 190 + ox, 81, 10, 4, '#e8d0a8'); rect(cmc, 190 + ox, 81, 10, 1, '#fff0c8');
+      // water tower
+      vWaterTower(cmc, 142 + ox, 100, 27, midP);
+      // motel sign
+      rect(cmc, 330 + ox, 72, 3, 28, midP.metal); rect(cmc, 318 + ox, 62, 28, 12, '#1b2630'); rect(cmc, 320 + ox, 64, 24, 8, '#f2a63c'); microText(cmc, 'MOTEL', 332 + ox, 66, 1, '#3a2018', 'center'); rect(cmc, 332 + ox, 60, 1, 3, midP.lit[0]);
+      // garage canopy
+      rect(cmc, 404 + ox, 86, 46, 3, midP.trim); rect(cmc, 404 + ox, 86, 46, 1, midP.litHi); rect(cmc, 404 + ox, 89, 46, 1, midP.red);
+      rect(cmc, 409 + ox, 89, 2, 11, midP.metal); rect(cmc, 443 + ox, 89, 2, 11, midP.metal);
+      rect(cmc, 420 + ox, 94, 6, 6, '#b0503e'); rect(cmc, 434 + ox, 94, 6, 6, '#3f7f96');
+    }
+    const cn = mk(640, 180), cnc = cn[1];
+    vBand(cnc, 104, { style: 'solid', col: '#b8684a', col2: '#cf8258', h: 14 });
+    hills(cnc, 102, 7523, 5, '#a85a42', '#d88e62');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [26, 92, 158, 228, 300, 366, 436, 500, 566, 624]) vCactus(cnc, px + ox, 102, 10 + (px % 8), nearP);
+      for (let fx = 44 + ox; fx < 620 + ox; fx += 18) { rect(cnc, fx, 95, 2, 7, nearP.trunk); rect(cnc, fx + 2, 97, 16, 1, nearP.trunk); }
+      vBuilding(cnc, 250 + ox, 102, 30, 9, nearP, rng(7531), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.35, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      for (const lx of [116, 330, 476, 596]) vLamp(cnc, lx + ox, 102, 14, nearP, false);
+    }
+
+    // 2 RIGHT: the great rock arch, a gas stop and open desert.
+    const rfRow = vRow(7601, 96, { P: farP, count: 20, minW: 9, maxW: 18, minH: 8, maxH: 18, skip: i => (i % 5 !== 0), winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.15, tierChance: 0.15, spireChance: 0.1, mastChance: 0.1, tankChance: 0.05, depthK: 0.22, maxDepth: 4, band: { style: 'solid', col: '#a85e46', col2: '#b86c50', h: 14 } });
+    const rfc = rfRow.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rfc, 20 + ox, 96, 130, 38, rockFar, { hi: farP.H('#f2b07c') });
+      vMesa(rfc, 240 + ox, 96, 80, 28, rockFar, { hi: farP.H('#f2b07c') });
+      vMesa(rfc, 470 + ox, 96, 150, 48, rockFar, { hi: farP.H('#f2b07c') });
+    }
+    const rmC = mk(640, 180), rmc = rmC[1];
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rmc, 12 + ox, 100, 100, 36, rockMid, { hi: '#f0a470' });
+      vMesa(rmc, 530 + ox, 100, 100, 42, rockMid, { hi: '#f0a470' });
+      vRockArch(rmc, 214 + ox, 100, 188, 54, { cols: ['#be6049', '#a64e42', '#d27658', '#e8b080', '#8e4640'] });
+    }
+    rmc.drawImage(vRow(7602, 100, { P: midP, count: 12, minW: 15, maxW: 26, minH: 8, maxH: 14, heights: [10, 12, 0, 0, 9, 11, 0, 0, 10, 12, 9, 11], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.28, tierChance: 0.15, spireChance: 0.05, mastChance: 0.15, tankChance: 0.2, depthK: 0.2, maxDepth: 6, jitter: 0.5 }), 0, 0);
+    for (const ox of [-640, 0, 640]) {
+      // gas stop: canopy, pumps and tall sign
+      const gx = 84 + ox;
+      rect(rmc, gx, 86, 56, 3, midP.trim); rect(rmc, gx, 86, 56, 1, midP.litHi); rect(rmc, gx, 89, 56, 1, midP.red);
+      rect(rmc, gx + 5, 89, 2, 11, midP.metal); rect(rmc, gx + 49, 89, 2, 11, midP.metal);
+      rect(rmc, gx + 12, 94, 6, 6, '#c8a070'); rect(rmc, gx + 36, 94, 6, 6, '#c8a070');
+      rect(rmc, gx + 64, 62, 4, 38, midP.metal); rect(rmc, gx + 56, 50, 20, 14, '#1b2630'); rect(rmc, gx + 58, 52, 16, 10, '#ffb44e'); rect(rmc, gx + 61, 55, 10, 4, '#7a2e18');
+      rect(rmc, gx + 66, 48, 1, 3, midP.lit[0]);
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    vBand(rnc, 104, { style: 'solid', col: '#b8684a', col2: '#cf8258', h: 14 });
+    hills(rnc, 102, 7623, 6, '#a85a42', '#d88e62');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [22, 84, 150, 222, 296, 358, 428, 494, 560, 620]) vCactus(rnc, px + ox, 102, 11 + (px % 8), nearP);
+      for (let fx = 60 + ox; fx < 620 + ox; fx += 16) { rect(rnc, fx, 94, 2, 8, nearP.trunk); rect(rnc, fx + 2, 96, 14, 1, nearP.trunk); }
+      for (const lx of [14, 190, 384, 566]) vLamp(rnc, lx + ox, 102, 14, nearP, false);
+    }
+    return [
+      { far: lfRow, mid: lmC[0], near: ln[0], sp: sp },
+      { far: cfRow, mid: cmC[0], near: cn[0], sp: sp },
+      { far: rfRow, mid: rmC[0], near: rn[0], sp: sp }
+    ];
+  }
+
+  // DUSK HARBOR (present): suspension bridge, pyramid tower, hillside houses and wharves.
+  function vHarborViews() {
+    const farP = vPal({ haze: '#d07a70', hazeAmt: 0.44, cols: ['#4a3e6c', '#564678', '#3e3660', '#625084', '#4c4472'], lit: ['#ffd088', '#ffe2a8', '#ffb66a', '#8fd8f0'], dark: ['#2a2248', '#322a52'], roof: '#7a5a8c', trim: '#a8708a', metal: '#6a5a88', white: '#f0d0c0', red: '#c85a4a', beacon: '#ffd36a', lamp: '#ffd088', green: ['#3a4464', '#465074'] });
+    const midP = vPal({ haze: '#d07a70', hazeAmt: 0.1, cols: ['#5a4e7e', '#665a8a', '#4e4674', '#72628e', '#584e80', '#6c5a84', '#7c6c96'], lit: ['#ffd088', '#ffe2a8', '#ffb66a', '#ff9a5c', '#8fd8f0'], dark: ['#2c264e', '#342e56', '#241e44'], roof: '#a07a98', trim: '#e0a880', metal: '#7a6a98', white: '#f4e0cc', red: '#cf5a48', beacon: '#ffd36a', lamp: '#ffd088', green: ['#3a4e5e', '#445a66'] });
+    const nearP = vPal({ haze: '#d07a70', hazeAmt: 0.02, cols: ['#2e2c52', '#38345e', '#423c6a', '#282448', '#4a4070', '#524676'], lit: ['#ffd088', '#ffe2a8', '#ffb66a', '#8fe0e8'], dark: ['#161432', '#1c1a3a', '#222044'], roof: '#5a4c80', trim: '#e0a880', metal: '#5c5484', white: '#f0d8c8', red: '#c85a48', beacon: '#ffd36a', lamp: '#ffd088', green: ['#1e3e4a', '#2a4e58', '#16323e'], neon: ['#ff9a5c', '#8fe0e8', '#ffd36a', '#ff6a8a'] });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const ferryP = { lit: midP.lit, metal: '#5a5a90', white: '#f0dccc', red: '#cf5a48', dark: midP.dark, H: midP.H, amt: 0.1 };
+
+    // 0 LEFT: the bay, the great suspension bridge and the pyramid tower beyond it.
+    const lf = vRow(8101, 92, { P: farP, count: 24, minW: 9, maxW: 18, minH: 12, maxH: 46, hPow: 1.4, band: { style: 'hills', col: '#6a5a84', hi: '#a07a98', amp: 14, seed: 8101 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.4, tierChance: 0.4, spireChance: 0.3, mastChance: 0.25, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const lm = vRow(8102, 96, { P: midP, count: 12, minW: 14, maxW: 24, minH: 8, maxH: 22, heights: [12, 16, 0, 0, 0, 14, 12, 0, 0, 0, 14, 16], skip: i => (i >= 2 && i <= 4) || (i >= 7 && i <= 9), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.45, tierChance: 0.2, spireChance: 0.15, mastChance: 0.2, tankChance: 0.15, depthK: 0.2, maxDepth: 5, band: { style: 'water', col: '#24406a', col2: '#3a5a84', h: 16 } });
+    const lmc = lm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vPyramidTower(lmc, 318 + ox, 96, 22, 46, { cols: ['#c88a78'], dark: ['#5a3a52', '#66445a', '#4c3048'], metal: '#7a6a98', beacon: '#ffd36a' });
+      vSuspBridge(lmc, 110 + ox, 100, { span: 300, clear: 8, towerH: 32, col: '#cf6248', hi: '#ff9a6c', cable: '#e8a888', light: '#ffe2a0', beacon: '#ffd36a' });
+      // hill houses stacked on the far shore
+      for (let q = 0; q < 9; q++) { const hx = 430 + (q % 5) * 30 + (q > 4 ? 14 : 0) + ox, hy = 92 - (q > 4 ? 8 : 0) - (q % 3) * 2; vBuilding(lmc, hx, hy, 16, 8 + (q % 2) * 2, midP, rng(8120 + q), { winW: 1, winH: 1, gapX: 2, gapY: 2, winChance: 0.5, depthK: 0.2, maxDepth: 4, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 }); }
+      vShip(lmc, 172 + ox, 100, 0.9, ferryP, { len: 62, h: 8, decks: 2, band: '#cf5a48', funCol: '#f0dccc', deck: '#f0dccc' });
+    }
+    const ln = vRow(8103, 100, { P: nearP, count: 12, minW: 14, maxW: 26, minH: 7, maxH: 15, heights: [10, 9, 0, 0, 12, 8, 0, 0, 11, 9, 13, 8], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, tierChance: 0.1, spireChance: 0.05, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#22264a', col2: '#2e3058', h: 16 } });
+    const lnc = ln.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [30, 88, 144, 200, 256, 318, 374, 434, 492, 552, 612]) vLamp(lnc, lx + ox, 100, 15, nearP, false);
+      for (const px of [112, 236, 402, 522]) { rect(lnc, px + ox, 95, 3, 5, nearP.metal); rect(lnc, px + ox, 95, 3, 1, vShade(nearP.metal, 1.5)); }
+    }
+
+    // 1 CENTRE: dusk downtown with the pyramid tower and a domed hall.
+    const cf = vRow(8201, 92, { P: farP, count: 26, minW: 8, maxW: 18, minH: 20, maxH: 66, hPow: 1.25, band: { style: 'hills', col: '#6a5a84', hi: '#a07a98', amp: 10, seed: 8201 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.42, tierChance: 0.5, spireChance: 0.4, mastChance: 0.3, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const cm = vRow(8202, 96, { P: midP, count: 13, minW: 15, maxW: 24, minH: 22, maxH: 58, hPow: 1.1, heights: [38, 30, 50, 34, 0, 42, 48, 32, 54, 38, 46, 28, 42], skip: i => i === 4, winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.45, tierChance: 0.55, spireChance: 0.4, spireH: 14, trim: true, mastChance: 0.4, tankChance: 0.2, depthK: 0.24, maxDepth: 7, band: { style: 'solid', col: '#3a345e', col2: '#484070', h: 14 }, roofLights: true });
+    const cmc = cm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vPyramidTower(cmc, 222 + ox, 96, 32, 66, { cols: ['#c07a68'], dark: ['#4e344e', '#5a3e58', '#422a44'], metal: '#8a7a9c', beacon: '#ffd36a' });
+      vDomeBldg(cmc, 468 + ox, 96, 34, 16, 12, midP, { col: '#584a7a', dome: '#8a7a9c' });
+    }
+    const cn = vRow(8203, 100, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 17, heights: [12, 15, 10, 16, 13, 9, 16, 11, 17, 10, 14, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, tierChance: 0.25, spireChance: 0.1, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#22264a', col2: '#2e3058', h: 14 }, roofLights: true });
+    const cnc = cn.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [28, 88, 150, 214, 278, 342, 404, 468, 532, 596, 630]) vLamp(cnc, lx + ox, 100, 15, nearP, false);
+      for (const px of [60, 184, 310, 438, 562]) vRoundTree(cnc, px + ox, 100, 5 + (px % 3), nearP);
+    }
+
+    // 2 RIGHT: the wharf: hill houses, sheds, cranes, piers and boats.
+    const rf = vRow(8301, 93, { P: farP, count: 22, minW: 9, maxW: 20, minH: 12, maxH: 34, hPow: 1.4, band: { style: 'hills', col: '#6a5a84', hi: '#a07a98', amp: 16, seed: 8301 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.38, tierChance: 0.3, spireChance: 0.25, mastChance: 0.25, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const rm = mk(640, 180), rmc = rm[1];
+    hills(rmc, 96, 8321, 16, '#4e4674', '#7a6a98');
+    for (let q = 0; q < 16; q++) { const hx = 12 + (q % 8) * 76 + (q > 7 ? 30 : 0), hy = 92 - (q > 7 ? 9 : 0) - ((q * 7) % 5); vBuilding(rmc, hx, hy, 18, 9 + (q % 3) * 2, midP, rng(8320 + q), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.5, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.1, spireChance: 0, tierChance: 0 }); }
+    vBand(rmc, 98, { style: 'water', col: '#24406a', col2: '#3a5a84', h: 16 });
+    for (const ox of [-640, 0, 640]) {
+      for (const [bx, bw, bh] of [[20, 54, 12], [86, 40, 10], [140, 60, 14], [214, 44, 11]]) vBuilding(rmc, bx + ox, 99, bw, bh, midP, rng(8340 + bx), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.5, depthK: 0.18, maxDepth: 6, tankChance: 0.2, mastChance: 0.25, spireChance: 0, tierChance: 0.15, trim: true });
+      vCrane(rmc, 292 + ox, 100, 44, { metal: '#6a6a98', beacon: '#ffd36a', lit: midP.lit }, { boom: 32, box: '#cf5a48', box2: '#e8b060' });
+      vCrane(rmc, 364 + ox, 100, 38, { metal: '#6a6a98', beacon: '#ffd36a', lit: midP.lit }, { boom: 28, box: '#3a8a94', box2: '#c87a58' });
+      vShip(rmc, 430 + ox, 102, 0.85, ferryP, { len: 64, h: 8, decks: 2, band: '#cf5a48', funCol: '#f0dccc', deck: '#f0dccc' });
+      for (let px = 520 + ox; px < 630 + ox; px += 26) { rect(rmc, px, 96, 3, 8, '#4e4674'); rect(rmc, px, 96, 3, 1, '#8a7a9c'); }
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    vBand(rnc, 100, { style: 'water', col: '#1e3a62', col2: '#3a5a84', h: 18 });
+    for (const ox of [-640, 0, 640]) {
+      // timber pier with lamps and crates
+      rect(rnc, 16 + ox, 97, 250, 3, '#7a6248'); rect(rnc, 16 + ox, 97, 250, 1, '#c8a070');
+      for (let px = 22 + ox; px < 266 + ox; px += 26) { rect(rnc, px, 100, 3, 8, '#4a3a2c'); rect(rnc, px, 100, 1, 8, '#7a6248'); }
+      for (const lx of [40, 96, 152, 208, 256]) vLamp(rnc, lx + ox, 97, 13, nearP, false);
+      for (const [cx, cw, cc] of [[64, 10, '#cf5a48'], [118, 8, '#3a8a94'], [176, 12, '#e8b060']]) { rect(rnc, cx + ox, 91, cw, 6, cc); rect(rnc, cx + ox, 91, cw, 1, vShade(cc, 1.35)); }
+      rect(rnc, 300 + ox, 97, 330, 3, '#7a6248'); rect(rnc, 300 + ox, 97, 330, 1, '#c8a070');
+      for (let px = 306 + ox; px < 630 + ox; px += 28) { rect(rnc, px, 100, 3, 8, '#4a3a2c'); rect(rnc, px, 100, 1, 8, '#7a6248'); }
+      for (const lx of [322, 380, 438, 496, 554, 612]) vLamp(rnc, lx + ox, 97, 13, nearP, false);
+      vShip(rnc, 330 + ox, 104, 0.8, { lit: nearP.lit, metal: nearP.metal, white: '#d8c8c0', red: '#c85a48', dark: nearP.dark, H: nearP.H, amt: 0 }, { len: 58, h: 8, decks: 2, band: '#c85a48', funCol: '#f0dccc', deck: '#d8c8c0' });
+    }
+    return [
+      { far: lf, mid: lm, near: ln, sp: sp },
+      { far: cf, mid: cm, near: cn, sp: sp },
+      { far: rf, mid: rm[0], near: rn[0], sp: sp }
+    ];
+  }
+
+  // GOLD RIDGE (present): golden hills, pine forest, a historic gold town and a mine.
+  function vRidgeViews() {
+    const farP = vPal({ haze: '#f2cc80', hazeAmt: 0.46, cols: ['#b8966a', '#c8a478', '#a88662', '#d0ac7c', '#9a7c5e'], lit: ['#ffe8b0', '#ffd88a', '#fff2c8'], dark: ['#6a5648', '#74604e', '#5e4c42'], roof: '#d8b078', trim: '#f4d8a0', metal: '#6e5e56', white: '#f6e8c8', red: '#b8503a', green: ['#5a6a50', '#687a58', '#4e5e4a'], beacon: '#ffe08a', lamp: '#ffe4a0' });
+    const midP = vPal({ haze: '#f2cc80', hazeAmt: 0.1, cols: ['#d8b888', '#c8a878', '#e0c498', '#b88a68', '#c89a6a', '#ecd4a8', '#a87a5a', '#d0a878'], lit: ['#ffe8b0', '#ffd88a', '#fff2c8'], dark: ['#5a4638', '#66503e', '#4c3c32'], roof: '#a85a40', trim: '#f4dca8', metal: '#6e5a48', white: '#f6e8cc', red: '#b8503a', green: ['#3f5e3e', '#4c6e48', '#345236'], beacon: '#ffe08a', lamp: '#ffe4a0' });
+    const nearP = vPal({ haze: '#f2cc80', hazeAmt: 0.02, cols: ['#6a5a44', '#7a684c', '#5c4c3c', '#b8905c', '#a88054', '#4e6244'], lit: ['#ffe8b0', '#ffd88a', '#fff2c8'], dark: ['#33291f', '#3e3226', '#2a221b'], roof: '#8a4a36', trim: '#f0d098', metal: '#5a4a38', white: '#f4e6c8', red: '#b8503a', green: ['#244a36', '#2f5c40', '#3c7048', '#1c3c2c'], trunk: '#4a3626', lamp: '#ffe4a0', neon: ['#e8a03c', '#3f8f8a', '#c8503a'] });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const balloon = (c, bx, by, r, cols) => {
+      for (let dy = -r; dy <= r; dy++) { const hw = Math.round(r * Math.sqrt(Math.max(0, 1 - (dy * dy) / (r * r)))); for (let k = 0; k < 3; k++) { const x0 = -hw + Math.round(2 * hw * k / 3), x1 = -hw + Math.round(2 * hw * (k + 1) / 3); rect(c, bx + x0, by + dy, x1 - x0, 1, cols[(k + (dy < -r * 0.25 ? 1 : 0)) % cols.length]); } }
+      rect(c, bx - 2, by + r + 3, 5, 3, '#6a4a30'); rect(c, bx - 2, by + r + 3, 5, 1, '#a87a4a'); rect(c, bx - 1, by + r, 1, 3, '#3a2c22'); rect(c, bx + 1, by + r, 1, 3, '#3a2c22');
+    };
+    const headframe = (c, mx, base, col, hi) => {
+      rect(c, mx, base - 22, 3, 22, col); rect(c, mx + 30, base - 22, 3, 22, col); rect(c, mx - 2, base - 24, 38, 3, col); rect(c, mx - 2, base - 24, 38, 1, hi);
+      lineRects(c, mx + 4, base - 20, mx + 30, base, 14, col, 1); lineRects(c, mx + 30, base - 20, mx + 4, base, 14, col, 1);
+      disc(c, mx + 17, base - 24, 6, hi); disc(c, mx + 17, base - 24, 3, '#4a3326'); rect(c, mx + 16, base - 42, 2, 13, col); rect(c, mx + 16, base - 42, 11, 3, '#a8483a');
+    };
+
+    // 0 LEFT: a mirror lake in a pine valley, a hot-air balloon and a timber lodge.
+    const lf = mk(640, 180), lfc = lf[1];
+    hills(lfc, 94, 9101, 26, farP.H('#8a94a0'), farP.H('#c0c0b4'));
+    hills(lfc, 96, 9111, 18, farP.H('#a89a78'), farP.H('#dcc48c'));
+    for (const ox of [-640, 0, 640]) for (const px of [30, 64, 110, 156, 260, 300, 350, 420, 470, 520, 580, 616]) vPine(lfc, px + ox, 95 + (px % 4), 16 + (px % 9), farP);
+    const lm = mk(640, 180), lmc = lm[1];
+    hills(lmc, 98, 9122, 22, '#7a8a6a', '#c8c08a');
+    vBand(lmc, 98, { style: 'water', col: '#4a86a2', col2: '#7ab0c0', h: 16 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [12, 36, 72, 404, 438, 474, 512, 556, 606]) vPine(lmc, px + ox, 98 + (px % 3), 18 + (px % 11), midP);
+      balloon(lmc, 286 + ox, 34, 11, ['#f2e2b0', '#d85a44', '#f2c050']);
+      // timber lodge on the shore
+      vBuilding(lmc, 200 + ox, 98, 64, 14, midP, rng(9130), { winW: 2, winH: 3, gapX: 2, gapY: 2, winChance: 0.45, depthK: 0.2, maxDepth: 6, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0, trim: true });
+      vGable(lmc, 200 + ox, 84, 64, 5, 3, midP.H('#8a4a34'), midP.H('#c07a52'), midP.H('#5e3026'));
+      vBuilding(lmc, 206 + ox, 98, 18, 24, midP, rng(9131), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.4, depthK: 0.2, maxDepth: 4, tankChance: 0, mastChance: 0, spireChance: 0, tierChance: 0 });
+      vGable(lmc, 206 + ox, 74, 18, 4, 2, midP.H('#8a4a34'), midP.H('#c07a52'), midP.H('#5e3026'));
+    }
+    const ln = mk(640, 180), lnc = ln[1];
+    hills(lnc, 104, 9140, 12, '#6f703a', '#c8ab5e');
+    vBand(lnc, 102, { style: 'solid', col: '#8a7a44', col2: '#a89454', h: 14 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [20, 42, 96, 136, 176, 300, 336, 426, 470, 512, 590, 616]) vPine(lnc, px + ox, 102, 18 + (px % 11), nearP);
+      for (const px of [64, 152, 268, 396, 548]) vRoundTree(lnc, px + ox, 102, 5 + (px % 3), nearP);
+      vBuilding(lnc, 206 + ox, 102, 30, 12, nearP, rng(9150), { winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, depthK: 0.2, maxDepth: 5, tankChance: 0, mastChance: 0.1, spireChance: 0, tierChance: 0 });
+      for (const lx of [116, 360, 500, 604]) vLamp(lnc, lx + ox, 102, 14, nearP, false);
+    }
+
+    // 1 CENTRE: the gold town: storefronts, a church steeple and a water tower.
+    const cf = mk(640, 180), cfc = cf[1];
+    hills(cfc, 94, 9201, 30, farP.H('#8a94a0'), farP.H('#c0c0b4'));
+    hills(cfc, 96, 9211, 20, farP.H('#a89a78'), farP.H('#dcc48c'));
+    for (const ox of [-640, 0, 640]) for (const px of [40, 74, 122, 300, 340, 392, 450, 500, 548, 600]) vPine(cfc, px + ox, 96 + (px % 4), 16 + (px % 9), farP);
+    const cm = mk(640, 180), cmc = cm[1];
+    hills(cmc, 100, 9222, 12, '#8a8450', '#d4bc74');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [16, 70, 128, 190, 420, 500, 560, 620]) vPine(cmc, px + ox, 100, 20 + (px % 11), midP);
+    }
+    cmc.drawImage(vRow(9202, 100, { P: midP, count: 13, minW: 15, maxW: 28, minH: 9, maxH: 22, hPow: 1.2, heights: [12, 16, 11, 18, 13, 0, 0, 0, 15, 12, 17, 11, 14], skip: i => (i === 5 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.34, tierChance: 0.3, spireChance: 0.15, mastChance: 0.2, tankChance: 0.15, depthK: 0.22, maxDepth: 6, jitter: 0.5 }), 0, 0);
+    for (const ox of [-640, 0, 640]) {
+      vSteeple(cmc, 350 + ox, 100, 58, midP);
+      vWaterTower(cmc, 458 + ox, 100, 28, midP);
+      // saloon-style storefront board on the main street
+      rect(cmc, 96 + ox, 83, 30, 4, '#5a3e2c'); rect(cmc, 96 + ox, 83, 30, 1, '#e0b878'); microText(cmc, 'GOLD', 111 + ox, 62, 1, '#3a2018', 'center');
+    }
+    const cn = mk(640, 180), cnc = cn[1];
+    hills(cnc, 104, 9240, 10, '#6f703a', '#c8ab5e');
+    vBand(cnc, 102, { style: 'solid', col: '#8a7a44', col2: '#a89454', h: 14 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [22, 56, 118, 170, 232, 288, 420, 476, 530, 590, 616]) vPine(cnc, px + ox, 102, 17 + (px % 12), nearP);
+      for (let fx = 60 + ox; fx < 620 + ox; fx += 18) { rect(cnc, fx, 95, 2, 7, nearP.trunk); rect(cnc, fx + 2, 97, 16, 1, nearP.trunk); }
+      for (const lx of [40, 196, 368, 504, 600]) vLamp(cnc, lx + ox, 102, 14, nearP, false);
+    }
+
+    // 2 RIGHT: the high ridge with a gold mine, a radio mast and pines.
+    const rf = mk(640, 180), rfc = rf[1];
+    hills(rfc, 94, 9301, 28, farP.H('#8a94a0'), farP.H('#c0c0b4'));
+    hills(rfc, 96, 9311, 18, farP.H('#a89a78'), farP.H('#dcc48c'));
+    for (const ox of [-640, 0, 640]) headframe(rfc, 118 + ox, 96, farP.H('#7a6048'), farP.H('#c89a64'));
+    const rm = mk(640, 180), rmc = rm[1];
+    hills(rmc, 100, 9322, 18, '#8a8450', '#d4bc74');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [24, 60, 250, 296, 340, 386, 580, 616]) vPine(rmc, px + ox, 100, 18 + (px % 11), midP);
+      headframe(rmc, 118 + ox, 98, '#6a4a34', '#c89658');
+      rect(rmc, 156 + ox, 88, 42, 12, '#8a6448'); rect(rmc, 156 + ox, 84, 46, 4, '#6a4a34'); rect(rmc, 156 + ox, 84, 46, 1, '#c89a64'); rect(rmc, 162 + ox, 92, 10, 8, '#4a3326'); rect(rmc, 180 + ox, 92, 10, 8, '#4a3326');
+      // radio mast
+      const tx = 478 + ox;
+      rect(rmc, tx, 56, 2, 44, '#a8483a'); for (let k = 0; k < 4; k++) rect(rmc, tx - 4 - k, 62 + k * 9, 10 + k * 2, 1, '#c8584a'); rect(rmc, tx, 53, 2, 3, '#ffe08a');
+      vBuilding(rmc, 530 + ox, 100, 36, 11, midP, rng(9330), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.36, depthK: 0.2, maxDepth: 5, tankChance: 0.1, mastChance: 0.1, spireChance: 0, tierChance: 0.1 });
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    hills(rnc, 104, 9340, 15, '#6f6a38', '#d8b464');
+    vBand(rnc, 102, { style: 'solid', col: '#837442', col2: '#a08c50', h: 14 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [18, 52, 102, 148, 204, 256, 310, 364, 432, 486, 540, 596, 622]) vPine(rnc, px + ox, 102, 17 + (px % 13), nearP);
+      for (const lx of [78, 284, 408, 566]) vLamp(rnc, lx + ox, 102, 14, nearP, false);
+    }
+    return [
+      { far: lf[0], mid: lm[0], near: ln[0], sp: sp },
+      { far: cf[0], mid: cm[0], near: cn[0], sp: sp },
+      { far: rf[0], mid: rm[0], near: rn[0], sp: sp }
+    ];
+  }
+
+  // STORM COAST (present): storm-dark bay, causeway, distant skyline, cranes and cliffs.
+  function vStormCoastViews() {
+    const farP = vPal({ haze: '#3a5e78', hazeAmt: 0.42, cols: ['#24445c', '#2c4e66', '#1e3c54', '#345872', '#284a62'], lit: ['#ffe0a0', '#ffd27a', '#9fe0e0', '#ffb66a'], dark: ['#122a40', '#18324a'], roof: '#446a80', trim: '#5a8096', metal: '#3e6278', white: '#b8d0dc', red: '#c05a48', beacon: '#ff6a4a', lamp: '#ffe0a0', green: ['#1e4244', '#28504e', '#16383a'] });
+    const midP = vPal({ haze: '#2e5068', hazeAmt: 0.1, cols: ['#2e5268', '#365c72', '#26485e', '#3e667a', '#2a4c62', '#446e80', '#224258'], lit: ['#ffe0a0', '#ffd27a', '#9fe8e8', '#ffb66a', '#d8f0e8'], dark: ['#142c40', '#1a3448', '#102638'], roof: '#5a8498', trim: '#7aa0b0', metal: '#4a7288', white: '#cfe0e6', red: '#c8604c', beacon: '#ff6a4a', lamp: '#ffe0a0', green: ['#22504e', '#2e5e58', '#1a4444'] });
+    const nearP = vPal({ haze: '#2e5068', hazeAmt: 0.02, cols: ['#163448', '#1c3e52', '#122e42', '#22485a', '#1a3a4c', '#28505e'], lit: ['#ffe0a0', '#ffd27a', '#9fe8e8', '#ffb66a'], dark: ['#081a28', '#0c2232', '#0a1e2c'], roof: '#36607a', trim: '#5a8698', metal: '#3a6076', white: '#cfe0e6', red: '#c8604c', beacon: '#ff6a4a', lamp: '#ffe0a0', green: ['#12383a', '#1c4846', '#0e2c32'], trunk: '#3a3a34', neon: ['#ff8a5a', '#8fe8e8', '#ffd27a'] });
+    const sp = { far: 0.2, mid: 0.42, near: 0.72 };
+    const rockFar = { cols: [farP.H('#3a5a72'), farP.H('#32506a'), farP.H('#446880'), farP.H('#6e98ae'), farP.H('#2c4860')] };
+    const rockMid = { cols: ['#3a5e74', '#32526a', '#446e84', '#6e98ae', '#2c4a60'] };
+    const shipP = { lit: midP.lit, metal: '#4a6a80', white: '#c8d8dc', red: '#c8604c', dark: midP.dark, H: midP.H, amt: 0.1 };
+
+    // 0 LEFT: the rough bay, a long causeway, a freighter and the far skyline.
+    const lf = vRow(9401, 95, { P: farP, count: 24, minW: 9, maxW: 18, minH: 12, maxH: 44, hPow: 1.5, band: { style: 'range', col: '#2c4e66', col2: '#3a6078', hi: '#5a8298', amp: 13, seed: 9401, h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.4, tierChance: 0.35, spireChance: 0.3, mastChance: 0.25, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const lm = vRow(9402, 98, { P: midP, count: 12, minW: 14, maxW: 22, minH: 8, maxH: 22, heights: [14, 18, 12, 16, 0, 0, 0, 0, 14, 18, 12, 16], skip: i => (i >= 4 && i <= 7), winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.42, tierChance: 0.2, spireChance: 0.15, mastChance: 0.2, tankChance: 0.15, depthK: 0.2, maxDepth: 5, band: { style: 'water', col: '#203c5a', col2: '#3a607c', h: 16 }, jy: 1 });
+    const lmc = lm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vSuspBridge(lmc, 210 + ox, 103, { span: 220, clear: 7, towerH: 12, col: '#4a7088', hi: '#86aabc', cable: '#6e94a8', light: '#ffe0a0', beacon: '#ff6a4a' });
+      vShip(lmc, 452 + ox, 102, 1.0, shipP, { len: 88, h: 10, decks: 2, band: '#c8604c', funCol: '#ffd27a', deck: '#c8d8dc' });
+      for (let q = 0; q < 4; q++) { const bx = 560 + q * 19 + ox; rect(lmc, bx, 94, 15, 5, ['#c8604c', '#4a86a0', '#e8c03a', '#3aa870'][q]); rect(lmc, bx, 94, 15, 1, '#9fc4d0'); }
+    }
+    const ln = vRow(9403, 102, { P: nearP, count: 12, minW: 14, maxW: 26, minH: 7, maxH: 15, heights: [10, 9, 0, 0, 12, 8, 0, 0, 11, 9, 13, 8], skip: i => (i === 2 || i === 3 || i === 6 || i === 7), winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.42, shop: true, tierChance: 0.1, spireChance: 0.05, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#143048', col2: '#1e4058', h: 16 } });
+    const lnc = ln.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [92, 150, 212, 268, 330, 392, 458, 520, 584]) vPalm(lnc, px + ox, 102, 21 + (px % 8), nearP);
+      for (const lx of [30, 118, 186, 246, 300, 362, 424, 490, 552, 614]) vLamp(lnc, lx + ox, 102, 15, nearP, false);
+      // whitecaps on the bay edge
+      for (let wx = 8 + ox; wx < 640 + ox; wx += 37) rect(lnc, wx, 99, 9 + (wx % 7), 1, '#5a86a0');
+    }
+
+    // 1 CENTRE: the storm city: cool dark towers with warm windows and neon fronts.
+    const cf = vRow(9501, 95, { P: farP, count: 26, minW: 8, maxW: 18, minH: 22, maxH: 72, hPow: 1.25, band: { style: 'solid', col: '#24445c', col2: '#2e5068', h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.45, tierChance: 0.5, spireChance: 0.4, mastChance: 0.3, tankChance: 0, depthK: 0.22, maxDepth: 4, roofLights: true });
+    const cm = vRow(9502, 98, { P: midP, count: 13, minW: 15, maxW: 25, minH: 22, maxH: 58, hPow: 1.1, heights: [36, 28, 50, 32, 0, 40, 46, 30, 54, 36, 44, 28, 40], skip: i => i === 4, winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.47, tierChance: 0.55, spireChance: 0.4, spireH: 14, trim: true, mastChance: 0.4, tankChance: 0.2, depthK: 0.24, maxDepth: 7, band: { style: 'solid', col: '#1c3a52', col2: '#264660', h: 14 }, roofLights: true });
+    const cmc = cm.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vPyramidTower(cmc, 222 + ox, 98, 28, 60, { cols: ['#2f6c84'], dark: ['#102a3e', '#16344a', '#0c2234'], metal: '#7aa0b0', beacon: '#ff6a4a' });
+      vDecoTower(cmc, 470 + ox, 98, midP, { col: '#3a647a', acc: '#9fe8e8', seed: 31, tiers: [[22, 34], [15, 14], [8, 12]], winChance: 0.45 });
+    }
+    const cn = vRow(9503, 102, { P: nearP, count: 12, minW: 15, maxW: 28, minH: 8, maxH: 17, heights: [12, 15, 10, 16, 13, 9, 16, 11, 17, 10, 14, 12], winW: 2, winH: 2, gapX: 2, gapY: 3, winChance: 0.45, shop: true, tierChance: 0.25, spireChance: 0.1, mastChance: 0.25, tankChance: 0.15, depthK: 0.2, maxDepth: 6, band: { style: 'solid', col: '#143048', col2: '#1e4058', h: 14 }, roofLights: true });
+    const cnc = cn.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      for (const lx of [28, 88, 150, 214, 278, 342, 404, 468, 532, 596, 630]) vLamp(cnc, lx + ox, 102, 15, nearP, false);
+      for (const px of [58, 120, 186, 250, 316, 380, 444, 508, 572, 618]) vPalm(cnc, px + ox, 102, 19 + (px % 9), nearP);
+    }
+
+    // 2 RIGHT: storm cliffs, a lighthouse, cranes and stacks.
+    const rfRow = vRow(9601, 95, { P: farP, count: 22, minW: 9, maxW: 18, minH: 10, maxH: 32, hPow: 1.5, band: { style: 'range', col: '#2c4e66', col2: '#3a6078', hi: '#5a8298', amp: 12, seed: 9601, h: 14 }, winW: 1, winH: 1, gapX: 1, gapY: 2, winChance: 0.3, tierChance: 0.25, spireChance: 0.2, mastChance: 0.25, tankChance: 0, depthK: 0.24, maxDepth: 4 });
+    const rfc = rfRow.getContext('2d');
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rfc, 30 + ox, 96, 170, 52, rockFar, { hi: farP.H('#7aa2b8') });
+      vMesa(rfc, 380 + ox, 96, 210, 60, rockFar, { hi: farP.H('#7aa2b8') });
+    }
+    const rm = mk(640, 180), rmc = rm[1];
+    vBand(rmc, 100, { style: 'water', col: '#203c5a', col2: '#3a607c', h: 16 });
+    for (const ox of [-640, 0, 640]) {
+      vMesa(rmc, 18 + ox, 100, 150, 42, rockMid, { hi: '#9ac0d0' });
+      vMesa(rmc, 480 + ox, 100, 150, 50, rockMid, { hi: '#9ac0d0' });
+      vLighthouse(rmc, 100 + ox, 68, 26, { white: '#d8e0e0', red: '#c8604c', lit: midP.lit, litHi: '#fff2c8' });
+      for (const px of [36, 62, 128, 146, 500, 528, 556, 584, 610]) vPine(rmc, px + ox, px < 200 ? 63 + (px % 5) : 55 + (px % 7), 17 + (px % 7), midP);
+      for (const [bx, bw, bh] of [[186, 44, 12], [238, 34, 10], [280, 48, 14]]) vBuilding(rmc, bx + ox, 100, bw, bh, midP, rng(9620 + bx), { winW: 2, winH: 2, gapX: 2, gapY: 2, winChance: 0.42, depthK: 0.2, maxDepth: 6, tankChance: 0.2, mastChance: 0.25, spireChance: 0.1, tierChance: 0.15, trim: true });
+      vCrane(rmc, 352 + ox, 100, 44, { metal: '#6a94a8', beacon: '#ff6a4a', lit: midP.lit }, { boom: 30, box: '#c8604c', box2: '#e8c03a' });
+      vCrane(rmc, 420 + ox, 100, 38, { metal: '#6a94a8', beacon: '#ff6a4a', lit: midP.lit }, { boom: 28, box: '#3aa870', box2: '#4a86a0' });
+      for (const [sx, sh] of [[166, 48], [196, 38]]) { rect(rmc, sx + ox, 100 - sh, 6, sh, '#2f5670'); rect(rmc, sx + ox, 100 - sh, 1, sh, '#5a869c'); rect(rmc, sx + ox - 1, 100 - sh + 10, 8, 2, '#3e6a80'); rect(rmc, sx + ox + 2, 100 - sh - 3, 2, 3, '#ff6a4a'); }
+    }
+    const rn = mk(640, 180), rnc = rn[1];
+    hills(rnc, 104, 9633, 10, '#1e3e46', '#3e6068');
+    vBand(rnc, 102, { style: 'solid', col: '#16323e', col2: '#22444e', h: 14 });
+    for (const ox of [-640, 0, 640]) {
+      for (const px of [22, 54, 104, 168, 214, 286, 330, 402, 452, 520, 566, 614]) vPine(rnc, px + ox, 102, 17 + (px % 11), nearP);
+      for (const px of [82, 252, 372, 486, 594]) vPalm(rnc, px + ox, 102, 20 + (px % 7), nearP);
+      for (const lx of [130, 306, 428, 546]) vLamp(rnc, lx + ox, 102, 14, nearP, false);
+    }
+    return [
+      { far: lf, mid: lm, near: ln, sp: sp },
+      { far: cf, mid: cm, near: cn, sp: sp },
+      { far: rfRow, mid: rm[0], near: rn[0], sp: sp }
+    ];
+  }
+
   // Stage look by key: sky plus three skyline views [LEFT, CENTRE, RIGHT].
   const BUILD = {
-    tokyo: () => { const c = buildTokyo(); return { sky: c.sky, views: [tokyoBay(), { far: c.far, near: c.near }, tokyoHills()] }; },
-    coast: () => { const c = buildCoast(); return { sky: c.sky, views: [coastBay(), { far: c.far, near: c.near }, coastCliffs()] }; },
-    skyway: () => { const c = buildSkyway(); return { sky: c.sky, views: [skywayHarbor(), { far: c.far, near: c.near }, skywayReactor()] }; },
-    paradox: () => { const c = buildParadox(); return { sky: c.sky, views: [paradoxClockworks(), { far: c.far, near: c.near }, paradoxStarGate()] }; },
-    mesa: () => { const c = buildMesa(); return { sky: c.sky, views: [mesaCanyon(), { far: c.far, near: c.near }, mesaArch()] }; },
-    harbor: () => { const c = buildHarbor(); return { sky: c.sky, views: [harborQuay(), { far: c.far, near: c.near }, harborDocks()] }; },
-    ridge: () => { const c = buildRidge(); return { sky: c.sky, views: [ridgeValley(), { far: c.far, near: c.near }, ridgeSummit()] }; },
-    stormcoast: () => { const c = buildStormCoast(); return { sky: c.sky, views: [stormBay(), { far: c.far, near: c.near }, stormCliffs()] }; }
+    tokyo: () => ({ sky: buildTokyo().sky, views: vTokyoViews() }),
+    coast: () => ({ sky: buildCoast().sky, views: vCoastViews() }),
+    skyway: () => ({ sky: buildSkyway().sky, views: vSkywayViews() }),
+    paradox: () => ({ sky: buildParadox().sky, views: vParadoxViews() }),
+    mesa: () => ({ sky: buildMesa().sky, views: vMesaViews() }),
+    harbor: () => ({ sky: buildHarbor().sky, views: vHarborViews() }),
+    ridge: () => ({ sky: buildRidge().sky, views: vRidgeViews() }),
+    stormcoast: () => ({ sky: buildStormCoast().sky, views: vStormCoastViews() })
   };
+  // ---- skyline views for forks, mirrors and the Good Future grade ----
+  function copyViewLayers(v, mirror, wash) {
+    const out = { sp: v.sp || null };
+    for (const key of ['far', 'mid', 'near']) {
+      const src = v[key];
+      if (!src) continue;
+      const [lc, g] = mk(src.width, src.height);
+      if (mirror) { g.translate(src.width, 0); g.scale(-1, 1); }
+      g.drawImage(src, 0, 0);
+      if (wash) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-atop';
+        const gr = g.createLinearGradient(0, 0, 0, src.height);
+        gr.addColorStop(0, wash[0]); gr.addColorStop(1, wash[1]);
+        g.fillStyle = gr; g.fillRect(0, 0, src.width, src.height);
+      }
+      out[key] = lc;
+    }
+    return out;
+  }
+  // Fork branch skyline variants. Views 0..2 are the stage's left, centre and
+  // right skylines. Views 3..8 are lazily built variants of those: the same
+  // city at a different hour or mirrored, so each fork exit fades into its own
+  // skyline (planRoute in game.js tags branch segments with view ids 3..8).
+  const VAR_WASH = [null, ['rgba(255,150,74,0.22)', 'rgba(255,196,120,0.10)'], ['rgba(52,84,150,0.28)', 'rgba(150,96,120,0.12)']];
+  function variantView(assets, view) {
+    const views = assets.views || [assets];
+    const k = (view - 3) % 6, bi = Math.min(k % 3, views.length - 1), base = views[bi];
+    if (!base || base.getContext) return base;
+    if (!assets._vars) assets._vars = new Map();
+    if (assets._vars.has(k)) return assets._vars.get(k);
+    const out = copyViewLayers(base, k >= 3, VAR_WASH[k % 3]);
+    assets._vars.set(k, out);
+    return out;
+  }
+  // Resolve a skyline view id for a backdrop: 0..2 base sets, 3..8 variants.
+  function viewAt(assets, view) {
+    const views = assets.views || [assets];
+    const v = Math.max(0, view | 0);
+    if (v < 3) return views[Math.min(v, views.length - 1)];
+    return variantView(assets, v);
+  }
+  Art.viewAt = viewAt;
+  // Copper-bronze grade for Good Future: the cool teal-glass solarpunk is
+  // regraded to a warm copper and bronze fever dream. Shadows go deep umber,
+  // mids to copper, highlights to gilded cream; a third of the original colour
+  // stays so greens read olive-gold and reds stay red. Not pastel, not sugar.
+  function gradeCopper(cv) {
+    if (!cv || !cv.getContext) return cv;
+    const g = cv.getContext('2d'), im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3]; if (!a) continue;
+      const r = d[i], gg = d[i + 1], b = d[i + 2];
+      const lum = 0.3 * r + 0.59 * gg + 0.11 * b;
+      const cr = lum < 128 ? lum * 1.16 + 16 : lum * 0.96 + 48;
+      const cg = lum < 128 ? lum * 0.84 + 8 : lum * 0.84 + 18;
+      const cb = lum < 128 ? lum * 0.56 + 4 : lum * 0.60 - 8;
+      const keep = 0.36, kc = 1 - keep;
+      d[i] = Math.min(255, cr * kc + r * keep);
+      d[i + 1] = Math.min(255, cg * kc + gg * keep);
+      d[i + 2] = Math.min(255, Math.max(0, cb * kc + b * keep));
+    }
+    g.putImageData(im, 0, 0);
+    return cv;
+  }
+  function copperify(w) {
+    if (!w) return w;
+    if (w.sky && w.sky.getContext) gradeCopper(w.sky);
+    for (const v of (w.views || [])) {
+      if (!v) continue;
+      if (v.getContext) { gradeCopper(v); continue; }
+      for (const key of ['far', 'mid', 'near']) if (v[key]) gradeCopper(v[key]);
+    }
+    return w;
+  }
   const stageAssets = {};
   // Present world of a stage (cached per stage key).
   Art.buildStageAssets = function (key) {
@@ -4419,11 +7152,17 @@
     if (stageAssets[k]) return stageAssets[k];
     let w;
     if (e === 'past' || e === 'good' || e === 'bad') {
-      const fam = ERA_FAMILY[key] || 'city';
-      const sky = e === 'past' ? eraPastSky(fam) : e === 'good' ? eraGoodSky(fam) : eraBadSky(fam);
-      const views = [0, 1, 2].map(v => e === 'past' ? eraPastView(fam, v) : e === 'good' ? eraGoodView(fam, v) : eraBadView(fam, v));
-      w = { sky: sky, views: views };
+      const custom = ERA_WORLDS[key] && ERA_WORLDS[key][e];
+      if (custom) w = custom();
+      else {
+        const fam = ERA_FAMILY[key] || 'city';
+        const sky = e === 'past' ? eraPastSky(fam) : e === 'good' ? eraGoodSky(fam) : eraBadSky(fam);
+        const views = [0, 1, 2].map(v => e === 'past' ? eraPastView(fam, v) : e === 'good' ? eraGoodView(fam, v) : eraBadView(fam, v));
+        w = { sky: sky, views: views };
+      }
     } else w = BUILD[key]();
+    // Good Future is the copper-bronze future: regrade the whole world.
+    if (e === 'good') copperify(w);
     stageAssets[k] = w;
     return w;
   };
@@ -4441,20 +7180,22 @@
   Art.drawBackdrop = function (c, assets, offset, hy, roll, view, from, t, time, blimp) {
     const sky = assets.sky;
     const dy = hy || 0, rz = roll || 0;
-    const views = assets.views || [assets], last = views.length - 1;
-    const vi = Math.max(0, Math.min(last, view | 0));
-    const fi = from == null ? vi : Math.max(0, Math.min(last, from | 0));
+    const vi = Math.max(0, view | 0);
+    const fi = from == null ? vi : Math.max(0, from | 0);
     const k = t == null ? 1 : Math.max(0, Math.min(1, t));
     const mix = fi === vi ? 0 : k;
-    const main = views[fi], alt = views[vi];
+    // view ids 3..8 resolve to the fork-branch skyline variants (see viewAt).
+    const main = viewAt(assets, fi), alt = viewAt(assets, vi);
     function tile(g, img, speed, y, over) {
       const pw = img.width;
       let x = -mod(offset * speed, pw) - over;
       while (x < W + over) { g.drawImage(img, Math.round(x), y); x += pw; }
     }
     function drawSet(g, v, y, over) {
-      if (v.far) tile(g, v.far, 0.3, y, over);
-      if (v.near) tile(g, v.near, 0.62, y, over);
+      const sp = v.sp || null, legacy = !v.mid;
+      if (v.far) tile(g, v.far, sp ? sp.far : (legacy ? 0.3 : 0.2), y, over);
+      if (v.mid) tile(g, v.mid, sp ? sp.mid : 0.42, y, over);
+      if (v.near) tile(g, v.near, sp ? sp.near : (legacy ? 0.62 : 0.72), y, over);
     }
     // Cross-fade between the centre and the side skyline. Both sets are drawn
     // into scratch layers and blended pixel by pixel, so the taller centre

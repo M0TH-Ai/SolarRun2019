@@ -26,20 +26,26 @@
   const MAX_SPEED = SEG_LEN / STEP;
   const BOOST_MULT = 1.36;
   const BOOST_MAX = MAX_SPEED * BOOST_MULT;
-  const TOP_KMH = 294;
-  const BOOST_KMH = Math.round(TOP_KMH * BOOST_MULT);
+  // US OutRun 2019 speedometer: 341 km/h at normal top speed, 682 km/h at
+  // the end of a rocket boost. Physics speed is unchanged; the readout maps
+  // the normal range to 341 and the boost range on up to 682.
+  const TOP_KMH = 341;
+  const BOOST_KMH = 682;
   const ACCEL = MAX_SPEED / 4.6;
   const BRAKING = -MAX_SPEED / 1.15;
   const DECEL = -MAX_SPEED / 5.4;
   const OFFROAD_DECEL = -MAX_SPEED / 1.9;
   const OFFROAD_LIMIT = MAX_SPEED / 3.3;
   // Curve pull is off: bends never move the car on their own.
-  const TURBO_CHARGE_TIME = 2.8;
-  // Manual gearbox: LOW caps the car at 58% of top speed and blocks turbo
-  // charging; HIGH restores full speed with 10% sharper acceleration.
+  // OutRun 2019 rocket gauge: the rainbow band fills at speed, then the white
+  // TURBO band primes in high gear and fires the rocket by itself.
+  const TURBO_CHARGE_TIME = 2.4;
+  const TURBO_PRIME_TIME = 1.7;
+  // Manual gearbox: LOW caps the car at 58% of top speed. The rainbow band can
+  // fill in LOW, but the white TURBO band only fills in HIGH, which restores
+  // full speed with 10% sharper acceleration.
   const LOW_GEAR = 0.58;
   const HIGH_ACCEL = 1.10;
-  const TURBO_TIME = 5.0;
   const TURBO_KICK = 1.7;
   const PLAYER_HALF = 0.14;
   // Car-to-car hit box: narrower and shorter than the car art, so a close pass
@@ -154,7 +160,7 @@
     if (eraPalCache[k]) return eraPalCache[k];
     const P = Object.assign({}, base);
     // [light factor, saturation, tint r/g/b, tint amount]
-    const gs = era === 'bad' ? [0.62, 0.5, 150, 110, 70, 0.42] : era === 'past' ? [1.0, 0.85, 232, 196, 130, 0.24] : [1.06, 1.08, 190, 250, 220, 0.1];
+    const gs = era === 'bad' ? [0.58, 0.42, 168, 82, 48, 0.5] : era === 'past' ? [1.0, 0.86, 236, 190, 118, 0.26] : [1.08, 1.12, 196, 252, 226, 0.09];
     for (const key of ['groundLight', 'groundDark', 'water', 'waterDark']) {
       if (P[key]) P[key] = eraMixCol(P[key], gs[0], gs[1], gs[2], gs[3], gs[4], gs[5]);
     }
@@ -189,7 +195,7 @@
       palette: { groundLight: '#4c8f3c', groundDark: '#3f7d35', roadLight: '#4c555b', roadDark: '#414a50', rumbleLight: '#c94438', rumbleDark: '#efe4c4', laneLight: '#efe4c4', laneDark: '#d1c6a8', centerLight: '#f2c14e', centerDark: '#d9a437', base: '#5b98d6', water: '#3f86a6', waterDark: '#327696', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#3a3a3a', rampRumbleDark: '#e8b63e', rampLane: '#f4ecd4' }
     },
     {
-      id: 'coast', name: 'SUNSET COAST', sub: 'PACIFIC HIGHWAY', theme: 1, track: 2, oncoming: false, startX: 0.275,
+      id: 'coast', name: 'SUNSET COAST', sub: 'PACIFIC HIGHWAY', theme: 1, track: 2, lanes: 5, oncoming: true, zipBarrier: true, startX: 0.55,
       coast: { side: -1, sandLight: '#e2cd90', sandDark: '#cbb476', foam: '#f6f1de' },
       accent: '#f08a4b', world: { art: 'coast', weather: ['clear', 'clear', 'fog', ['clear', 'fog'], 'leaves'] },
       traffic: { density: 0.9, fast: 1.1, slow: 0.9 }, rule: 'log',
@@ -242,8 +248,8 @@
       palette: { groundLight: '#b8903a', groundDark: '#a67e32', roadLight: '#4d4f55', roadDark: '#43454b', rumbleLight: '#f4e4c0', rumbleDark: '#b8503a', laneLight: '#f4ecd4', laneDark: '#d6ccb2', centerLight: '#ffd870', centerDark: '#d6b054', base: '#e0a850', water: '#3a86a0', waterDark: '#2e728a', rampLight: '#e8b63e', rampDark: '#c9942c', rampRumbleLight: '#3a3428', rampRumbleDark: '#e8b63e', rampLane: '#f4ecd4' }
     },
     {
-      id: 'stormcoast', name: 'STORM COAST', sub: 'THUNDER BAY', theme: 7, track: 8, lanes: 4, oncoming: false, startX: -0.275, bonus: true,
-      coast: { side: -1, sandLight: '#c2bda6', sandDark: '#a9a48c', foam: '#e8f2f4' },
+      id: 'stormcoast', name: 'STORM COAST', sub: 'THUNDER BAY LHD', theme: 7, track: 8, lanes: 5, oncoming: true, leftHand: true, startX: -0.55, bonus: true,
+      coast: { side: 1, sandLight: '#c2bda6', sandDark: '#a9a48c', foam: '#e8f2f4' },
       accent: '#9fe8ff', world: { art: 'stormcoast', weather: ['storm', 'storm', ['storm', 'rain'], 'rain', 'storm'] },
       traffic: { density: 1.0, fast: 1.05, slow: 1.0 }, rule: 'storm',
       length: 23000, forks: [3, 2, 2], forkNames: [['CLIFF WAY', 'BEACH', 'BEACON'], ['PIER', 'BAY'], ['STORM GATE', 'HARBOR']],
@@ -252,6 +258,29 @@
     }
   ];
   for (const d of STAGE_DEFS) d.basePalette = d.palette;
+  // Named destinations for the fictional exit ramps, one list per stage, set
+  // in the place the stage is named after. An exit takes the name that
+  // matches its number on the mile scale, so the exit sign and the barrier
+  // milepost at the same ramp agree. Two-way stages (0 and 2) carry short
+  // names: their exit gantry panel sits over our lanes only.
+  const EXIT_NAMES = [
+    // 0 CORAL BAY 19 - MIAMI
+    ['OCEAN', 'CORAL', 'MARINA', 'PORT', 'BAY RD', 'PALMS', 'SUNSET', 'HARBOR', 'BRICKELL', 'DOWNTOWN', 'BEACH', 'RIVER', 'AIRPORT', 'STADIUM', 'MUSEUM', 'CAUSEWAY', 'BISCAYNE', 'FLAGLER'],
+    // 1 SUNSET COAST - BIG SUR
+    ['BIG SUR', 'CARMEL', 'MONTEREY', 'PACIFIC', 'LUCIA', 'RAGGED PT', 'SAN SIMEON', 'MORRO BAY', 'CAMBRIA', 'SOLVANG', 'PFEIFFER', 'HIGHWAY 1', 'COAST RD', 'CLIFF DR', 'BEACH RD', 'PINES', 'GORDA', 'SUR'],
+    // 2 SKYWAY 19 - SEATTLE
+    ['SENECA', 'JAMES', 'MERCER', 'ALASKAN', 'BALLARD', 'FREMONT', 'RAINIER', 'AIRPORT', 'CAPITOL', 'MADISON', 'HARBOR', 'SKYWAY', 'SOUND', 'PIKE', 'COLUMBIA', 'TERRY', 'UNION', 'DENNY'],
+    // 3 PARADOX CITY - BOSTON
+    ['BOSTON', 'FENWAY', 'BACK BAY', 'HARBOR', 'COMMON', 'BEACON', 'BOYLSTON', 'MASS AVE', 'LONGWOOD', 'CHARLES', 'CAMBRIDGE', 'SEAPORT', 'AIRPORT', 'SOUTH STN', 'NORTH END', 'QUINCY', 'CLOCKWORK', 'MIDTOWN'],
+    // 4 RED MESA - SEDONA
+    ['SEDONA', 'OAK CREEK', 'BELL ROCK', 'RED ROCK', 'AIRPORT', 'SLIDE ROCK', 'VERDE', 'FLAGSTAFF', 'CANYON', 'MESA', 'WASH', 'MINE', 'RIVER', 'COCONINO', 'JEROME', 'TUZIGOOT', 'SUNSET', 'CRATER'],
+    // 5 DUSK HARBOR - SAN FRANCISCO
+    ['MARINA', 'PRESIDIO', 'FISHERMAN', 'MARKET ST', 'VAN NESS', 'GEARY', 'BAY BRIDGE', 'TREASURE', 'QUAY', 'PIER', 'WAREHOUSE', 'BEACON', 'ALCATRAZ', 'SUTRO', 'HAIGHT', 'NOB HILL', 'UNION SQ', 'GOLDEN GATE'],
+    // 6 GOLD RIDGE - GOLD COUNTRY
+    ['AUBURN', 'COLOMA', 'PLACERVILLE', 'SUTTER CRK', 'ANGELS CAMP', 'SONORA', 'JAMESTOWN', 'YOSEMITE', 'GOLD RUN', 'NEVADA CTY', 'GRASS VLY', 'CREST', 'VALLEY', 'PINES', 'LOOKOUT', 'SUMMIT', 'GOLD ROAD', 'RIVER'],
+    // 7 STORM COAST - TAMPA
+    ['TAMPA', 'YBOR CITY', 'BAYSHORE', 'DALE MABRY', 'BUSCH', 'CAUSEWAY', 'WESTSHORE', 'AIRPORT', 'HARBOR', 'PIER', 'BAY', 'CLIFF WAY', 'BEACH', 'BEACON', 'STORM GATE', 'SUNSET', 'PALMETTO', 'HYDE PARK']
+  ];
   function routeCount(def) { return (def.forks || []).reduce((n, a) => n * a, 1); }
   function sectionCount(def) { return (def.forks || []).length + 2; }
   // Skyline view of a section: START -> 0, fork i -> (i+1)%3, FINISH -> (n+1)%3.
@@ -270,19 +299,50 @@
   function laneSpec(def) {
     const total = (def && def.lanes) || LANES;
     const onc = def && def.oncoming ? 2 : 0;
+    const leftHand = !!(def && def.leftHand);
     const scale = total / LANES;
     const half = ROAD_HALF * scale;
     const laneW = (2 * half) / total;
-    const divider = -half + onc * laneW;         // median / double-yellow x in playerX units
-    const fork = onc > 0 ? divider : 0;          // interchange gore centre: where the median ends
-    return { total: total, onc: onc, scale: scale, half: half, laneW: laneW, divider: divider, divFrac: divider / half, fork: fork, forkFrac: fork / half };
+    // Right-hand traffic keeps oncoming lanes on the left (low indexes).
+    // Left-hand bonus stages invert the whole layout: oncoming lanes sit on
+    // the right (high indexes) and the player drives on the left.
+    const divider = leftHand ? half - onc * laneW : -half + onc * laneW;   // median / double-yellow x in playerX units
+    const oncLo = onc ? (leftHand ? total - onc : 0) : -1;
+    const oncHi = onc ? (leftHand ? total - 1 : onc - 1) : -1;
+    const ourLo = onc ? (leftHand ? 0 : onc) : 0;
+    const ourHi = total - 1 - (leftHand ? onc : 0);
+    // Median line / interchange gore centre: the divider on two-way stages
+    // (the oncoming lanes stay oncoming for the whole stage), the centre of
+    // the road on one-way stages.
+    const fork = onc > 0 ? divider : 0;
+    return { total: total, onc: onc, leftHand: leftHand, scale: scale, half: half, laneW: laneW, divider: divider, divFrac: divider / half, fork: fork, forkFrac: fork / half, oncLo: oncLo, oncHi: oncHi, ourLo: ourLo, ourHi: ourHi };
   }
   function laneCenterX(spec, lane) { return -spec.half + spec.laneW * (lane + 0.5); }
   function stageSpec() { return laneSpec(G.stage); }
-  // On two-way stages both oncoming lanes belong to the player once the first
-  // fork is passed (the median barrier ends there and the oncoming traffic stops).
-  function oncomingNow() { return !!(G.stage && G.stage.oncoming && !G.oncomingCut); }
-  function laneStart() { return oncomingNow() ? stageSpec().onc : 0; }
+  // On two-way stages the oncoming lanes carry oncoming traffic for the whole
+  // stage: the median barrier never ends, and every fork splits the player's
+  // own lanes (see forkGeom).
+  function oncomingNow() { return !!(G.stage && G.stage.oncoming); }
+  // Player lane range right now: the home carriageway on two-way stages, the
+  // full road on one-way stages.
+  function laneStart() { return oncomingNow() ? stageSpec().ourLo : 0; }
+  function laneTop() { return oncomingNow() ? stageSpec().ourHi : stageSpec().total - 1; }
+  // Lane roles mirror with the traffic side: kerb lanes are the two outer
+  // lanes of the player's carriageway, inner lanes are the two by the median.
+  function laneKerb(l, spec) { return spec.leftHand ? l <= 1 : l >= spec.total - 2; }
+  function laneInnerLanes(spec) { return spec.leftHand ? [spec.ourHi - 1, spec.ourHi] : [spec.ourLo, spec.ourLo + 1]; }
+  // Lane divider that separates oncoming and player lanes while both run.
+  function divLaneNo(spec) { return spec.onc ? (spec.leftHand ? spec.oncLo : spec.onc) : -1; }
+  // True inside a movable-barrier zone where the barrier has swept aside and
+  // the oncoming lanes belong to the player, so no oncoming car may spawn there.
+  // The cleared window reaches well past the zone end, so oncoming cars leave
+  // the road far ahead of the player instead of vanishing at close range.
+  function zipOpenAt(z) {
+    const zs = G.dyn && G.dyn.mbar;
+    if (!zs || !zs.length) return false;
+    for (const q of zs) if (z > q.za - 5000 && z < q.zd + 16000) return true;
+    return false;
+  }
 
   // ---------------- road geometry ----------------
   const easeIn = p => p * p;
@@ -311,16 +371,19 @@
 
   // Roadside themes for the four stages (0 CORAL BAY 19, 1 SUNSET COAST,
   // 2 SKYWAY 19, 3 PARADOX CITY).
+  // Every stage billboard list is eight boards long and carries several
+  // FREEWAY boards (north, south, east, west, exit, next exit), so roadside
+  // boards change from one to the next along the whole route.
   const THEMES = [
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billTOKYO', 'billINTERSTATE', 'billSERVICE', 'billLIMIT'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryTokyo', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
-    { lamps: ['lampSodium', 'lampWarm'], lampEvery: 34, billEvery: 58, bills: ['billCOAST', 'billROUTE19', 'billSUNSET', 'billSERVICE'], props: ['palm', 'palmWarm', 'treeLight', 'rockSand'], arches: { every: 430, start: 170, keys: ['gantryCoast', 'gantryVsl', 'gantryRoute19', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE'], props: ['pylonSteel', 'treeDark', 'pylonStriped', 'pylonConcrete'], arches: { every: 220, start: 130, keys: ['gantrySkyway', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantrySkywayB', 'gantryTwoWay'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 22, billEvery: 48, bills: ['billPARADOX', 'billTIME', 'billSERVICE', 'billLIMIT'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 220, start: 130, keys: ['gantryParadox', 'gantryVsl', 'gantryParadoxB', 'gantryVsl', 'gantryI19', 'gantryParadox'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 54, bills: ['billTOKYO', 'billINTERSTATE', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyE', 'billFwyExit', 'billFwyNext'], props: ['tree', 'treeDark', 'pylonSteel', 'pylonConcrete'], arches: { every: 240, start: 150, keys: ['gantryTokyo', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantryI19T', 'gantryTwoWay'] } },
+    { lamps: ['lampSodium', 'lampWarm'], lampEvery: 34, billEvery: 58, bills: ['billCOAST', 'billROUTE19', 'billSUNSET', 'billSERVICE', 'billFwyS', 'billFwyE', 'billLIMIT', 'billFwyNext'], props: ['palm', 'palmWarm', 'treeLight', 'rockSand'], arches: { every: 430, start: 170, keys: ['gantryCoast', 'gantryVsl', 'gantryRoute19', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE', 'billFwyS', 'billFwyW', 'billFwyNext', 'billFwyExit'], props: ['pylonSteel', 'treeDark', 'pylonStriped', 'pylonConcrete'], arches: { every: 220, start: 130, keys: ['gantrySkyway', 'gantryVslT', 'gantryTwoWay', 'gantryVslT', 'gantrySkywayB', 'gantryTwoWay'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 22, billEvery: 48, bills: ['billPARADOX', 'billTIME', 'billSERVICE', 'billLIMIT', 'billFwyE', 'billFwyW', 'billFwyExit', 'billFwyS'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 220, start: 130, keys: ['gantryParadox', 'gantryVsl', 'gantryParadoxB', 'gantryVsl', 'gantryI19', 'gantryParadox'] } },
     // Bonus themes (4 RED MESA, 5 DUSK HARBOR, 6 GOLD RIDGE, 7 STORM COAST).
-    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billSERVICE', 'billLIMIT'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 26, billEvery: 58, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 250, start: 140, keys: ['gantryHarbor', 'gantryVsl', 'gantryI19', 'gantryVsl', 'gantryHarborB'] } },
-    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 32, billEvery: 60, bills: ['billROUTE19', 'billCOAST', 'billSUNSET', 'billLIMIT'], props: ['tree', 'treeDark', 'treeLight', 'rockSand'], arches: { every: 420, start: 170, keys: ['gantryRidge', 'gantryVsl', 'gantryRidgeB', 'gantryVsl'] } },
-    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billCOAST', 'billINTERSTATE', 'billSERVICE'], props: ['palm', 'palmWarm', 'pylonSteel', 'rockSand'], arches: { every: 280, start: 150, keys: ['gantryStorm', 'gantryVsl', 'gantryStormB', 'gantryVsl'] } }
+    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 36, billEvery: 64, bills: ['billROUTE19', 'billSUNSET', 'billSERVICE', 'billLIMIT', 'billFwyS', 'billFwyExit', 'billTOKYO', 'billFwyNext'], props: ['rockSand', 'treeLight', 'pylonSteel', 'rockSand'], arches: { every: 360, start: 180, keys: ['gantryMesa', 'gantryVsl', 'gantryMesaB', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 26, billEvery: 58, bills: ['billSKYWAY', 'billINTERSTATE', 'billLIMIT', 'billSERVICE', 'billFwyW', 'billFwyNext', 'billFwyExit', 'billFwyS'], props: ['pylonSteel', 'pylonConcrete', 'treeDark', 'pylonStriped'], arches: { every: 250, start: 140, keys: ['gantryHarbor', 'gantryVsl', 'gantryI19', 'gantryVsl', 'gantryHarborB'] } },
+    { lamps: ['lampWarm', 'lampSodium'], lampEvery: 32, billEvery: 60, bills: ['billROUTE19', 'billCOAST', 'billSUNSET', 'billLIMIT', 'billFwyE', 'billFwyNext', 'billFwyS', 'billSERVICE'], props: ['tree', 'treeDark', 'treeLight', 'rockSand'], arches: { every: 420, start: 170, keys: ['gantryRidge', 'gantryVsl', 'gantryRidgeB', 'gantryVsl'] } },
+    { lamps: ['lampCool', 'lampSodium'], lampEvery: 24, billEvery: 56, bills: ['billSKYWAY', 'billCOAST', 'billINTERSTATE', 'billSERVICE', 'billFwyS', 'billFwyW', 'billFwyExit', 'billFwyNext'], props: ['palm', 'palmWarm', 'pylonSteel', 'rockSand'], arches: { every: 280, start: 150, keys: ['gantryStorm', 'gantryVsl', 'gantryStormB', 'gantryVsl'] } }
   ];
 
   const PROP_INFO = {
@@ -338,22 +401,83 @@
   // the end of the section.
   // The chosen fork side bakes a bend into the FZ piece, so stageCurve stays a
   // simple seg.curve read and no global bend arrays are needed.
-  const FORK_APPROACH = 30, FORK_ZONE_LEN = 86;        // segments
+  // The fork guide begins FORK_APPROACH segments before the gore: an advance
+  // gantry at the fork prompt (the start of the FZ piece) names each corridor
+  // with its LEFT / RIGHT / AHEAD direction, a second gantry stands 34
+  // segments before the gore, and two pairs of shoulder arrow boards lead up
+  // to the split. The zone itself is longer too, so the split is read easily
+  // before the player enters it.
+  const FORK_APPROACH = 110, FORK_ZONE_LEN = 140;      // segments
   const SKY_FADE = 1.2;                                 // seconds to cross-fade to a new section skyline
+  const SKY_PAN_FORK = 215;                             // skyline pan in px through a fork exit bend and back at the merge
   const SHORT_MID = 1600;                               // normal middle skipped by a secret road
   // Length credit of the old shortcut pieces. A taken branch piece is pre +
   // secret bridge/tunnel + postLen long, so taken routes keep their total length.
   const SECRET_LEN = { sky: 160, alley: 182 };
   const FINISH_LEN = 1500;
   const CONV_LEN = 96;
-  const FORK_GATE_LOCAL = 16;                           // checkpoint arch inside the fork piece
+  const FORK_GATE_AFTER = 16;                           // checkpoint arch sits this many segments after the gore
+  const TIME_CARD_LEAD = 18;                            // segments from the pass card to the toll lane opening
+  const TIME_CARD_GAP = 66;                             // segments between the pass card and the toll gantry
+  const TIME_GATE_BONUS = 2;                            // seconds added by a completed time jump
+  const TIME_TOLL_TAIL = 92;                            // segments from the gantry to the end of the toll lane
+  const XLANE = 0.55;                                   // width of one extra lane in playerX units
+  const MILE_SEGS = 52;                                 // segments between roadside mile marks
+  // Fictional slip roads (exit and entrance ramps). A ramp is RAMP_SPAN
+  // segments long and has four parts, read from its own start:
+  //   taper - the lane grows from zero width (exit) or shrinks to zero so it
+  //           blends into the highway (on-ramp): the exit / merge taper
+  //   lane  - the grace lane: a full-width lane running beside the highway
+  //           along the shoulder line
+  //   bend  - the lane bends away from the highway out to RAMP_OUT road halves
+  //   tail  - bends out of view so the ramp never ends in a visible stub
+  // An exit runs taper, lane, bend, tail in the direction of travel. An
+  // on-ramp mirrors that: the ramp comes in from the side, bends to the
+  // shoulder, runs the grace lane and tapers into the highway.
+  // rampEdgeAt is the ramp's inner-edge offset from the road centre (road
+  // halves); rampTaperAt its width fraction (0..1); rampGoreAt the painted
+  // gore width beside it (road halves). `j` is the segment offset in the
+  // direction of travel, 0 = near end. Per-ramp `t` (taper), `l` (grace lane),
+  // `tail` (tail length), `tr` (tail reach), `out`, `gl` (gore length) and
+  // `w` (width) override the defaults; fork ramps pass smaller values so a
+  // slip road stays inside the frame on the widest roads.
+  const RAMP_TAPER = 10, RAMP_LANE = 14, RAMP_BEND = 22, RAMP_TAIL = 10;
+  const RAMP_SPAN = RAMP_TAPER + RAMP_LANE + RAMP_BEND + RAMP_TAIL;
+  const RAMP_OUT = 2.35, RAMP_TAIL_REACH = 7.5, RAMP_GRADE = 1.55, RAMP_GORE_LEN = 14;
+  function rampLocal(j, q) {
+    const S = q.span || RAMP_SPAN;
+    return clamp(q.exit === false ? S - j : j, 0, S);
+  }
+  function rampEdgeAt(j, q) {
+    const S = q.span || RAMP_SPAN, T = q.t != null ? q.t : RAMP_TAPER, L = q.l != null ? q.l : RAMP_LANE;
+    const tl = q.tail != null ? q.tail : RAMP_TAIL, o = q.out || RAMP_OUT, tr = q.tr != null ? q.tr : RAMP_TAIL_REACH;
+    const x = rampLocal(j, q), b0 = T + L, bl = Math.max(1, S - tl - b0);
+    if (x <= b0) return 1;
+    if (x <= b0 + bl) return 1 + (o - 1) * Math.pow((x - b0) / bl, RAMP_GRADE);
+    const b = (x - b0 - bl) / Math.max(1, tl);
+    return o + tr * b * b;
+  }
+  function rampTaperAt(j, q) {
+    const S = q.span || RAMP_SPAN, T = Math.max(1, q.t != null ? q.t : RAMP_TAPER);
+    const a = clamp(q.exit === false ? (S - j) / T : j / T, 0, 1);
+    return a * a * (3 - 2 * a);
+  }
+  function rampGoreAt(j, q) {
+    const S = q.span || RAMP_SPAN, T = q.t != null ? q.t : RAMP_TAPER, L = q.l != null ? q.l : RAMP_LANE;
+    const x = rampLocal(j, q), b0 = T + L, gl = q.gl != null ? q.gl : RAMP_GORE_LEN;
+    if (x <= b0 || x >= b0 + gl) return 0;
+    return (rampEdgeAt(j, q) - 1) * Math.min(1, (x - b0) / (gl * 0.4));
+  }
+  const XING_SEGS = 6, XING_PERIOD = 6.6, XING_RED = 4.8, XING_AMBER = 0.6;
   const rcache = { stage: -1, map: new Map() };
 
   function stageTheme(def) { return THEMES[def.theme != null ? def.theme : 0]; }
   function forkArity(def, fi) { return def.forks[fi]; }
-  // Fork corridor geometry in playerX units. 2-way gores sit at the median end
-  // on two-way stages or at the centre on one-way stages; 3-way gores exist
-  // only on one-way 4-lane stages and split the lanes into 1 / 2 / 1.
+  // Fork corridor geometry in playerX units. One-way stages: 2-way gores sit
+  // at the centre of the road, 3-way gores split the 4 lanes into 1 / 2 / 1.
+  // Two-way stages: the oncoming lanes stay oncoming, so every gore sits on a
+  // lane line inside the player's own carriageway: a 3-way fork splits the
+  // player's three lanes into 1 / 1 / 1, a 2-way fork into 1 / 2.
   function choiceOfX(bounds, x) {
     let c = 0;
     for (const b of bounds) if (x > b) c++;
@@ -362,12 +486,17 @@
   function forkGeom(def, fi) {
     const spec = laneSpec(def);
     const arity = forkArity(def, fi);
-    const bounds = arity === 2 ? [spec.fork] : [-spec.half * 0.5, spec.half * 0.5];
+    const lo = spec.ourLo;
+    const bounds = spec.onc
+      ? (arity === 3
+        ? [laneCenterX(spec, lo) + spec.laneW * 0.5, laneCenterX(spec, lo + 1) + spec.laneW * 0.5]
+        : [laneCenterX(spec, lo) + spec.laneW * 0.5])
+      : (arity === 2 ? [0] : [-spec.half * 0.5, spec.half * 0.5]);
     const corridors = [];
-    for (let c = 0; c < arity; c++) {
-      const lanes = [];
-      for (let l = 0; l < spec.total; l++) if (choiceOfX(bounds, laneCenterX(spec, l)) === c) lanes.push(l);
-      corridors.push(lanes);
+    for (let c = 0; c < arity; c++) corridors.push([]);
+    for (let l = 0; l < spec.total; l++) {
+      if (spec.onc && (l < spec.ourLo || l > spec.ourHi)) continue;
+      corridors[choiceOfX(bounds, laneCenterX(spec, l))].push(l);
     }
     return { arity: arity, bounds: bounds, fracs: bounds.map(b => b / spec.half), corridors: corridors };
   }
@@ -384,6 +513,68 @@
     return { aLen: aLen, bLen: bLen };
   }
 
+  // Two-way stages fork the whole highway as a Y. Both branches are real
+  // two-way roads that start at the same point at the gore nose and curve away
+  // from each other: the road the player drives is one branch, and every other
+  // branch is stamped on the segments as a ghost branch road beside it. The
+  // branches use the same curvature (FORK_TWO_PEAK), so at the nose the set of
+  // roads is symmetric. When the player latches the other side, the geometry of
+  // that side replaces the default side and the roads on screen are the same
+  // two branches, now with the camera on the newly chosen one.
+  const FORK_TWO_PEAK = 8.0, FORK_THREE_PEAK = 3.7, FORK_GHOST_LEN = 280;
+  function twoWayForkBend(u) {
+    const t = clamp(u, 0, 1);
+    if (t < 0.25) return easeIn(t / 0.25);
+    if (t < 0.55) return 1;
+    return 1 - easeInOut(clamp((t - 0.55) / 0.45, 0, 1));
+  }
+  function threeWayForkBend(u) {
+    const t = clamp(u, 0, 1);
+    if (t < 0.34) return easeIn(t / 0.34);
+    if (t < 0.60) return 1;
+    return 1 - easeInOut(clamp((t - 0.60) / 0.40, 0, 1));
+  }
+  function forkBendAt(k) { return twoWayForkBend(k / Math.max(1, FORK_ZONE_LEN - 8)); }
+  // Curvature of a ghost leg (two-way stages only) at k segments after the gore
+  // nose. Every two-way fork, 2-way or 3-way, bends its driven branches and its
+  // ghost legs with this same Y bend, so every leg is fixed in world space and
+  // latches from any side keep the same set of roads.
+  function forkBranchCurve(dir, k) {
+    if (k < 0 || k >= FORK_ZONE_LEN) return 0;
+    return dir * FORK_TWO_PEAK * forkBendAt(k);
+  }
+  // planRoute stamps every segment a ghost branch passes with its offset from
+  // the main road centre (curve-x units, + right) at both segment ends. Inside
+  // the fork zone the ghost follows its own branch curve (dir * PEAK * m); after
+  // the zone it runs straight on that tangent while the main road carries on
+  // with its chosen branch piece. Ghost roads are drawn under the main road, so
+  // the shared throat shows one clean carriageway and the legs peel out of it.
+  function stampForkBranches(out, goreAbs, fz, side) {
+    const arity = fz.geom.arity, mainDir = forkSideDir(arity, side);
+    const tw = [];
+    for (let c = 0; c < arity; c++) if (c !== side) tw.push({ dir: forkSideDir(arity, c) });
+    tw.sort((a, b) => Math.abs(b.dir - mainDir) - Math.abs(a.dir - mainDir));
+    for (const g of tw) {
+      const arr = new Float64Array(FORK_GHOST_LEN + 1);
+      let r = 0, dr = 0;
+      for (let k = 0; k < FORK_GHOST_LEN; k++) {
+        arr[k] = r;
+        const abs = goreAbs + k;
+        const mc = abs < out.length ? out[abs].curve : 0;
+        const gc = forkBranchCurve(g.dir, k);
+        r += dr;
+        dr += gc - mc;
+      }
+      arr[FORK_GHOST_LEN] = r;
+      g.arr = arr;
+    }
+    for (let k = 0; k < FORK_GHOST_LEN; k++) {
+      const abs = goreAbs + k;
+      if (abs >= out.length) break;
+      out[abs].ghosts = tw.map(g => ({ r1: g.arr[k], r2: g.arr[k + 1], on: true, dir: g.dir }));
+    }
+  }
+
   function segBuilder() {
     const segs = [];
     function lastY() { return segs.length === 0 ? 0 : segs[segs.length - 1].p2.world.y; }
@@ -395,7 +586,8 @@
         p2: { world: { x: 0, y: y, z: (n + 1) * SEG_LEN }, camera: {}, screen: {} },
         sprites: [], ramp: false, rampId: -1, finish: false, clip: VIEW_H,
         median: 0, mstart: 0, inter: 0, interStyle: '', gore1: 0, gore2: 0, gorePaint: 0, split: 0, split2: 0, merge: 0, mergeSide: 1,
-        gorX: 0, g2x: 0, g2a: 0, g2b: 0, sramp: null, rampX0: 0, rampX1: 0, sky: false, tunnel: false, bridge: false, conv: 0, view: 0
+        gorX: 0, g2x: 0, g2a: 0, g2b: 0, sramp: null, rampX0: 0, rampX1: 0, sky: false, tunnel: false, bridge: false, conv: 0, view: 0,
+        xl: 0, xr: 0, xnL: 0, xnR: 0, tolm: 0, tolA: '', tolB: '', xg: 0, srS: 0, srE1: 0, srE2: 0, srW1: 0, srW2: 0, srG1: 0, srG2: 0, sr2S: 0, sr2E1: 0, sr2E2: 0, sr2W1: 0, sr2W2: 0, sr2G1: 0, sr2G2: 0
       });
     }
     function addRoad(enter, hold, leave, curve, height) {
@@ -450,16 +642,13 @@
     segs[j].sprites.push({ key: key, offset: offset, worldW: worldW * ROAD_KEEP, collide: !!collide, hitW: hitW || 0.1 });
   }
 
-  // Sign bridges that show a sign back on two-way stages (CORAL BAY 19,
-  // SKYWAY 19) and their full-width twins for the rest of the stage.
-  const WIDE_ARCH = {
-    gantryTokyo: 'gantryTokyoW', gantryI19T: 'gantryI19', gantryTwoWay: 'gantryI19',
-    gantrySkyway: 'gantrySkywayW', gantrySkywayB: 'gantrySkywayBW', gantryVslT: 'gantryVsl'
-  };
   // Roadside decoration for one piece: props, lamps, billboards, corner arrows
   // and sign bridges, using the stage theme. endPad keeps the final segments
-  // clear. opts.twoWay marks the start piece of a two-way stage, where the
-  // oncoming lanes still run and every bridge shows a sign back on that side.
+  // clear. opts.twoWay marks a piece of a two-way stage, where the oncoming
+  // lanes still run: every bridge shows a sign back on that side and the
+  // median barrier carries its own lamp posts and warning signs. opts.zip
+  // leaves the median furniture off the coast, where the zipper barrier has
+  // its own lamps.
   function decorate(segs, from, to, theme, seed, opts) {
     opts = opts || {};
     const r = rng(seed);
@@ -503,13 +692,27 @@
         const key = keys[k % keys.length];
         // after the oncoming lanes end every bridge is a normal front sign on
         // all lanes, so the wide twin replaces the two-way sprite
-        pushTo(segs, i, (!opts.twoWay && WIDE_ARCH[key]) ? WIDE_ARCH[key] : key, 0, 2.84, false, 0.12);
+        // 3.24 * ROAD_KEEP half-roads: the gantry sprite road spans px 16..134
+        // of 150, so the posts stand on the verge just off the edge lines.
+        pushTo(segs, i, key, 0, 3.24, false, 0.12);
+      }
+    }
+    // Median furniture on two-way stages: lamp posts and warning / route signs
+    // ride the median barrier along the whole route.
+    if (opts.twoWay && !opts.zip) {
+      const moff = opts.medOff || 0, signKeys = ['medSignTwo', 'medSignKeep', 'medSignRoute'];
+      const m0 = Math.max(from + 14, opts.furnFrom || 0);
+      let nextPole = m0 + 26, nextSign = m0 + 10, signIdx = 0;
+      for (let i = m0; i < end; i++) {
+        if (i >= nextPole) { pushTo(segs, i, 'medPole', moff, 0.40, false, 0.1); nextPole = i + 26; }
+        else if (i >= nextSign) { pushTo(segs, i, signKeys[signIdx % signKeys.length], moff, 0.30, false, 0.1); signIdx++; nextSign = i + 38; }
       }
     }
   }
 
-  // A: common stage start. On two-way stages the median barrier runs from the
-  // merge zone to a little before the first fork prompt.
+  // A: common stage start. Two-way stages keep the median barrier and the
+  // oncoming lanes for the whole stage; planRoute stamps the median values on
+  // every route segment.
   function buildStartPiece(stageIdx) {
     const def = STAGE_DEFS[stageIdx], theme = stageTheme(def), spec = laneSpec(def);
     const aLen = branchLen(def).aLen;
@@ -523,29 +726,7 @@
     const mergeLen = 46, mergeSide = (def.startX || 0) < 0 ? -1 : 1;
     const mergeAt = j => j >= mergeLen ? 0 : (j < 12 ? 1 : (mergeLen - j) / (mergeLen - 12));
     for (let j = 0; j < mergeLen && j < segs.length; j++) { segs[j].merge = mergeAt(j); segs[j].merge2 = mergeAt(j + 1); segs[j].mergeSide = mergeSide; }
-    if (def.oncoming) {
-      const rMed = rng(733 + stageIdx * 131);
-      let j = mergeLen, style = 1;
-      const medEnd = segs.length - 120;
-      while (j < medEnd) {
-        const runEnd = Math.min(medEnd, j + 30 + Math.floor(rMed() * 16));
-        for (let k = j; k < runEnd; k++) {
-          segs[k].median = style;
-          if (segs[k - 1].median !== style) segs[k].mstart = 1;
-        }
-        style = style === 1 ? 2 : 1;
-        j = runEnd;
-      }
-      let nextPole = mergeLen + 5, nextSign = mergeLen + 17, signIdx = 0;
-      const signKeys = ['medSignTwo', 'medSignKeep', 'medSignRoute'];
-      const medOff = spec.forkFrac;
-      for (let k = mergeLen; k < medEnd; k++) {
-        if (!segs[k].median) continue;
-        if (k >= nextPole) { pushTo(segs, k, 'medPole', medOff, 0.40, false, 0.1); nextPole = k + 26; }
-        else if (k >= nextSign) { pushTo(segs, k, signKeys[signIdx % signKeys.length], medOff, 0.30, false, 0.1); signIdx++; nextSign = k + 38; }
-      }
-    }
-    decorate(segs, 0, segs.length, theme, 101 + stageIdx * 977, { endPad: 14, twoWay: !!def.oncoming, coastSide: def.coast ? def.coast.side : 0 });
+    decorate(segs, 0, segs.length, theme, 101 + stageIdx * 977, { endPad: 14, twoWay: !!def.oncoming, zip: !!def.zipBarrier, medOff: spec.forkFrac, furnFrom: 64, coastSide: def.coast ? def.coast.side : 0 });
     pushTo(segs, 60, 'billMERGE', coastLandSide(def, mergeSide) * 1.7, 1.06, true, 0.28);
     // Deck lamps and a pair of suspension pylons on the bridge.
     for (let k = br0 + 8, n = 0; k < br1 - 6; k += 10, n++) {
@@ -555,65 +736,134 @@
       pushTo(segs, k, 'bridgeTower', -1.62, 0.9, false, 0.1);
       pushTo(segs, k, 'bridgeTower', 1.62, 0.9, false, 0.1);
     }
+    // Bridge gateway over the approach and an advance billboard before it, so
+    // the river crossing reads as a bridge before the deck starts.
+    if (br1 > br0 + 8) {
+      pushTo(segs, br0 - 2, 'bridgePortal', 0, 3.9, false, 0.12);
+      pushTo(segs, Math.max(8, br0 - 26), 'billBRIDGE', coastLandSide(def, -1) * 1.66, 1.06, false, 0.28);
+      // Striped abutment blocks with amber beacons at both ends of the deck.
+      for (const s of [-1, 1]) {
+        pushTo(segs, Math.max(3, br0 - 1), 'bridgeAbutment', s * 1.10, 0.24, false, 0.1);
+        pushTo(segs, br1, 'bridgeAbutment', s * 1.10, 0.24, false, 0.1);
+      }
+    }
     return segs;
   }
 
   // FZ: fork zone piece for one exit side. The gore nose sits FORK_APPROACH
   // segments in; the exit bend starts just after the nose and fades out before
-  // the piece ends, so the next branch piece starts straight.
+  // the piece ends, so the next branch piece starts straight. One-way stages
+  // split the road into lane corridors with painted gores and planted noses;
+  // two-way stages fork the whole highway as a Y (see stampForkBranches): every
+  // branch is a full two-way road that peels away from the nose, and the driven
+  // road bends into the chosen branch.
   function buildForkPiece(stageIdx, fi, side) {
     const def = STAGE_DEFS[stageIdx], spec = laneSpec(def);
+    const twoWay = spec.onc > 0;
     const arity = forkArity(def, fi), fg = forkGeom(def, fi);
     const style = fi % 2 === 0 ? 'clover' : 'ddi';
     const key = 'fork_' + stageIdx + '_' + fi;
     const names = def.forkNames[fi];
-    Art.forkGantry(key, names, style);
+    // Fork gantry panels, one per corridor over the lanes that corridor serves.
+    // The sprite is 220 px wide and spans 3.24 * ROAD_KEEP half-roads, so the
+    // road spans px 24..196 and px = 110 + x * 220 / (3.24 * ROAD_KEEP * spec.half).
+    const gScale = 220 / (3.24 * ROAD_KEEP * spec.half);
+    const panels = fg.corridors.map((lanes, ci) => {
+      const xa = laneCenterX(spec, lanes[0]) - spec.laneW * 0.5, xb = laneCenterX(spec, lanes[lanes.length - 1]) + spec.laneW * 0.5;
+      const pa = 110 + xa * gScale, pb = 110 + xb * gScale;
+      const w = Math.max(34, Math.round(pb - pa) - 4);
+      const a = clamp(Math.round((pa + pb) / 2 - w / 2), 2, 218 - w);
+      const sd = forkSideDir(arity, ci);
+      return { x0: a, x1: a + w, dir: sd < 0 ? 'left' : sd > 0 ? 'right' : 'ahead', name: names[ci] };
+    });
+    Art.forkGantry(key, names, style, panels);
+    Art.forkAdvanceGantry(key + '_adv', names, style, panels);
+    // Route pick posts in the guide-sign style: a green board with a bent
+    // left / right arrow and the route name, fitted to the player's carriageway.
+    Art.forkPostSign(key + '_postL', -1, names[0]);
+    Art.forkPostSign(key + '_postR', 1, names[names.length - 1]);
     const b = segBuilder();
     const total = FORK_APPROACH + FORK_ZONE_LEN;
     for (let k = 0; k < total; k++) b.addSegment(0, 0);
     const segs = b.segs;
     const z0 = FORK_APPROACH;
     const sideDir = forkSideDir(arity, side);
-    const peak = 3.0;
-    for (let k = z0 - 14; k < z0; k++) {
-      segs[k].gorePaint = clamp((k - (z0 - 14)) / 14, 0.2, 1);
+    // Two-way Y: the planted median ends a little before the gore nose, with
+    // its striped end block, so it is gone before the split and never jumps
+    // sides when the car latches a branch.
+    if (twoWay) for (let k = Math.max(0, z0 - 22); k < z0; k++) segs[k].medEnd = 1;
+    for (let k = z0 - 22; k < z0 && !twoWay; k++) {
+      segs[k].gorePaint = clamp((k - (z0 - 22)) / 22, 0.16, 1);
       segs[k].gorX = fg.fracs[0];
       if (arity === 3) segs[k].g2x = fg.fracs[1];
     }
+
     const gAt = k => {
       const t = clamp((k - z0) / (FORK_ZONE_LEN - 24), 0, 1);
       return (0.014 + (arity === 3 ? 0.125 : 0.165) * t) / (spec.scale > 1 ? spec.scale : 1);
     };
     for (let k = z0; k < total; k++) {
       const seg = segs[k];
+      if (twoWay) {
+        // Y interchange bend: each branch turns from the gore nose itself and
+        // straightens out before the branch piece starts straight. Both sides
+        // share the same bend, so the two branches mirror each other.
+        seg.forkSplit = 1;
+        seg.curve = sideDir * FORK_TWO_PEAK * forkBendAt(k - z0);
+        continue;
+      }
       seg.interStyle = style;
       seg.inter = clamp((k - z0) / (FORK_ZONE_LEN - 24), 0, 1);
       seg.gorX = fg.fracs[0];
       seg.gore1 = gAt(k); seg.gore2 = gAt(k + 1);
       if (arity === 3) { seg.g2x = fg.fracs[1]; seg.g2a = gAt(k); seg.g2b = gAt(k + 1); }
-      const u = (k - z0 - 4) / Math.max(1, total - z0 - 8);
-      let m = 0;
-      if (u > 0) {
-        if (u < 0.36) m = easeIn(u / 0.36);
-        else if (u < 0.56) m = 1;
-        else m = 1 - easeInOut(clamp((u - 0.56) / 0.44, 0, 1));
-      }
-      seg.curve = sideDir * peak * m;
+      seg.curve = sideDir * FORK_THREE_PEAK * threeWayForkBend((k - z0 - 4) / Math.max(1, total - z0 - 8));
     }
-    pushTo(segs, 0, key, 0, 2.95, false, 0.12);                       // sign gantry
-    pushTo(segs, FORK_GATE_LOCAL, 'archCheckpoint', 0, 2.84, false, 0.12);
-    const gL = fg.fracs[0], gR = arity === 3 ? fg.fracs[1] : fg.fracs[0];
-    pushTo(segs, z0 - 5, 'goreSignL', gL - (arity === 3 ? 0.075 : 0.14), 0.24, false, 0.1);
-    pushTo(segs, z0 - 5, 'goreSignR', gR + (arity === 3 ? 0.075 : 0.14), 0.24, false, 0.1);
-    // Three interchange ramps beside the exit bend, alternating sides.
-    const s1 = (fi + side) % 2 === 0 ? 1 : -1;
-    const rampKey = style === 'clover' ? 'loopRamp' : 'ddiRamp';
-    const rampOff = style === 'clover' ? 1.68 : 1.66, rampAt = style === 'clover' ? 22 : 20;
-    for (let k = 0; k < 3; k++) {
-      const sd = coastLandSide(def, k % 2 === 0 ? s1 : -s1);
-      pushTo(segs, z0 + rampAt + k * 22, rampKey + (sd > 0 ? 'R' : 'L'), sd * rampOff, 1.5, true, 0.3);
+    pushTo(segs, 0, key + '_adv', 0, 3.24, false, 0.12);              // FORK AHEAD guide gantry at the prompt
+    pushTo(segs, z0 - 34, key, 0, 3.24, false, 0.12);                 // main fork gantry before the gore
+    pushTo(segs, z0 + FORK_GATE_AFTER, 'archCheckpoint', 0, 3.24, false, 0.12);  // checkpoint arch just after the gore
+    // Route pick posts well before the gore, fitted to the fork: on the outer
+    // shoulders where the player's carriageway meets the road edge, and on the
+    // median barrier where it meets the divider. Then yellow keep-left /
+    // keep-right arrow boards nearer the split; one-way splits also get nose
+    // boards at the corridor boundary.
+    const postW = 0.50, postHalf = postW * ROAD_KEEP / 2;
+    const eL = (laneCenterX(spec, spec.ourLo) - spec.laneW / 2) / spec.half;
+    const eR = (laneCenterX(spec, spec.ourHi) + spec.laneW / 2) / spec.half;
+    // A post on the coast side stands on the rumble strip at the road edge:
+    // its pole and foot stay off the sand shelf (and the water), and the wide
+    // route board still hangs over the edge. Other shoulders keep the post
+    // clear of the road edge.
+    const coastSide = def.coast && def.coast.side;
+    const offL = eL <= -0.999 ? (coastSide === -1 ? eL - 0.07 : eL - 0.06 - postHalf) : spec.divFrac;
+    const offR = eR >= 0.999 ? (coastSide === 1 ? eR + 0.07 : eR + 0.06 + postHalf) : spec.divFrac;
+    pushTo(segs, z0 - 46, key + '_postL', offL, postW, false, 0.14);
+    pushTo(segs, z0 - 46, key + '_postR', offR, postW, false, 0.14);
+    if (!twoWay) {
+      const gL = fg.fracs[0], gR = arity === 3 ? fg.fracs[1] : fg.fracs[0];
+      pushTo(segs, z0 - 10, 'goreSignL', gL - (arity === 3 ? 0.075 : 0.14), 0.24, false, 0.1);
+      pushTo(segs, z0 - 10, 'goreSignR', gR + (arity === 3 ? 0.075 : 0.14), 0.24, false, 0.1);
+    } else {
+      pushTo(segs, z0 - 12, 'goreSignL', -1.30, 0.24, false, 0.1);
+      pushTo(segs, z0 - 12, 'goreSignR', 1.30, 0.24, false, 0.1);
     }
-    return { segs: segs, nose: z0, geom: fg };
+    // Interchange slip roads peel off the approach just past the fork gantry:
+    // one on each open side, two segments in, so both sit in full view ahead
+    // of the gore on every road width. On two-way stages both slip roads stay
+    // on the player's shoulder, so they never join the oncoming lanes. Where
+    // the coast blocks one side, both sit on the land side: the second one
+    // starts 28 segments after the gore. They use the standard ramp profile
+    // (taper, grace lane, bend, tail); the narrower half-road width (w 0.5)
+    // keeps two lanes inside the frame on the widest five-lane roads.
+    const forkRamps = [];
+    if (!twoWay) {
+      const s1 = (fi + side) % 2 === 0 ? 1 : -1;
+      const sideA = coastLandSide(def, s1), sideB = coastLandSide(def, -s1);
+      forkRamps.push({ at: 2, side: sideA, w: 0.5 });
+      if (sideB !== sideA) forkRamps.push({ at: 2, side: sideB, w: 0.5 });
+      else forkRamps.push({ at: z0 + 28, side: sideA, w: 0.5 });
+    }
+    return { segs: segs, nose: z0, geom: fg, ramps: forkRamps };
   }
 
   // A secret road fills the rest of its branch section when taken: the car eases
@@ -622,16 +872,21 @@
   // section. len is the piece length; the last two segments are back at ground.
   function buildSecretPiece(stageIdx, secIdx, kind, len) {
     const def = STAGE_DEFS[stageIdx], theme = stageTheme(def);
+    const land = coastLandSide(def, 1);
     const b = segBuilder();
     const segs = b.segs;
     // run: n segments that ease a curve and a height change in and out
     const run = (n, curve, h) => { const e = Math.min(20, Math.floor(n / 2)); b.addRoad(e, n - 2 * e, e, curve || 0, h || 0); };
-    const sw = Math.min(124, Math.max(24, Math.floor((len - 60) / 4)));
+    const flat = n => { for (let i = 0; i < Math.max(0, n); i++) b.addSegment(0, 0); };
     if (kind === 'sky') {
-      // Road bridge: gentle climb onto the deck, sweeps across the bay, then a
-      // short descent at the very end of the section.
-      const up = 28, down = 28, deck = len - 58;
+      // Road bridge: an open ground approach with the gateway and billboard in
+      // view, a gentle climb onto the deck, sweeps across the bay, then a
+      // short descent and ground run-out at the end of the section.
+      const app = 26, out = 12, up = 28, down = 28;
+      const deck = Math.max(40, len - app - out - up - down - 2);
+      flat(app);
       run(up, 0, 9);
+      const sw = Math.min(124, Math.max(24, Math.floor((deck - 16) / 4)));
       if (deck >= sw * 2 + 16) {
         const sA = Math.floor((deck - sw * 2) * 0.45);
         run(sA, 0, 0);
@@ -640,30 +895,54 @@
         run(sw, -1.25, 0);
       } else run(deck, 0, 0);
       run(down, 0, -9);
-      b.addSegment(0, 0); b.addSegment(0, 0);
+      flat(out + 2);
       const n = segs.length;
-      for (let k = 0; k < n - 2; k++) segs[k].sky = true;
-      // lamps down both parapets, and a suspension tower pair every 58 segments
-      for (let k = 6; k < n - 8; k += 12) {
-        pushTo(segs, k, theme.lamps[k % theme.lamps.length], -1.06, 0.23, false, 0.07);
-        pushTo(segs, k + 6, theme.lamps[(k + 1) % theme.lamps.length], 1.06, 0.23, false, 0.07);
+      for (let k = app; k < n - out - 2; k++) segs[k].sky = true;
+      // Gateway at the head of the climb, billboard on the land side of the
+      // approach, and lamps leading up to the portal. Striped abutment blocks
+      // with amber beacons mark both ends of the deck.
+      pushTo(segs, app - 2, 'bridgePortal', 0, 3.9, false, 0.12);
+      pushTo(segs, Math.max(4, app - 16), 'billBRIDGE', land * 1.66, 1.06, false, 0.28);
+      for (const s of [-1, 1]) {
+        pushTo(segs, app - 1, 'bridgeAbutment', s * 1.10, 0.24, false, 0.1);
+        pushTo(segs, n - out - 2, 'bridgeAbutment', s * 1.10, 0.24, false, 0.1);
       }
-      for (let k = 30; k < n - 40; k += 58) {
+      for (let k = 4, q = 0; k < app - 4; k += 8, q++) {
+        pushTo(segs, k, theme.lamps[q % theme.lamps.length], (q % 2 ? -1 : 1) * 1.24, 0.23, false, 0.07);
+      }
+      // lamps down both parapets, and suspension tower pairs along the deck
+      for (let k = app + 6, q = 0; k < n - out - 8; k += 12, q++) {
+        pushTo(segs, k, theme.lamps[q % theme.lamps.length], (q % 2 ? -1 : 1) * 1.06, 0.23, false, 0.07);
+      }
+      for (let k = app + 2; k < n - out - 12; k += 46) {
         pushTo(segs, k, 'bridgeTower', -1.62, 0.9, false, 0.1);
         pushTo(segs, k, 'bridgeTower', 1.62, 0.9, false, 0.1);
       }
     } else {
-      // Tunnel: the road runs under a concrete tube, bends gently inside and
-      // comes back to the open road only at the end of the section.
-      if (len >= sw * 2 + 12) {
-        run(len - sw * 2, 0, 0);
+      // Tunnel: an open approach with the TUNNEL billboard and portal ahead,
+      // then the tube (gentle bends inside), then an exit portal and an open
+      // run-out at the end of the section.
+      const app = 36, out = 14;
+      const inner = Math.max(80, len - app - out);
+      flat(app);
+      const sw = Math.min(124, Math.max(24, Math.floor((inner - 60) / 4)));
+      if (inner >= sw * 2 + 12) {
+        run(inner - sw * 2, 0, 0);
         run(sw, 1.05, 0);
         run(sw, -1.05, 0);
-      } else run(len, 0, 0);
+      } else run(inner, 0, 0);
+      flat(out);
       const n = segs.length;
-      for (let k = 4; k < n - 5; k++) segs[k].tunnel = true;
-      pushTo(segs, 4, 'archTunnel', 0, 2.84, false, 0.12);
-      pushTo(segs, n - 6, 'archTunnel', 0, 2.84, false, 0.12);
+      for (let k = app; k < n - out; k++) segs[k].tunnel = true;
+      pushTo(segs, app - 1, 'tunnelPortal', 0, 3.95, false, 0.12);
+      pushTo(segs, n - out, 'tunnelPortalExit', 0, 3.95, false, 0.12);
+      pushTo(segs, Math.max(4, app - 22), 'billTUNNEL', land * 1.66, 1.06, false, 0.28);
+      // Clearance sign bridge before the portal (the exit portal carries the
+      // EXIT sign), and lamps on both sides of the approach.
+      pushTo(segs, Math.max(2, app - 11), 'tunnelGantry', 0, 3.24, false, 0.12);
+      for (let k = 4, q = 0; k < app - 4; k += 8, q++) {
+        pushTo(segs, k, theme.lamps[q % theme.lamps.length], (q % 2 ? -1 : 1) * 1.24, 0.23, false, 0.07);
+      }
     }
     return segs;
   }
@@ -682,7 +961,12 @@
     const nRec = def.recipes.length;
     fillRoad(b, def.recipes[(1 + secIdx * 2 + variant) % nRec], preLen, variant * 2 + secIdx);
     const RAMP = 6;
-    const rampLanes = kind === 'sky' ? [0, 1] : [spec.total - 2, spec.total - 1];
+    // On two-way stages the secret ramp stays on the player's carriageway: the
+    // two lanes against the median for the sky bridge, the two outer lanes for
+    // the tunnel. One-way stages keep the left pair / right pair.
+    const rampLanes = spec.onc
+      ? (kind === 'sky' ? [spec.ourLo, spec.ourLo + 1] : [spec.ourHi - 1, spec.ourHi])
+      : (kind === 'sky' ? [0, 1] : [spec.total - 2, spec.total - 1]);
     const rx0 = laneCenterX(spec, rampLanes[0]) - spec.laneW * 0.5;
     const rx1 = laneCenterX(spec, rampLanes[1]) + spec.laneW * 0.5;
     for (let j = preLen - RAMP; j < preLen; j++) {
@@ -692,7 +976,7 @@
     const rampSide = (rx0 + rx1) / 2 < 0 ? -1 : 1;
     pushTo(segs, preLen - 34, kind === 'sky' ? 'billBRIDGE' : 'billTUNNEL', coastLandSide(def, rampSide) * 1.66, 1.06, true, 0.28);
     const midCp = Math.round(preLen * 0.62);
-    pushTo(segs, midCp, 'archCheckpoint', 0, 2.84, false, 0.12);
+    pushTo(segs, midCp, 'archCheckpoint', 0, 3.24, false, 0.12);
     const midStart = segs.length;      // the middle begins here: normal road or secret road
     if (taken) {
       const secret = buildSecretPiece(stageIdx, secIdx, kind, SECRET_LEN[kind] + postLen);
@@ -700,33 +984,40 @@
     } else {
       fillRoad(b, def.recipes[(2 + secIdx * 2 + variant) % nRec], SHORT_MID + postLen, variant + secIdx + 1);
     }
-    decorate(segs, 0, midStart, theme, 301 + stageIdx * 131 + secIdx * 37 + variant * 7, { endPad: 18, coastSide: def.coast ? def.coast.side : 0 });
+    // Decorate the whole normal branch, so its middle stretch has the same
+    // props, lamps, billboards and bridges as the rest of the freeway. A taken
+    // secret road keeps its props off the bridge deck and tunnel walls, so
+    // only the pre part is decorated there.
+    decorate(segs, 0, taken ? midStart : segs.length, theme, 301 + stageIdx * 131 + secIdx * 37 + variant * 7, { endPad: 18, twoWay: !!def.oncoming, zip: !!def.zipBarrier, medOff: spec.forkFrac, coastSide: def.coast ? def.coast.side : 0 });
     return { segs: segs, rampAt: preLen - RAMP, shortcutKind: kind, rampSide: rampSide, midCp: midCp };
   }
 
   // CONV: convergence zone where every route funnels back into the shared
   // finish road. Outer merging wedges fade in from both shoulders.
   function buildConvPiece(stageIdx) {
-    const def = STAGE_DEFS[stageIdx], theme = stageTheme(def);
+    const def = STAGE_DEFS[stageIdx], theme = stageTheme(def), spec = laneSpec(def);
     const b = segBuilder();
     fillRoad(b, def.finishRecipe, CONV_LEN, 0);
     const segs = b.segs;
     for (let k = 6; k < 56 && k < segs.length; k++) segs[k].conv = 1 - clamp((k - 6) / 46, 0, 1);
-    const mergeSides = def.coast ? [-def.coast.side] : [-1, 1];
+    // Two-way stages keep the oncoming carriageway open, so the merge sign
+    // stands on the player's own shoulder only.
+    const ownSide = spec.leftHand ? -1 : 1;
+    const mergeSides = def.oncoming ? [coastLandSide(def, ownSide)] : (def.coast ? [-def.coast.side] : [-1, 1]);
     for (const s of mergeSides) pushTo(segs, 8, 'billMERGE', s * 1.66, 1.06, true, 0.28);
-    decorate(segs, 0, segs.length, theme, 701 + stageIdx * 59, { endPad: 8, noArches: true, coastSide: def.coast ? def.coast.side : 0 });
+    decorate(segs, 0, segs.length, theme, 701 + stageIdx * 59, { endPad: 8, noArches: true, twoWay: !!def.oncoming, zip: !!def.zipBarrier, medOff: spec.forkFrac, coastSide: def.coast ? def.coast.side : 0 });
     return segs;
   }
 
   // F: the single shared finish section (identical for every route of a stage).
   function buildFinishPiece(stageIdx) {
-    const def = STAGE_DEFS[stageIdx], theme = stageTheme(def);
+    const def = STAGE_DEFS[stageIdx], theme = stageTheme(def), spec = laneSpec(def);
     const b = segBuilder();
     fillRoad(b, def.finishRecipe, FINISH_LEN, 0);
     const segs = b.segs, n = segs.length;
-    decorate(segs, 0, n - 60, theme, 811 + stageIdx * 83, { endPad: 4, coastSide: def.coast ? def.coast.side : 0 });
+    decorate(segs, 0, n - 60, theme, 811 + stageIdx * 83, { endPad: 4, twoWay: !!def.oncoming, zip: !!def.zipBarrier, medOff: spec.forkFrac, coastSide: def.coast ? def.coast.side : 0 });
     for (let j = n - 12; j < n; j++) { segs[j].finish = true; segs[j].sprites = []; }
-    pushTo(segs, n - 11, 'archGoal', 0, 2.88, false, 0.12);
+    pushTo(segs, n - 11, 'archGoal', 0, 3.24, false, 0.12);
     pushTo(segs, n - 42, 'billGOAL', coastLandSide(def, -1) * 1.66, 1.06, true, 0.28);
     pushTo(segs, n - 50, 'billGOAL', coastLandSide(def, 1) * 1.66, 1.06, true, 0.28);
     return { segs: segs, finishSeg: n - 11 };
@@ -764,37 +1055,99 @@
     const def = STAGE_DEFS[stageIdx];
     const nForks = def.forks.length;
     const out = [];
-    const meta = { forks: [], ramps: [], cps: [] };
+    const meta = { forks: [], ramps: [], forkRamps: [], cps: [], secs: [] };
+    const ghostJobs = [];
     const cpMul = DIFFS[G.difficulty].cpMul || 1;
-    const append = (t, view, sec) => {
-      const start = out.length;
-      for (const s of t.segs) { s.view = view; s.sec = sec; out.push(s); }
+    // Skyline pan through exits (Cannonball / Lotus style horizon swing): on a
+    // left exit (sideDir -1) the skyline swings right by +SKY_PAN_FORK px and
+    // on a right exit it swings left by the same amount. The fork piece bends
+    // out and the skyline pans with the bend; the branch holds the offset; the
+    // convergence piece (the merge back) pans it home to 0. The offset is
+    // stamped on every segment (skyPan), so rebuilds, the title backdrop and
+    // the STAGE SELECT preview show the same pan as the race.
+    const sideOf = fi => (plan.choices[fi] >= 0 ? plan.choices[fi] : 0);
+    const forkPan = (fi, side) => -forkSideDir(def.forks[fi], side) * SKY_PAN_FORK;
+    // Every branch side has its own skyline: views 3..8 are variants of the
+    // stage skyline (see Art.viewAt). The fork approach keeps the skyline the
+    // car arrived on; the branch shows its own city, so the sky fades to the
+    // next skyline as the exit bend carries the car into the chosen branch.
+    const branchView = (fi, side) => 3 + ((fi * 2 + (side === 0 ? 0 : side === 1 ? 3 : 1)) % 6);
+    let curView = 0;
+    const append = (t, view, sec, panFn) => {
+      const start = out.length, n = t.segs.length;
+      for (let k = 0; k < n; k++) {
+        const s = t.segs[k];
+        s.view = view; s.sec = sec; s.skyPan = panFn ? panFn(k, n) : 0;
+        out.push(s);
+      }
+      const end = out.length, lastSec = meta.secs[meta.secs.length - 1];
+      if (lastSec && lastSec.sec === sec) lastSec.z1 = end * SEG_LEN;
+      else meta.secs.push({ sec: sec, z0: start * SEG_LEN, z1: end * SEG_LEN });
       return start;
     };
     const finishView = (nForks + 1) % 3;
-    append(getTemplate(stageIdx, 'A'), 0, 0);
+    append(getTemplate(stageIdx, 'A'), 0, 0, () => 0);
+    let branchPan = 0;
     for (let fi = 0; fi < nForks; fi++) {
       const arity = def.forks[fi];
       const chosen = plan.choices[fi];
-      const side = chosen >= 0 ? chosen : 0;
-      const view = (fi + 1) % 3;
+      const side = sideOf(fi);
       const fz = getTemplate(stageIdx, 'Z', fi, side, 0);
-      const fzStart = append(fz, view, fi + 1);
+      const panOut = forkPan(fi, side);
+      // The pan rides the exit bend, from just past the gore nose to the end
+      // of the fork zone (where the bend brings the road straight again).
+      const zN = fz.segs.length, pa = fz.nose + 4, pb = Math.max(pa + 1, zN - 6);
+      const fzStart = append(fz, curView, fi + 1, k => branchPan + (panOut - branchPan) * easeInOut(clamp((k - pa) / (pb - pa), 0, 1)));
+      // The interchange slip roads beside this exit bend, on the stage grid.
+      for (const fr of fz.ramps || []) meta.forkRamps.push({ k: fzStart + fr.at, side: fr.side, out: fr.out, tail: fr.tail, tr: fr.tr, w: fr.w, t: fr.t, l: fr.l, gl: fr.gl, span: fr.span });
       const goreZ = (fzStart + fz.nose) * SEG_LEN;
-      const gateZ = (fzStart + FORK_GATE_LOCAL) * SEG_LEN;
-      meta.forks.push({ index: fi, arity: arity, names: def.forkNames[fi], geom: fz.geom, goreZ: goreZ, promptZ: goreZ - 46 * SEG_LEN, gateZ: gateZ, side: side });
+      const gateZ = (fzStart + fz.nose + FORK_GATE_AFTER) * SEG_LEN;
+      meta.forks.push({ index: fi, arity: arity, names: def.forkNames[fi], geom: fz.geom, goreZ: goreZ, promptZ: goreZ - FORK_APPROACH * SEG_LEN, gateZ: gateZ, side: side });
       meta.cps.push({ z: gateZ, fork: true, bonus: Math.round(150 * cpMul) });
       const variant = chosen >= 0 ? chosen : 0;
       const taken = !!plan.taken[fi];
       const br = getTemplate(stageIdx, 'B', fi, variant, taken ? 1 : 0);
-      const brStart = append(br, view, fi + 1);
+      const bv = branchView(fi, side);
+      const brStart = append(br, bv, fi + 1, () => panOut);
+      ghostJobs.push({ goreAbs: fzStart + fz.nose, fz: fz, side: side });
+      curView = bv;
+      branchPan = panOut;
       meta.ramps.push({ z: (brStart + br.rampAt) * SEG_LEN, sec: fi, kind: br.shortcutKind, rampSide: br.rampSide });
       meta.cps.push({ z: (brStart + br.midCp) * SEG_LEN, fork: false, bonus: Math.round(85 * cpMul) });
     }
-    append(getTemplate(stageIdx, 'C'), finishView, nForks + 1);
+    // Convergence piece: the merge back to the shared road pans the skyline
+    // home over the first 54 segments (the merge wedges fade in there).
+    const convFrom = branchPan;
+    append(getTemplate(stageIdx, 'C'), finishView, nForks + 1, k => convFrom * (1 - easeInOut(clamp(k / 54, 0, 1))));
     const f = getTemplate(stageIdx, 'F');
-    const fStart = append(f, finishView, nForks + 1);
+    const fStart = append(f, finishView, nForks + 1, () => 0);
     const finishZ = (fStart + f.finishSeg) * SEG_LEN + 140;
+    // Two-way stages keep oncoming traffic to the finish line: stamp the
+    // median barrier along the whole route, from the end of the entry merge to
+    // just before the goal arch, in runs that cycle the four barrier materials
+    // (1 grey W-beam, 2 blue rail, 3 green rail, 4 concrete Jersey barrier).
+    if (def.oncoming) {
+      const rMed = rng(733 + stageIdx * 131);
+      const medFrom = 46, medEnd = Math.min(out.length - 1, fStart + f.finishSeg - 30);
+      let j = medFrom, run = 0;
+      while (j < medEnd) {
+        const runEnd = Math.min(medEnd, j + 30 + Math.floor(rMed() * 16));
+        const style = 1 + (run % 4);
+        for (let k = j; k < runEnd; k++) {
+          // Two-way forks carry no planted median through the median cutback
+          // and the Y split; the run ends with a striped block and a new one
+          // starts with a striped nose on the chosen branch (mstart below).
+          if (out[k].forkSplit || out[k].medEnd) continue;
+          out[k].median = style;
+          out[k].mstart = (k === medFrom || out[k - 1].median !== style) ? 1 : 0;
+        }
+        run++; j = runEnd;
+      }
+    }
+    // Ghost branches of every two-way fork (Y interchange). Clear first, so a
+    // rebuilt route never keeps stale ghosts on shared pieces.
+    for (let i = 0; i < out.length; i++) out[i].ghosts = null;
+    if (def.oncoming) for (const j of ghostJobs) stampForkBranches(out, j.goreAbs, j.fz, j.side);
     for (let i = 0; i < out.length; i++) {
       const s = out[i];
       s.index = i; s.p1.world.z = i * SEG_LEN; s.p2.world.z = (i + 1) * SEG_LEN;
@@ -805,6 +1158,26 @@
 
   // Swap the stage geometry to match the current plan, keeping checkpoint
   // progress and pointing forkZ / interZ at the next fork that is still open.
+  // Zone sprites (cones, boards, pickups) live on segment indices, so a route
+  // rebuild (a taken secret shortcut) puts them back on the road where their
+  // zone is now.
+  function rebuildZoneMaps() {
+    const spec = stageSpec();
+    G.zoneMap = new Map(); G.pickupMap = new Map();
+    for (const zn of G.zones) {
+      const lx = laneCenterX(spec, zn.lane);
+      if (zn.type === 'cones') {
+        addZoneSprite(zn.z0 - 6000, 'signClosed', lx, 0.62);
+        let k2 = 0;
+        for (let z = zn.z0 + 120; z < zn.z1; z += 220, k2++) addZoneSprite(z, 'cone', lx + (k2 % 2 ? 0.035 : -0.035), 0.105);
+      } else if (zn.log) addZoneSprite(zn.z0 - 150, 'logRamp', lx + (zn.lanes.length > 1 ? spec.laneW * 0.5 : 0), 0.62);
+    }
+    for (const p of G.pickups) {
+      const si = Math.floor(p.z / SEG_LEN);
+      if (!G.pickupMap.has(si)) G.pickupMap.set(si, []);
+      G.pickupMap.get(si).push(p);
+    }
+  }
   function rebuildRoute() {
     if (!G.plan) return;
     const absZ = G.position + PLAYER_Z;
@@ -822,6 +1195,8 @@
       for (const o of old) if (Math.abs(o.z - cp.z) < 300 && o.done) done = true;
       return { z: cp.z, fork: !!cp.fork, bonus: cp.bonus, done: done };
     });
+    rebuildZoneMaps();
+    applyRoadDynamics();
   }
 
   // Road curve of a segment. Fork exit bends are baked into seg.curve, so this
@@ -834,22 +1209,18 @@
   function updateSky(dt) {
     const seg = findSegment(G.position + PLAYER_Z);
     const v = (seg && seg.view) || 0;
+    // Skyline pan: ease toward the pan offset stamped on the road (see
+    // planRoute), so the horizon swings out with an exit bend, holds over the
+    // branch and swings back as the road merges again.
+    const panT = (seg && seg.skyPan) || 0;
+    G.skyPan = (G.skyPan || 0) + (panT - (G.skyPan || 0)) * Math.min(1, dt * 3.2);
+    if (Math.abs(panT - G.skyPan) < 0.05) G.skyPan = panT;
     if (v !== G.sky.cur) { G.sky.prev = G.sky.cur; G.sky.cur = v; G.sky.t = 0; }
     if (G.sky.t < 1) G.sky.t = Math.min(1, G.sky.t + dt / SKY_FADE);
-    // Time travel: every section has its own era. When the car enters a new
-    // section and its era is still open, the game picks it from the last
-    // section (decideEra) and the whole world cross-fades to it.
+    // Time travel: the era changes only at a time gate (see updateTimeGates).
     if (G.state === 'playing' || G.state === 'attract' || G.state === 'track') {
       const sec = (seg && seg.sec) || 0;
-      if (sec !== G.secIdx) {
-        G.secIdx = sec;
-        if (G.eras[sec] == null) {
-          G.eras[sec] = decideEra(sec);
-          if (G.state === 'playing') announceEra(G.eras[sec]);
-        }
-        setEra(G.eras[sec]);
-        resetSectionFlux();
-      }
+      if (sec !== G.secIdx) G.secIdx = sec;
     }
     if (G.era.t < 1) G.era.t = Math.min(1, G.era.t + dt / SKY_FADE);
   }
@@ -906,9 +1277,16 @@
     try { localStorage.setItem('overdrive2019.color', String(i)); } catch (e) { /* ignore */ }
   }
 
-  // Settings and unlocked practice stages are saved in localStorage.
+  // Settings and unlocked stages are saved in localStorage. OutRun 2019 opens
+  // all four main stages from the start; the bonus stages still unlock by
+  // clearing main stages.
   const SETTINGS = Object.assign({}, OPT_DEFAULTS);
-  let unlockedStages = [0];
+  function mainStageList() {
+    const out = [];
+    for (let i = 0; i < MAIN_STAGE_COUNT; i++) out.push(i);
+    return out;
+  }
+  let unlockedStages = mainStageList();
   function loadSettings() {
     try {
       const o = JSON.parse(localStorage.getItem('overdrive2019.settings') || 'null');
@@ -926,7 +1304,8 @@
       if (Array.isArray(u)) {
         const list = [];
         for (const v of u) if (typeof v === 'number' && v >= 0 && v < STAGE_DEFS.length && list.indexOf(v) < 0) list.push(v);
-        if (list.indexOf(0) < 0) list.push(0);
+        for (let i = 0; i < MAIN_STAGE_COUNT; i++) if (list.indexOf(i) < 0) list.push(i);
+        list.sort((a, b) => a - b);
         unlockedStages = list;
       }
     } catch (e) { /* ignore */ }
@@ -958,20 +1337,21 @@
 
   const G = {
     state: 'title', stageIndex: 0, stage: STAGE_DEFS[0], segments: [], stageLength: 0, finishZ: 1, assets: null,
-    worlds: null, worldsKey: '', era: { cur: 'present', prev: 'present', t: 1 }, eras: ['present'], secIdx: 0,
-    secFlux: 50, secCrash: 0, secNear: 0, fluxCrashRef: 0, fluxNearRef: 0, eraFlash: 0,
+    worlds: null, worldsKey: '', era: { cur: 'present', prev: 'present', t: 1 }, eras: ['present'], secIdx: 0, timeGates: [], timeMap: null,
+    eraFlash: 0,
     preview: { stage: 0, era: 'present', sec: 0 }, attr: null, selLockT: 0, practiceWorld: null,
     position: 0, playerX: 0, speed: 0, time: START_TIME, score: 0,
     timeElapsed: 0, goT: 0, lastWarnSec: -1,
-    turboCharge: 0, turboActive: false, turboFlash: 0,
+    turboCharge: 0, turboPrime: 0, turboActive: false, turboFlash: 0,
     crash: 0, crashMax: 0.9, spinDir: 1, grace: 0,
     jumpH: 0, jumpVy: 0, jumpActive: false, lastRampId: -1,
     fadeT: 0, forkZ: 1e9, interZ: 1e9, finishZ: 1e9,
     plan: null, routeMeta: null, oncomingCut: false, continues: 0, gearLow: false, weather: 'clear',
+    map: null, liveWeather: loadSavedLiveWeather(), anDirty: false, anFlushT: 0,
     sky: { prev: 0, cur: 0, t: 1 },
     starts: 0, endingT: 0, endingStarted: false, newRecord: false,
     glide: null,
-    bgOffset: 0, shake: 0, steerVis: 0, offRoad: false, camHy: 0, camRoll: 0,
+    bgOffset: 0, skyPan: 0, shake: 0, steerVis: 0, offRoad: false, camHy: 0, camRoll: 0,
     cars: [], particles: [], msg: null,
     introT: 0, stageClearT: 0, finishT: 0, pendingExtend: 0, result: null,
     acc: 0, frame: 0, dustT: 0, newBest: false,
@@ -1020,7 +1400,7 @@
   function pickType(r, kind, lane, spec) {
     // Mixed slots take their flavour from the lane: slow vans and trucks keep
     // to the kerb lanes, fast cars to the inner lanes, like a real freeway.
-    const kerb = !!spec && lane >= spec.total - 2, inner = !!spec && !kerb && lane < spec.onc + 2;
+    const kerb = !!spec && laneKerb(lane, spec), inner = !!spec && !kerb && laneInnerLanes(spec).indexOf(lane) >= 0;
     const wt = t => typeWeight(t) * (kerb ? (t.kind === 'slow' ? 2.2 : t.kind === 'fast' ? 0.4 : 1) : inner ? (t.kind === 'fast' ? 1.8 : t.kind === 'slow' ? 0.3 : 1) : 1);
     let total = 0;
     for (const t of TYPES) if (!kind || t.kind === kind) total += wt(t);
@@ -1047,9 +1427,10 @@
 
   // Picks a lane on the player's side that is not lane a (used for staggered pairs).
   function otherOurLane(a, spec, r) {
-    const o = laneStart();
-    let b = o + Math.floor(r() * (spec.total - o - 1));
-    return b >= a ? b + 1 : b;
+    const o = laneStart(), hi = laneTop();
+    let b = o + Math.floor(r() * Math.max(1, hi - o));
+    if (b >= a) b++;
+    return Math.max(o, Math.min(hi, b));
   }
 
   function makeCar(z, lane, dir, kind) {
@@ -1074,19 +1455,36 @@
     };
   }
 
-  // A lane with a cone closure is blocked for traffic and rivals.
+  // A lane carried by a median time-toll lane is closed to traffic: the lane
+  // strip covers its lane space, so no car may sit there.
+  function tollBlocks(lane, z) {
+    if (!G.timeGates || !G.timeGates.length || !G.stage) return false;
+    const spec = stageSpec();
+    if (Math.abs(laneCenterX(spec, lane)) >= XLANE * 0.5 + 0.18) return false;
+    for (let i = 0; i < G.timeGates.length; i++) {
+      const g = G.timeGates[i];
+      // The median lane and the pass-card spot ahead of it stay clear of traffic.
+      if (z > g.passZ - 1600 && z < g.z1 + 400) return true;
+    }
+    return false;
+  }
+
+  // A lane closed by cones or by a median time-toll lane is blocked for traffic and rivals.
   function laneBlocked(lane, z) {
     for (let i = 0; i < G.zones.length; i++) {
       const zn = G.zones[i];
       if (zn.type === 'cones' && zn.lane === lane && z > zn.z0 - 3600 && z < zn.z1 + 400) return true;
     }
-    return false;
+    return tollBlocks(lane, z);
   }
 
   function placeCar(z, lane, dir, kind) {
     const spec = stageSpec();
     if (lane < 0 || lane > spec.total - 1) return;
     if (z < 1000 || z > Math.min(G.finishZ - 4600, G.interZ - 10000)) return;
+    // A movable-barrier zone that has swung aside is player road: oncoming
+    // traffic never comes out of that stretch.
+    if (dir < 0 && zipOpenAt(z)) return;
     if (laneBlocked(lane, z)) return;
     // Never stack two cars in the same lane close together: keep at least
     // 2400 units (0.2 s at top speed) of clear road between them.
@@ -1101,9 +1499,9 @@
     let rest;
     const spec = stageSpec();
     if (twoWay) {
-      // Oncoming cruiser in the left lanes, then a patrol pair on our side.
-      const leftLane = r() < 0.5 ? 0 : 1;
-      const a = spec.onc + Math.floor(r() * (spec.total - spec.onc)), b = otherOurLane(a, spec, r);
+      // Oncoming cruiser in the oncoming lanes, then a patrol pair on our side.
+      const leftLane = spec.oncLo + Math.floor(r() * (spec.oncHi - spec.oncLo + 1));
+      const a = laneStart() + Math.floor(r() * (laneTop() - laneStart() + 1)), b = otherOurLane(a, spec, r);
       const o = 1600 + r() * 700;
       placeCar(z, leftLane, -1, 'police');
       placeCar(z + 1000 + r() * 400, a, 1, 'police');
@@ -1128,17 +1526,24 @@
     const z = Math.floor(trafficCursor);
     const twoWay = oncomingNow();
     const spec = stageSpec();
-    const lc = spec.total, onc = spec.onc;
+    const lc = spec.total, onc = spec.onc, leftHand = spec.leftHand;
+    const ourLo = twoWay ? spec.ourLo : 0, ourHi = twoWay ? spec.ourHi : lc - 1;
     const progress = clamp((z - 8000) / Math.max(1, G.finishZ - 16000), 0, 1);
     const tr = G.stage.traffic || { density: 1 };
     const density = (tr.density || 1) * DIFFS[G.difficulty].density;
     let span = 0, rest = 4600;
     const mixLane = () => Math.floor(r() * lc);
     const otherLane = a => { const b = Math.floor(r() * (lc - 1)); return b >= a ? b + 1 : b; };
-    // Freeway lane roles: slow trucks and buses keep to the kerb lanes (the two
-    // right-hand lanes); fast cars keep to the inner lanes near the median.
-    const kerbLane = () => { const a = lc - 1, b = Math.max(onc, lc - 2); return r() < 0.55 ? a : b; };
-    const otherInner = a => { for (let k = 0; k < 2; k++) { const l = onc + k; if (l !== a && l < lc - 2) return l; } return onc; };
+    // Freeway lane roles: slow trucks and buses keep to the kerb lanes; fast
+    // cars keep to the inner lanes near the median. Left-hand stages mirror
+    // the kerb side (lanes 0 and 1).
+    const kerbA = leftHand ? 0 : lc - 1, kerbB = leftHand ? 1 : lc - 2;
+    const kerbLane = () => {
+      const a = clamp(kerbA, ourLo, ourHi), b = clamp(kerbB, ourLo, ourHi);
+      return (r() < 0.55 || a === b) ? a : b;
+    };
+    const innerL = laneInnerLanes(spec).map(l => clamp(l, ourLo, ourHi));
+    const otherInner = a => { for (const l of innerL) if (l !== a) return l; return innerL[0]; };
     if (trafficWaves === 2 || (trafficWaves > 2 && r() < 0.11)) {
       // Every stage sends a police patrol early, and more patrols follow.
       rest = spawnPoliceWave(z, twoWay, r, mixLane, otherLane) * (1.12 - progress * 0.24) * TRAFFIC_SPACING;
@@ -1147,9 +1552,11 @@
       return;
     }
     if (twoWay) {
-      // Lanes 0 and 1 carry oncoming traffic. The lanes from 2 up are the player's side.
-      const leftLane = () => (r() < 0.5 ? 0 : 1);
-      const rightLane = () => onc + Math.floor(r() * (lc - onc));
+      // The two oncoming lanes (left on right-hand roads, right on left-hand
+      // roads) carry oncoming traffic; ourLo..ourHi is the player's side.
+      const oA = spec.oncLo, oLaneB = spec.oncHi;
+      const leftLane = () => (r() < 0.5 ? oA : oLaneB);
+      const rightLane = () => ourLo + Math.floor(r() * (ourHi - ourLo + 1));
       const pick = r();
       if (pick < 0.26) {
         // Single oncoming car, sometimes with a same-direction car further on.
@@ -1163,8 +1570,8 @@
       } else if (pick < 0.46) {
         // Oncoming pair in both left lanes, with a slow car on our side after it.
         const d = (r() < 0.55 ? 0 : 1) * (450 + r() * 650);
-        placeCar(z, 0, -1, null);
-        placeCar(z + d, 1, -1, null);
+        placeCar(z, oA, -1, null);
+        placeCar(z + d, oLaneB, -1, null);
         span = d;
         if (r() < 0.45) {
           const o = 2800 + r() * 1500;
@@ -1176,9 +1583,9 @@
         // Oncoming express: a fast train rolling from lane to lane, with a slow
         // car on our side after it.
         const d1 = 1000 + r() * 500, d2 = d1 + 1300 + r() * 600;
-        placeCar(z, 0, -1, 'fast');
-        placeCar(z + d1, 1, -1, 'fast');
-        placeCar(z + d2, 0, -1, null);
+        placeCar(z, oA, -1, 'fast');
+        placeCar(z + d1, oLaneB, -1, 'fast');
+        placeCar(z + d2, oA, -1, null);
         span = d2;
         if (r() < 0.6) {
           const o = d2 + 900 + r() * 700;
@@ -1191,7 +1598,7 @@
         const a = rightLane(), b = otherOurLane(a, spec, r);
         const o = 1700 + r() * 800;
         placeCar(z, a, 1, null);
-        placeCar(z + o, b, 1, r() < 0.4 && b >= lc - 2 ? 'slow' : null);
+        placeCar(z + o, b, 1, r() < 0.4 && laneKerb(b, spec) ? 'slow' : null);
         span = o;
         if (r() < 0.5) placeCar(z + 800 + r() * 900, leftLane(), -1, null);
         rest = 3500 + r() * 1500;
@@ -1252,7 +1659,7 @@
         let k = 0;
         for (let l = 0; l < lc; l++) {
           if (l === gapLane) continue;
-          if (k < 3) placeCar(z + k * 420, l, 1, l >= lc - 2 ? 'slow' : l < onc + 2 ? 'fast' : null);
+          if (k < 3) placeCar(z + k * 420, l, 1, laneKerb(l, spec) ? 'slow' : innerL.indexOf(l) >= 0 ? 'fast' : null);
           k++;
         }
         span = 840;
@@ -1262,15 +1669,16 @@
         const gapLane = mixLane();
         for (let l = 0; l < lc; l++) {
           if (l === gapLane) continue;
-          placeCar(z + (l % 2) * 140, l, 1, l >= lc - 2 ? 'slow' : (l < onc + 2 && r() < 0.5) ? 'fast' : null);
+          placeCar(z + (l % 2) * 140, l, 1, laneKerb(l, spec) ? 'slow' : (innerL.indexOf(l) >= 0 && r() < 0.5) ? 'fast' : null);
         }
         span = 140;
         rest = 3900 + r() * 1500;
       } else {
         // Corridor: outside lanes first, inside lanes after.
         const o = 2600 + r() * 700;
-        placeCar(z, onc, 1, 'fast'); placeCar(z, lc - 1, 1, 'slow');
-        for (let l = 1; l < lc - 1; l++) placeCar(z + o, l, 1, l >= lc - 2 ? 'slow' : null);
+        const kFirst = leftHand ? lc - 1 : 0, kLast = leftHand ? 0 : lc - 1;
+        placeCar(z, onc, 1, 'fast'); placeCar(z, kLast, 1, 'slow');
+        for (let l = 1; l < lc - 1; l++) placeCar(z + o, l, 1, laneKerb(l, spec) ? 'slow' : null);
         span = o;
         rest = 3100 + r() * 1400;
       }
@@ -1316,6 +1724,13 @@
   function rollWeather(def) {
     const pool = (def.world && def.world.weather) || ['clear'];
     const idx = Math.min(pool.length - 1, Math.floor(rng((G.runSeed * 977 + G.stageIndex * 131 + 17) >>> 0)() * pool.length));
+    // A fresh live reading from the STAGE MAP screen wins when this stage's
+    // weather pool can show the real sky; otherwise the stage pool decides.
+    const lw = liveWeatherFor(G.stageIndex);
+    if (lw) {
+      const pick = pool.filter(w => (Array.isArray(w) ? w.indexOf(lw.wx) >= 0 : w === lw.wx));
+      if (pick.length) { G.weather = pick[Math.floor(rng((G.runSeed * 53 + 7) >>> 0)() * pick.length)]; return G.weather; }
+    }
     G.weather = pool[idx];
     return G.weather;
   }
@@ -1330,7 +1745,15 @@
     if (!G.zoneMap) G.zoneMap = new Map();
     let arr = G.zoneMap.get(idx);
     if (!arr) { arr = []; G.zoneMap.set(idx, arr); }
-    arr.push({ key: key, offset: xWorld / spec.half, worldW: worldW * ROAD_KEEP });
+    const item = { key: key, offset: xWorld / spec.half, worldW: worldW * ROAD_KEEP };
+    arr.push(item);
+    return item;
+  }
+  // Sign that belongs to the dynamic road (toll, passing-lane and crossing
+  // boards). Its place in the map is kept so a re-roll can take it back out.
+  function addDynSign(z, key, xWorld, worldW) {
+    const item = addZoneSprite(z, key, xWorld, worldW);
+    G.dyn.signs.push({ idx: Math.max(0, Math.floor(z / SEG_LEN)), item: item });
   }
 
   // Stage hazards spread over the whole stage: cone lane closures, flooded dips
@@ -1344,7 +1767,7 @@
     const def = G.stage, spec = laneSpec(def);
     const r = rng(9001 + G.stageIndex * 733 + (G.runSeed || 0));
     const ourLanes = [];
-    for (let l = spec.onc; l < spec.total; l++) ourLanes.push(l);
+    for (let l = spec.ourLo; l <= spec.ourHi; l++) ourLanes.push(l);
     // Checkpoint gates are placed with the route pieces (rebuildRoute), so this
     // only places hazards, pickups and the police chase plan across the whole
     // stage. Hazard windows stay clear of fork zones and shortcut ramps.
@@ -1426,6 +1849,7 @@
       for (let i = 0; i < 4; i++) place('oil', 10);
       for (let i = 0; i < 3; i++) place('water', 12);
     }
+    initRoadDynamics();
     if (G.practice == null) {
       const chance = DIFFS[G.difficulty].chase + (def.rule === 'storm' ? 0.15 : 0);
       if (r() < chance) G.chasePlan = 0.24 + r() * 0.20;
@@ -1436,7 +1860,7 @@
     const spec = stageSpec();
     const diff = DIFFS[G.difficulty];
     const our = [];
-    for (let l = spec.onc; l < spec.total; l++) our.push(l);
+    for (let l = spec.ourLo; l <= spec.ourHi; l++) our.push(l);
     const lags = [-900, 700, 1600, 2500];
     const startSp = 0.55;
     G.rivals = RIVAL_DEFS.map((rd, i) => {
@@ -1481,7 +1905,7 @@
     const spec = stageSpec();
     let best = rv.lane, bestSc = 1e9;
     const lock = rivalForkLock(rv);
-    for (let l = laneStart(); l < spec.total; l++) {
+    for (let l = laneStart(); l <= laneTop(); l++) {
       const lx = laneCenterX(spec, l);
       // One lane at a time: a rival never sweeps across two lanes in one move.
       if (Math.abs(l - rv.lane) > 1) continue;
@@ -1554,7 +1978,7 @@
       } else if (!rv.finishOrder && pGap > -600 && pGap < 4200 && Math.abs(rv.x - G.playerX) < reachY + 0.4) {
         let bestSc = -1e9;
         const dNow = Math.abs(rv.x - G.playerX);
-        for (let l = laneStart(); l < spec.total; l++) {
+        for (let l = laneStart(); l <= laneTop(); l++) {
           if (l === rv.lane) continue;
           const dL = Math.abs(l - rv.lane);
           if (dL > 2) continue;
@@ -1576,7 +2000,7 @@
       rv.tx = laneCenterX(spec, rv.lane);
       rv.x += (rv.tx - rv.x) * Math.min(1, dt * (openLane >= 0 ? 3.4 : 2.1));
       rv.x = clamp(rv.x, -spec.half * 0.88, spec.half * 0.88);
-      if (oncomingNow()) rv.x = Math.max(rv.x, spec.divider + 0.12);
+      if (oncomingNow()) rv.x = spec.leftHand ? Math.min(rv.x, spec.divider - 0.12) : Math.max(rv.x, spec.divider + 0.12);
       rv.offset = clamp(rv.x + rv.kick, -spec.half * 0.9, spec.half * 0.9);
       rv.z = rv.rz;
       if (!rv.finishOrder && finalLeg && rv.rz >= G.finishZ - 60) {
@@ -1652,22 +2076,23 @@
     G.stageIndex = i; G.stage = def;
     G.eras = ['present']; G.secIdx = 0; G.era.cur = 'present'; G.era.prev = 'present'; G.era.t = 1;
     G.assets = eraAssets('present', def);
-    G.eraFlash = 0; resetSectionFlux();
+    G.eraFlash = 0;
     rollWeather(def);
     G.plan = { choices: def.forks.map(() => -1), taken: def.forks.map(() => false) };
     G.oncomingCut = false;
-    G.position = 0; G.playerX = def.startX || 0; G.startX = def.startX || 0; G.bgOffset = 0; G.fadeT = 0;
+    G.position = 0; G.playerX = def.startX || 0; G.startX = def.startX || 0; G.bgOffset = 0; G.skyPan = 0; G.fadeT = 0;
     G.sky.prev = 0; G.sky.cur = 0; G.sky.t = 1;
     G.jumpActive = false; G.jumpH = 0; G.jumpVy = 0; G.lastRampId = -1;
     G.crash = 0; G.grace = 0; G.steerVis = 0; G.shake = 0; G.offRoad = false; G.camHy = 0; G.camRoll = 0; G.glide = null; G.accelFx = 0;
-    G.turboCharge = 0; G.turboActive = false; G.particles = []; G.dustT = 0; G.lastWarnSec = -1;
+    G.turboCharge = 0; G.turboPrime = 0; G.turboActive = false; G.particles = []; G.dustT = 0; G.lastWarnSec = -1;
     G.cars = []; G.route = null; G.siren = 0;
     G.msg = null; G.bustMsg = false;
     G.rivals = []; G.racers = 1; G.place = 1; G.prevPlace = 1; G.finishOrder = 0;
     G.chase = null; G.chasePlan = 0; G.chaseDone = false;
-    G.zones = []; G.zoneMap = null;
+    G.zones = []; G.zoneMap = null; G.dyn = null; G.featMap = null;
     G.onOil = false; G.inWater = false; G.slideX = 0; G.sprayT = 0; G.nearMissCd = 0; G.placeMsgCd = 0;
     G.checkpoints = []; G.pickups = []; G.pickupMap = null;
+    G.timeGates = []; G.timeMap = new Map();
     G.stageT = 0; G.introClear = 0; G.introExtend = 0;
     G.gearLow = true;
     rebuildRoute();
@@ -1711,30 +2136,24 @@
     const p = G.preview;
     loadStage(p.stage, false);
     G.eras = [p.era]; G.secIdx = 0;
+    G.skyPan = 0;
     G.era.cur = p.era; G.era.prev = p.era; G.era.t = 1; G.sky.prev = 0; G.sky.cur = 0; G.sky.t = 1;
     G.assets = eraAssets(p.era);
     G.camHy = 0; G.camRoll = 0;
     G.speed = 4300; G.timeElapsed = 0; G.goT = 0; G.time = DIFFS[G.difficulty].time; G.score = 0; G.menuRow = 0;
   }
   // ---------------- time travel rules ----------------
-  // Time flux tracks clean speed in the current section. Fast, clean driving
-  // fills it; low speed and off-road drain it. Near misses add a kick.
-  // When the car enters a new section the game reads the flux and the incidents
-  // of the last section and picks that section's era:
-  //   crash or low flux  -> BAD FUTURE
-  //   high flux          -> GOOD FUTURE
-  //   otherwise          -> PAST or PRESENT (picked by the run seed)
-  function decideEra(sec) {
-    const f = G.secFlux + G.secNear * 6;
-    if (G.secCrash > 0 || f < 32) return 'bad';
-    if (f >= 64) return 'good';
-    const r = rng((G.runSeed || 1) * 977 + G.stageIndex * 131 + sec * 53 + 19)();
-    return r < 0.62 ? 'past' : 'present';
-  }
-  function resetSectionFlux() {
-    G.secFlux = 50; G.secCrash = 0; G.secNear = 0;
-    G.fluxCrashRef = G.runStats.crashes; G.fluxNearRef = G.runStats.nearMisses;
-  }
+  // Time travel runs on toll lanes. Every section of every stage carries three
+  // HOV-style time-toll lanes (PAST, PRESENT, FUTURE in a fresh per-run order),
+  // laid down the MEDIAN of the freeway. A pass card floats on the median
+  // TIME_CARD_LEAD segments before the lane opens; the lane opens with a taper
+  // and ends at a toll reader gantry TIME_CARD_GAP segments after the card.
+  // Take the pass card, then cross the gantry inside the median lane: the
+  // lane's era is yours; stay in the normal lanes and the world stays as it is.
+  // The pass card is the ticket. PAST and PRESENT stay shut without it (the
+  // gantry flashes NO PASS and nothing happens). PAST goes to the old, alternate
+  // world and PRESENT brings you home. The FUTURE lane always fires: GOOD future
+  // with the pass card in hand, BAD future when the card was missed.
   function setEra(id) {
     if (G.era.cur === id) return;
     G.era.prev = G.era.cur; G.era.cur = id; G.era.t = 0;
@@ -1744,8 +2163,553 @@
     const e = eraInfo(id);
     flashMessage('TIME TRAVEL  -  ' + e.name, e.col, 1.7, 2, 44);
     G.eraFlash = 0.7;
-    if (audio.ctx) audio.sfxTurbo();
+    if (audio.ctx) audio.sfxTimeWarp();
   }
+  // Era themes: under AUTO radio the music follows the world through time.
+  // PAST, GOOD FUTURE and BAD FUTURE each have their own track; PRESENT plays
+  // the stage's own track again. A chosen radio station stays as it is.
+  function eraMusic(era) {
+    if ((SETTINGS.radio | 0) > 0) return;
+    if (!audio.ctx || SETTINGS.muted || !audio.musicPlaying) return;
+    const et = audio.eraTracks || {};
+    const tr = era === 'past' ? et.past : era === 'good' ? et.good : era === 'bad' ? et.bad : G.stage.track;
+    if (tr == null || audio.songIndex === tr) return;
+    audio.startMusic(tr);
+  }
+  function timeJump(dest) {
+    setEra(dest);
+    G.eras[G.secIdx] = dest;
+    announceEra(dest);
+    G.shake = Math.max(G.shake, 0.3);
+    if (G.state === 'playing' || G.state === 'attract') eraMusic(dest);
+  }
+  // Toll lanes stay clear of hazards, pickups, ramps, forks and checkpoints,
+  // and every section gets three of them so the choice comes often.
+  function addTimeItem(z, item) {
+    const idx = clamp(Math.floor(z / SEG_LEN), 0, Math.max(0, G.segments.length - 1));
+    if (!G.timeMap) G.timeMap = new Map();
+    let arr = G.timeMap.get(idx);
+    if (!arr) { arr = []; G.timeMap.set(idx, arr); }
+    arr.push(item);
+  }
+  // Time toll lanes: every section carries three HOV-style toll lanes, one to
+  // the PAST, one to the PRESENT and one to the FUTURE, in a fresh per-run
+  // order. Each one is a median lane laid down the centre of the freeway: on
+  // two-way stages it rides in the left lane beside the median barrier, on
+  // one-way stages it takes the middle of the road and traffic keeps clear of
+  // it. Like a real HOV lane it opens with a taper and ends at a toll reader
+  // gantry; its pass card floats on the median TIME_CARD_LEAD segments before
+  // the lane opens, so it can be collected before any lane paint shows. Cross
+  // the gantry inside the median lane with the pass card and the world jumps.
+  // Stay in the normal lanes and the gantry does nothing; without the pass the
+  // PAST and PRESENT gantries stay shut.
+  const TOLL_COL = { past: ['#a65e1e', '#96521a'], present: ['#b08a1c', '#9e7a18'], future: ['#4f3eb0', '#44349c'] };
+  function initTimeGates(minOpenZ) {
+    G.timeGates = [];
+    G.timeMap = new Map();
+    const meta = G.routeMeta;
+    if (!meta || !meta.secs || !meta.secs.length) return;
+    const def = G.stage, spec = laneSpec(def), segs = G.segments;
+    const r = rng(7331 + G.stageIndex * 977 + (G.runSeed || 0) * 53);
+    const laneX = 0, signX = -(spec.half + 0.07);
+    // One-pillar cantilever sign over the median lane: the mast stands on the
+    // left verge 0.14 units outside the edge line and the panel hangs over the
+    // median lane only. The sprite is 180 px wide with the mast centre at px 8
+    // and the panel centre at px 132 (124 px apart), so this width spans the
+    // post-to-panel distance and cantX puts the mast on signX and the panel
+    // centre on laneX.
+    const cantW = (spec.half + 0.14) / (124 / 180) / (ROAD_KEEP * spec.half);
+    const cantX = -((132 - 90) / (132 - 8)) * (spec.half + 0.14);
+    const cps = meta.cps || [], ramps = meta.ramps || [], forks = meta.forks || [];
+    const crowd = (z0, z1) => {
+      if (cps.some(cp => cp.z > z0 - 1500 && cp.z < z1 + 1500)) return true;
+      if (ramps.some(rp => rp.z > z0 - 1800 && rp.z < z1 + 1800)) return true;
+      if (forks.some(f => z0 < f.goreZ + 9000 && z1 > f.promptZ - 900)) return true;
+      if (G.zones.some(zn => zn.z0 < z1 + 1300 && zn.z1 > z0 - 900)) return true;
+      if (G.pickups.some(p => p.z > z0 - 900 && p.z < z1 + 900)) return true;
+      return false;
+    };
+    // A toll lane is painted over the base road only, so its whole span must
+    // stay off bridges, tunnels, ramps, gores and the finish.
+    const spanClear = (z0, z1) => {
+      const i0 = Math.max(0, Math.floor(z0 / SEG_LEN)), i1 = Math.min(segs.length - 1, Math.floor(z1 / SEG_LEN));
+      for (let i = i0; i <= i1; i++) if (segNoWiden(segs[i])) return false;
+      return true;
+    };
+    const mile = z => 1 + (Math.floor(z / (MILE_SEGS * SEG_LEN)) % 99);
+    const shifts = [0, 42, -42, 84, -84, 126, -126, 168, -168, 56, -56, 100];
+    const span = (TIME_CARD_GAP + TIME_TOLL_TAIL) * SEG_LEN;
+    for (let si = 0; si < meta.secs.length; si++) {
+      const sc = meta.secs[si];
+      const order = ['past', 'future', 'present'];
+      for (let i = 2; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+      const cs = sc.z0 + 150 * SEG_LEN, ce = sc.z1 - 132 * SEG_LEN - span;
+      const room = Math.max(0, ce - cs);
+      for (let k = 0; k < 3; k++) {
+        const kind = order[k], cols = TOLL_COL[kind];
+        const base = cs + room * ((k + 0.5) / 3);
+        for (let t = 0; t < shifts.length; t++) {
+          const openZ = Math.round((base + shifts[t] * SEG_LEN) / SEG_LEN) * SEG_LEN;
+          // The pass card sits on the median before the lane opens, so the
+          // player can take it before any lane paint shows on the road.
+          const passZ = openZ - TIME_CARD_LEAD * SEG_LEN, gateZ = passZ + TIME_CARD_GAP * SEG_LEN, closeZ = passZ + span;
+          if (passZ < sc.z0 + 86 * SEG_LEN || closeZ > sc.z1 - 30 * SEG_LEN) continue;
+          if (closeZ > G.finishZ - 70 * SEG_LEN) continue;
+          if (minOpenZ && passZ < minOpenZ) continue;
+          if (crowd(passZ, closeZ) || !spanClear(passZ, closeZ)) continue;
+          const gate = {
+            z: gateZ, passZ: passZ, z0: openZ, z1: closeZ, up: 22, dn: 26, laneX: laneX, toll: true, colA: cols[0], colB: cols[1],
+            kind: kind, card: { z: passZ, taken: false }, destKind: null, done: false
+          };
+          addTimeItem(passZ, { type: 'card', gate: gate, st: {}, glowSt: {}, beamSt: {} });
+          addTimeItem(gateZ, { type: 'gate', gate: gate, st: {} });
+          G.timeGates.push(gate);
+          // Expressway signs: the one-pillar cantilever over the median lane
+          // before the pass card, and two mile markers on the left barrier
+          // beside the lane, one mile apart.
+          addDynSign(passZ - 20 * SEG_LEN, 'signHovCant', cantX, cantW);
+          const mileZ = passZ + 24 * SEG_LEN;
+          addDynSign(mileZ, 'mile' + mile(mileZ), signX, 0.17);
+          addDynSign(mileZ + MILE_SEGS * SEG_LEN, 'mile' + mile(mileZ + MILE_SEGS * SEG_LEN), signX, 0.17);
+          break;
+        }
+      }
+    }
+  }
+  // Toll lanes: drive through the pass card, then cross the gantry inside the
+  // median lane to jump. The pass card is the ticket: PAST and PRESENT stay
+  // shut without it (the gantry flashes NO PASS and nothing happens). The
+  // FUTURE lane always fires: with the card it opens the GOOD future, without
+  // the card it throws the car into the BAD future. Normal lanes always stay
+  // as they are. drawPassHud shows the pass in the windscreen HUD.
+  function updateTimeGates(absZ) {
+    if (!G.timeGates || !G.timeGates.length) return;
+    const tol = XLANE * 0.64;
+    for (const g of G.timeGates) {
+      if (g.done) continue;
+      if (g.z < absZ - 600) { g.done = true; continue; }
+      // The gantry board names the future that is now armed: GOOD with the
+      // pass card, BAD without it.
+      if (g.kind === 'future') g.destKind = g.card.taken ? 'good' : 'bad';
+      const c = g.card;
+      if (!c.taken) {
+        const dz = absZ - c.z;
+        // 640-unit window: at top speed a step moves the car 200 units (272
+        // with boost), so the card can never slip between two steps.
+        if (dz >= -220 && dz <= 420 && Math.abs(G.playerX - g.laneX) <= 0.32) {
+          c.taken = true; c.at = G.timeElapsed;
+          G.score += 150; audio.sfxCard(); G.shake = Math.max(G.shake, 0.1);
+          // One line for the windscreen HUD: 25 characters keep the 2x text
+          // inside the 320 px screen (the pass chip below names the era).
+          flashMessage('TIME PASS OK - TOLL AHEAD', PASS_COL[g.kind], 1.0, 2, 56);
+        }
+      }
+      if (absZ >= g.z) {
+        g.done = true;
+        if (Math.abs(G.playerX - g.laneX) > tol) continue;
+        if (!c.taken && g.kind !== 'future') {
+          // No pass for the PAST or PRESENT lane: the gantry stays shut.
+          flashMessage('NO PASS - GANTRY CLOSED', '#ff9a62', 1.2, 2, 58);
+          continue;
+        }
+        const dest = g.kind === 'future' ? g.destKind : g.kind;
+        g.destKind = dest;
+        timeJump(dest);
+        anHot('t', g.z);
+        G.time += TIME_GATE_BONUS; G.score += 900;
+        flashMessage(eraInfo(dest).name + '  +' + TIME_GATE_BONUS + ' SEC', eraInfo(dest).col, 1.2, 2, 62);
+      }
+    }
+  }
+  // ---------------- dynamic roads ----------------
+  // A segment that carries no bridge, tunnel, ramp, exit, gore or crossing can
+  // be made wider: passing lanes and time-toll lanes are laid over the base
+  // road by applyRoadDynamics(), which runs after every route rebuild so a
+  // fork or a secret shortcut never leaves stale paint behind.
+  function segNoWiden(s) {
+    return !!(s.sky || s.tunnel || s.bridge || s.ramp || s.sramp != null || s.finish || s.conv > 0 || s.split > 0 || s.merge > 0 || s.gore1 > 0 || s.gorePaint > 0 || s.g2a > 0 || s.srS || s.sr2S);
+  }
+  function applyRoadDynamics() {
+    const segs = G.segments || [], spec = stageSpec();
+    for (let i = 0; i < segs.length; i++) { const s = segs[i]; s.xl = 0; s.xr = 0; s.xnL = 0; s.xnR = 0; s.tolm = 0; s.tolA = ''; s.tolB = ''; s.xg = 0; s.srS = 0; s.srE1 = 0; s.srE2 = 0; s.srW1 = 0; s.srW2 = 0; s.srG1 = 0; s.srG2 = 0; s.sr2S = 0; s.sr2E1 = 0; s.sr2E2 = 0; s.sr2W1 = 0; s.sr2W2 = 0; s.sr2G1 = 0; s.sr2G2 = 0; s.mbar = null; s.mzip = 0; }
+    if (!G.dyn) return;
+    // Passing lanes: extra lanes added on the right shoulder.
+    for (const d of G.dyn.wide) {
+      const i0 = Math.max(0, Math.floor(d.z0 / SEG_LEN)), i1 = Math.min(segs.length - 1, Math.floor(d.z1 / SEG_LEN));
+      const up = d.up * SEG_LEN, dn = d.dn * SEG_LEN;
+      const nL = Math.max(1, Math.round(d.w / XLANE));
+      for (let i = i0; i <= i1; i++) {
+        const s = segs[i];
+        if (segNoWiden(s)) continue;
+        const z = i * SEG_LEN;
+        let f = 1;
+        if (z < d.z0 + up) f = (z - d.z0) / up;
+        else if (z > d.z1 - dn) f = (d.z1 - z) / dn;
+        if (spec.leftHand) { s.xl = Math.max(s.xl, clamp(f, 0, 1) * d.w); s.xnL = Math.max(s.xnL, nL); }
+        else { s.xr = Math.max(s.xr, clamp(f, 0, 1) * d.w); s.xnR = Math.max(s.xnR, nL); }
+      }
+    }
+    // Time-toll lanes: HOV lanes painted down the centre of the road. tolm is
+    // the share of the median lane width open on the segment (0..1).
+    for (const g of G.timeGates || []) {
+      const i0 = Math.max(0, Math.floor(g.z0 / SEG_LEN)), i1 = Math.min(segs.length - 1, Math.floor(g.z1 / SEG_LEN));
+      const up = g.up * SEG_LEN, dn = g.dn * SEG_LEN;
+      for (let i = i0; i <= i1; i++) {
+        const s = segs[i];
+        if (segNoWiden(s)) continue;
+        const z = i * SEG_LEN;
+        let f = 1;
+        if (z < g.z0 + up) f = (z - g.z0) / up;
+        else if (z > g.z1 - dn) f = (g.z1 - z) / dn;
+        f = clamp(f, 0, 1);
+        if (f > s.tolm) { s.tolm = f; s.tolA = g.colA; s.tolB = g.colB; }
+      }
+    }
+    const xings = G.dyn.xing || [];
+    for (let k = 0; k < xings.length; k++) {
+      const xi = xings[k], i0 = Math.floor(xi.z / SEG_LEN);
+      for (let j = 0; j < XING_SEGS; j++) {
+        const s = segs[i0 + j];
+        if (s && !s.sky && !s.tunnel && !s.bridge && !s.sramp && !s.finish) s.xg = j + 1;
+      }
+    }
+    // Fictional slip roads: the rolled exit and entrance ramps plus the
+    // interchange ramps beside each fork exit bend. srS is the side (+1 right,
+    // -1 left), srE1/srE2 the ramp's inner-edge offset from the road centre at
+    // p1/p2, srW1/srW2 its width at p1/p2 and srG1/srG2 the painted gore width
+    // beside it (all in road halves); drawSegment paints them.
+    const rw = (2 / spec.total) * 0.96;
+    for (const q of G.dyn.ramps || []) {
+      const sp = q.span || RAMP_SPAN, i0 = q.k, full = q.w || rw;
+      for (let j = 0; j <= sp && i0 + j < segs.length; j++) {
+        const s = segs[i0 + j];
+        if (s.sky || s.tunnel || s.bridge || s.finish) continue;
+        if (s.srS === q.side) continue;                  // one ramp per side
+        // a second ramp on the same segments (the other side of a fork) takes
+        // the spare slot, so both slip roads show side by side
+        const p = s.srS ? 'sr2' : 'sr';
+        s[p + 'S'] = q.side;
+        s[p + 'E1'] = rampEdgeAt(j, q); s[p + 'E2'] = rampEdgeAt(j + 1, q);
+        s[p + 'W1'] = full * rampTaperAt(j, q); s[p + 'W2'] = full * rampTaperAt(j + 1, q);
+        s[p + 'G1'] = rampGoreAt(j, q); s[p + 'G2'] = rampGoreAt(j + 1, q);
+      }
+    }
+    // Movable barrier zones stamp last: every widen / ramp / gate state is
+    // already reset and restamped above.
+    if (G.dyn.mbar && G.dyn.mbar.length) stampMovableBarriers(segs, spec);
+  }
+  // Movable barrier zones: stamp the zipper barrier x (fraction of the road
+  // half) on every segment of a zone. The barrier runs on the median line,
+  // swings to the far-left edge so the oncoming side joins the player's road,
+  // holds, then swings back to the median line.
+  function stampMovableBarriers(segs, spec) {
+    const zones = (G.dyn && G.dyn.mbar) || [];
+    for (const q of zones) {
+      const k0 = Math.max(0, Math.floor(q.za / SEG_LEN)), k1 = Math.min(segs.length - 1, Math.ceil(q.zd / SEG_LEN));
+      const iA = q.zb / SEG_LEN, iB = q.zc / SEG_LEN, iC = q.zd / SEG_LEN;
+      const from = spec.forkFrac, to = -0.88;
+      for (let i = k0; i <= k1; i++) {
+        let x = 0;
+        if (i <= iA) x = easeInOut(clamp((i - k0) / Math.max(1, iA - k0), 0, 1));
+        else if (i <= iB) x = 1;
+        else x = 1 - easeInOut(clamp((i - iB) / Math.max(1, iC - iB), 0, 1));
+        const s = segs[i];
+        const prev = i > k0 ? segs[i - 1].mbar : null;
+        s.mbar = from + (to - from) * x;
+        s.mzip = 0;
+        if (i === k0) s.mzip = 1;                     // amber start cap where the barrier leaves the median
+        else if (x >= 1 && i <= iB && Math.abs(prev - to) > 1e-6) s.mzip = 2;   // hazard nose where it reaches the far edge
+      }
+    }
+  }
+  function addFeat(z, item) {
+    const idx = clamp(Math.floor(z / SEG_LEN), 0, Math.max(0, G.segments.length - 1));
+    if (!G.featMap) G.featMap = new Map();
+    let arr = G.featMap.get(idx);
+    if (!arr) { arr = []; G.featMap.set(idx, arr); }
+    arr.push(item);
+  }
+  // Cross-street traffic timing: green, then amber, then red for 1.8 s while
+  // one or two cars cross the road. It is a pure function of the clock and the
+  // intersection phase, so nothing has to be spawned or cleaned up.
+  function xingPhase(xi, t) { return ((((t == null ? G.timeElapsed : t) + xi.phase) % XING_PERIOD) + XING_PERIOD) % XING_PERIOD; }
+  function xingState(xi) { const t = xingPhase(xi); return t < XING_RED - XING_AMBER ? 'green' : t < XING_RED ? 'amber' : 'red'; }
+  function xingCarX(xi, k, t) {
+    const tt = xingPhase(xi, t), s = XING_RED + 0.06 + k * 0.42, d = 1.18;
+    if (tt < s || tt > s + d) return null;
+    const u = (tt - s) / d, span = stageSpec().half + 1.45, dir = k === 0 ? xi.dir0 : -xi.dir0;
+    return dir > 0 ? -span + 2 * span * u : span - 2 * span * u;
+  }
+  function xcarKey(xi, k) {
+    const dir = k === 0 ? xi.dir0 : -xi.dir0, L = dir > 0 ? 'R' : 'L';
+    return (xi.van && k === xi.cars - 1 ? 'xvan' : 'xcar') + L + xi.pal;
+  }
+  function xcarWorldW(xi, k) { return (xi.van && k === xi.cars - 1) ? 0.50 : 0.36; }
+
+  // Fresh dynamic-road layout for one run: overpasses, passing lanes and
+  // intersections are rolled from the run seed, placed clear of toll lanes,
+  // hazards, forks, ramps, checkpoints, bridges and tunnels, and only then
+  // painted onto the route. Time-toll lanes are placed first, so the preview
+  // and the demo always have one to show.
+  function initRoadDynamics(minOpenZ) {
+    // Take back the signs and the paint of the last roll, so a fresh roll (a
+    // secret shortcut swaps the road ahead) starts from the bare road.
+    if (G.dyn && G.dyn.signs && G.zoneMap) for (const s of G.dyn.signs) {
+      const arr = G.zoneMap.get(s.idx), i = arr ? arr.indexOf(s.item) : -1;
+      if (i >= 0) arr.splice(i, 1);
+    }
+    G.dyn = null;
+    applyRoadDynamics();
+    G.dyn = { wide: [], over: [], xing: [], signs: [], ramps: [], mbar: [] };
+    G.featMap = new Map();
+    initTimeGates(minOpenZ);
+    const meta = G.routeMeta, def = G.stage, spec = laneSpec(def);
+    if (!meta || !meta.secs || !meta.secs.length) { applyRoadDynamics(); return; }
+    // Interchange slip roads beside each fork exit bend are fixed ground
+    // ramps: they take their place in the ramp list but get no signs.
+    for (const fr of meta.forkRamps || []) G.dyn.ramps.push({ k: fr.k, z: fr.k * SEG_LEN, exit: true, side: fr.side, span: fr.span || RAMP_SPAN, fixed: true, out: fr.out, tail: fr.tail, tr: fr.tr, w: fr.w, t: fr.t, l: fr.l, gl: fr.gl });
+    const r = rng(5231 + G.stageIndex * 613 + (G.runSeed || 0) * 31 + (G.practice == null ? 11 : 0));
+    const cps = meta.cps || [], ramps = meta.ramps || [], forks = meta.forks || [], segs = G.segments;
+    const tolls = G.timeGates || [];
+    const busy = (z, before, after) => {
+      if (cps.some(cp => cp.z > z - before && cp.z < z + after)) return true;
+      if (ramps.some(rp => rp.z > z - before && rp.z < z + after)) return true;
+      if (forks.some(f => z > f.promptZ - before - 1200 && z < f.goreZ + after + 9000)) return true;
+      return false;
+    };
+    const clearSpan = (a, b) => {
+      if (a < 2400 || b > G.finishZ - 70 * SEG_LEN) return false;
+      const i0 = Math.max(0, Math.floor(a / SEG_LEN)), i1 = Math.min(segs.length - 1, Math.ceil(b / SEG_LEN));
+      for (let i = i0; i <= i1; i++) if (segNoWiden(segs[i])) return false;
+      return true;
+    };
+    // The toll reserve starts at the pass card, TIME_CARD_LEAD segments before
+    // the lane paint: nothing else may stand in that stretch.
+    const nearToll = (a, b, m) => tolls.some(g => g.passZ < b + m * SEG_LEN && g.z1 > a - m * SEG_LEN);
+    // Expressway cadence: every section gets its overpasses, passing lanes and
+    // at-grade crossings spread over the WHOLE section in bands (about one per
+    // band), so freeway furniture recurs on and off for the entire stage and no
+    // section runs dry, instead of one or two clumped near the start. Each band
+    // tries its normal clearance rules first, then a tighter relaxed set, and a
+    // section that still has nothing gets a last placement over its full span.
+    const inBands = (a, b, band, place) => {
+      const span = b - a;
+      if (span < 4) return 0;
+      const n = Math.max(1, Math.round(span / band)), bw = span / n;
+      let done = 0;
+      for (let k = 0; k < n; k++) {
+        const lo = Math.round(a + k * bw + 3), hi = Math.round(a + (k + 1) * bw - 3);
+        if (hi >= lo && place(lo, hi)) done++;
+      }
+      if (!done) place(a, b);
+      return done;
+    };
+    // 1) overpasses: about one every 250 segments of every section, style
+    // picked per run. No rail bridge: the train span is gone.
+    const overKeys = ['overHighway', 'overArch', 'overPipe'];
+    const placeOver = (lo, hi) => {
+      for (let pass = 0; pass < 2; pass++) {
+        for (let tries = 0; tries < 24; tries++) {
+          const z = Math.round(lo + r() * (hi - lo)) * SEG_LEN;
+          if (busy(z, pass ? 400 : 1400, pass ? 600 : 2200)) continue;
+          if (G.dyn.over.some(o => Math.abs(o.z - z) < (pass ? 34 : 84) * SEG_LEN)) continue;
+          if (nearToll(z, z, pass ? 4 : 16)) continue;
+          if (G.dyn.wide.some(w => z > w.z0 - 12 * SEG_LEN && z < w.z1 + 12 * SEG_LEN)) continue;
+          if (G.dyn.xing.some(x => Math.abs(x.z - z) < 16 * SEG_LEN)) continue;
+          if (!clearSpan(z - 2 * SEG_LEN, z + 4 * SEG_LEN)) continue;
+          const key = overKeys[Math.floor(r() * overKeys.length)];
+          G.dyn.over.push({ z: z, idx: clamp(Math.floor(z / SEG_LEN), 0, segs.length - 1), key: key });
+          addFeat(z, { key: key, offset: 0, worldW: 3.9, st: {} });
+          return true;
+        }
+      }
+      return false;
+    };
+    for (const sc of meta.secs) {
+      const a = Math.ceil((sc.z0 + 60 * SEG_LEN) / SEG_LEN), b = Math.floor((sc.z1 - 60 * SEG_LEN) / SEG_LEN);
+      inBands(a, b, 250, placeOver);
+    }
+    // 2) passing lanes: about one every 520 segments of every section, added
+    // on the RIGHT, 56-99 segments long and sometimes two lanes wide. They open
+    // from the right shoulder and merge back the same way, like a real
+    // add-a-lane.
+    const placeWide = (lo, hi) => {
+      const len = 56 + Math.floor(r() * 44), up = 20, dn = 18, total = len + up + dn;
+      if (hi - lo < total) lo = Math.max(lo, Math.round((lo + hi - total) / 2));
+      const room = Math.max(0, hi - lo - total);
+      for (let pass = 0; pass < 2; pass++) {
+        for (let tries = 0; tries < 20; tries++) {
+          const a = Math.round(lo + r() * room) * SEG_LEN, b = a + total * SEG_LEN;
+          if (busy(a + up * SEG_LEN, pass ? 700 : 2200, pass ? 800 : 2600)) continue;
+          if (!clearSpan(a - 2 * SEG_LEN, b + 2 * SEG_LEN)) continue;
+          if (nearToll(a, b, pass ? 6 : 24)) continue;
+          if (G.dyn.over.some(o => o.z > a - 14 * SEG_LEN && o.z < b + 14 * SEG_LEN)) continue;
+          if (G.dyn.wide.some(w => a < w.z1 + (pass ? 10 : 22) * SEG_LEN && b > w.z0 - (pass ? 10 : 22) * SEG_LEN)) continue;
+          if (G.dyn.xing.some(x => a < x.z + (XING_SEGS + (pass ? 8 : 24)) * SEG_LEN && b > x.z - (pass ? 8 : 24) * SEG_LEN)) continue;
+          const nL = r() < 0.22 && len >= 70 ? 2 : 1;
+          // Passing lanes open on the player's own shoulder: right on right-hand
+          // stages, left on the left-hand bonus stage.
+          const wSide = spec.leftHand ? -1 : 1;
+          G.dyn.wide.push({ z0: a, z1: b, up: up, dn: dn, side: wSide, w: nL * XLANE });
+          addDynSign(a - 42 * SEG_LEN, 'signLaneOpen', wSide * (spec.half + 0.30), 1.0);
+          addDynSign(b - 46 * SEG_LEN, 'signLaneEnd', wSide * (spec.half + nL * XLANE + 0.30), 1.0);
+          return true;
+        }
+      }
+      return false;
+    };
+    for (const sc of meta.secs) {
+      const a = Math.ceil((sc.z0 + 50 * SEG_LEN) / SEG_LEN), b = Math.floor((sc.z1 - 50 * SEG_LEN) / SEG_LEN);
+      inBands(a, b, 520, placeWide);
+    }
+    // 3) No at-grade crossings: every stage is a motorway, so cross roads pass
+    // over on the overpass bridges placed above instead of meeting the
+    // carriageway at signals.
+    // 4) fictional exit and entrance ramps: ground slip roads that peel off
+    // or join the land-side shoulder as scenery. The player cannot drive on
+    // them, so they never change the road; drawSegment paints each one as a
+    // real lane bending away from the highway. Each exit gets a named roadside
+    // advance sign 44 segments ahead (EXIT n / name / 1/2 MILE) and a named
+    // overhead exit gantry at the gore; each entrance gets an ON RAMP / MERGE
+    // advance sign. A mile marker stands beside the ramp on the same numbering
+    // as the barrier mileposts.
+    const RAMP_W = 0.96;                                     // advance sign width
+    const RAMP_SIGN_X = 1.13 + RAMP_W * ROAD_KEEP * 0.5;     // sign's inner edge just clear of the rumble strip
+    const mileN = z => 1 + (Math.floor(z / (MILE_SEGS * SEG_LEN)) % 99);
+    const exitNames = EXIT_NAMES[G.stageIndex % EXIT_NAMES.length];
+    // The ramp's strip runs from the shoulder line to 2.95 road halves out on
+    // its side. Overhead frames (gantries, arches) and road signs already in
+    // the strip block placement; roadside scenery props in it are cleared.
+    const hitsStrip = (off, halfW, side) => side * off + halfW > 0.95 && side * off - halfW < 2.95;
+    const blockIn = (q0, q1, side) => {
+      for (let q = q0; q <= q1; q++) {
+        for (const s of segs[q].sprites) if (Math.abs(s.offset) < 0.9 && s.worldW > 1.5) return true;
+        const zl = G.zoneMap.get(q);
+        if (zl) for (const it of zl) if (hitsStrip(it.offset, it.worldW * 0.5, side)) return true;
+      }
+      return false;
+    };
+    const clearStrip = (q0, q1, side) => {
+      for (let q = q0; q <= q1; q++) {
+        const sp = segs[q].sprites;
+        for (let i = sp.length - 1; i >= 0; i--) {
+          const s = sp[i];
+          if (Math.abs(s.offset) >= 0.9 && hitsStrip(s.offset, s.worldW * 0.5, side)) sp.splice(i, 1);
+        }
+      }
+    };
+    const placeRamp = (lo, hi) => {
+      for (let pass = 0; pass < 2; pass++) {
+        for (let tries = 0; tries < 26; tries++) {
+          const k = Math.round(lo + r() * (hi - lo)), z = k * SEG_LEN;
+          const exit = r() < 0.58, side = coastLandSide(def, 1);
+          if (busy(z, pass ? 500 : 1500, pass ? 700 : 2600)) continue;
+          if (nearToll(z, z + RAMP_SPAN * SEG_LEN, pass ? 5 : 16)) continue;
+          if (!clearSpan(z - 2 * SEG_LEN, z + (RAMP_SPAN + 2) * SEG_LEN)) continue;
+          if (G.dyn.over.some(o => Math.abs(o.z - z) < (pass ? 30 : 70) * SEG_LEN || (o.z > z - 8 * SEG_LEN && o.z < z + (RAMP_SPAN + 20) * SEG_LEN))) continue;
+          if (G.dyn.wide.some(w => z > w.z0 - 12 * SEG_LEN && z < w.z1 + 12 * SEG_LEN)) continue;
+          if (G.dyn.xing.some(x => x.z > z - 18 * SEG_LEN && x.z < z + (RAMP_SPAN + 18) * SEG_LEN)) continue;
+          if (G.dyn.ramps.some(q => z < q.z + ((q.span || RAMP_SPAN) + (pass ? 14 : 40)) * SEG_LEN && z > q.z - (pass ? 110 : 190) * SEG_LEN)) continue;
+          const sk = k - 44, mk = k + (exit ? -4 : RAMP_SPAN + 4), en = mileN(z);
+          if (sk < 8 || !clearSpan(sk * SEG_LEN - SEG_LEN, sk * SEG_LEN + SEG_LEN)) continue;
+          // keep the signs clear of sign bridges and arches: the exit gantry
+          // stands where the exit lane starts, the advance sign 44 segments
+          // before it, and nothing overhead may stand between the two
+          if (blockIn(k - 16, k + RAMP_SPAN + 1, side) || blockIn(sk - 30, sk + 16, side) || blockIn(mk, mk, side)) continue;
+          clearStrip(k - 14, k + RAMP_SPAN + 2, side); clearStrip(sk - 8, sk + 8, side); clearStrip(mk, mk, side);
+          G.dyn.ramps.push({ z: z, k: k, exit: exit, side: side, span: RAMP_SPAN, no: en });
+          if (exit) {
+            const nm = exitNames[(en - 1) % exitNames.length];
+            Art.exitSigns(G.stageIndex, [{ n: en, name: nm, side: side, twoWay: !!def.oncoming }]);
+            addDynSign((k - 3) * SEG_LEN, 'xgate' + G.stageIndex + '_' + en, 0, 3.24);
+            addDynSign(sk * SEG_LEN, 'xsign' + G.stageIndex + '_' + en, side * spec.half * RAMP_SIGN_X, RAMP_W);
+          } else {
+            addDynSign(sk * SEG_LEN, 'signOnRamp', side * spec.half * RAMP_SIGN_X, RAMP_W);
+          }
+          addDynSign(mk * SEG_LEN, 'mile' + en, side * (spec.half + 0.07), 0.17);
+          return true;
+        }
+      }
+      return false;
+    };
+    for (const sc of meta.secs) {
+      const a = Math.ceil((sc.z0 + 70 * SEG_LEN) / SEG_LEN), b = Math.floor((sc.z1 - 70 * SEG_LEN) / SEG_LEN);
+      inBands(a, b, 560, placeRamp);
+    }
+    // 5) expressway mileposts: a small green marker on the left barrier on
+    // every mile of the route, so every stage reads as a numbered expressway.
+    // Posts stay clear of bridges, tunnels, forks, ramps, toll lanes and of
+    // any roadside prop that already stands in the same spot.
+    for (let k = MILE_SEGS; k < segs.length - 200; k += MILE_SEGS) {
+      const z = k * SEG_LEN;
+      if (segNoWiden(segs[k - 1]) || segNoWiden(segs[k]) || segNoWiden(segs[k + 1])) continue;
+      if (busy(z, 600, 600) || nearToll(z, z, 2)) continue;
+      if (G.dyn.wide.some(w => z > w.z0 - 400 && z < w.z1 + 400)) continue;
+      if (G.dyn.ramps.some(q => Math.abs(q.k - k) <= 6)) continue;
+      let clash = false;
+      for (let q = k - 1; q <= k + 1 && !clash; q++) {
+        const arr = G.zoneMap.get(q);
+        if (arr) for (const it of arr) if (Math.abs(it.offset * spec.half + spec.half + 0.07) < 0.32) { clash = true; break; }
+      }
+      if (clash) continue;
+      addDynSign(z, 'mile' + (1 + (Math.floor(z / (MILE_SEGS * SEG_LEN)) % 99)), -(spec.half + 0.07), 0.17);
+    }
+    // 6) Sunset Coast movable barrier: the coastal expressway is two-way, and
+    // in a few long stretches a zipper barrier slides from the median line
+    // over to the far edge, easing the player onto the other carriageway where
+    // the oncoming traffic would normally run. Oncoming cars stay out of the
+    // open stretch, and the barrier slides home before the zone ends.
+    if (def.zipBarrier) {
+      // Segments a zipper zone may never cover: flyover/tunnel spans, the
+      // finish, merges and the painted fork gores.
+      const hard = i => { const s = segs[i]; return !!(s.sky || s.tunnel || s.finish || s.conv > 0 || s.split > 0 || s.merge > 0 || s.gore1 > 0 || s.gorePaint > 0); };
+      const spanOk = (k0, total) => {
+        for (let i = Math.max(0, k0 - 2); i <= Math.min(segs.length - 1, k0 + total + 2); i++) if (hard(i)) return false;
+        return true;
+      };
+      // Long slide (64 segments, about two seconds at racing speed) so the
+      // barrier's run across the lanes reads clearly ahead of the car; hold
+      // 104-148 segments, then slide home. Ramps and passing lanes are not
+      // checked: on the coast they sit on the right, the zipper runs left.
+      const placeZip = (lo, hi) => {
+        if (G.dyn.mbar.length >= 5) return false;
+        const slide = 64, holdLen = 104 + Math.floor(r() * 44), total = slide * 2 + holdLen;
+        if (hi - lo < total + 19) return false;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let tries = 0; tries < 18; tries++) {
+            const k0 = Math.round(lo + 8 + r() * Math.max(0, hi - lo - total - 16));
+            const ka = k0 * SEG_LEN, kd = (k0 + total) * SEG_LEN;
+            if (cps.some(cp => cp.z > ka - 2000 && cp.z < kd + 4000)) continue;
+            if (forks.some(f => kd > f.promptZ - 3000 && ka < f.goreZ + 16000)) continue;
+            if (nearToll(ka, kd, pass ? 6 : 18)) continue;
+            if (G.dyn.mbar.some(q => ka < q.zd + 60 * SEG_LEN && kd > q.za - 60 * SEG_LEN)) continue;
+            if (!spanOk(k0, total)) continue;
+            G.dyn.mbar.push({ k0: k0, za: ka, zb: (k0 + slide) * SEG_LEN, zc: (k0 + slide + holdLen) * SEG_LEN, zd: kd });
+            return true;
+          }
+        }
+        return false;
+      };
+      for (const sc of meta.secs) {
+        const a = Math.ceil((sc.z0 + 46 * SEG_LEN) / SEG_LEN), b = Math.floor((sc.z1 - 30 * SEG_LEN) / SEG_LEN);
+        inBands(a, b, 2400, placeZip);
+      }
+      // Fallback: a zone in the start section ahead of the first fork prompt.
+      if (!G.dyn.mbar.length) {
+        const sc = meta.secs[0], kS = Math.max(70, Math.ceil((sc.z0 + 22 * SEG_LEN) / SEG_LEN));
+        const kE = forks.length ? Math.floor((forks[0].promptZ - 30 * SEG_LEN) / SEG_LEN) : Math.floor((sc.z1 - 30 * SEG_LEN) / SEG_LEN);
+        for (const z of [64, 48, 34]) {
+          const total = z * 2 + 96;
+          for (let k = kS; k <= kE - total; k++) {
+            if (spanOk(k, total)) { G.dyn.mbar.push({ k0: k, za: k * SEG_LEN, zb: (k + z) * SEG_LEN, zc: (k + z + 96) * SEG_LEN, zd: (k + total) * SEG_LEN }); k = 1e9; break; }
+          }
+          if (G.dyn.mbar.length) break;
+        }
+      }
+    }
+    applyRoadDynamics();
+  }
+
   // ---------------- attract mode ----------------
   // After the boot cards, a live demo race runs on a random stage, era, car
   // and paint until the player presses START. It never unlocks stages, never
@@ -1772,8 +2736,8 @@
       for (let k = 0; k < fi; k++) G.plan.choices[k] = 0;
       G.forkZ = fi + 1 < nF ? G.routeMeta.forks[fi + 1].promptZ : 1e9;
       G.interZ = fi + 1 < nF ? G.routeMeta.forks[fi + 1].goreZ : 1e9;
-      // After the first fork the oncoming lanes belong to the player, as in a race.
-      G.oncomingCut = !!G.stage.oncoming;
+      // On two-way stages the oncoming lanes stay oncoming for the whole run.
+      G.oncomingCut = false;
       // Restart the traffic stream from the new spot: the waves placed around
       // the old start are behind the car now.
       G.cars = []; trafficCursor = G.position + PLAYER_Z + 6000;
@@ -1784,12 +2748,13 @@
     }
     G.eras = []; G.eras[sec0] = era; G.secIdx = sec0;
     G.era.cur = era; G.era.prev = era; G.era.t = 1; G.assets = eraAssets(era);
+    // Skip the time gates whose cards are already behind the demo start, so
+    // every demo jump comes from a card the demo can really take.
+    for (const g of G.timeGates) if (g.z < G.position + PLAYER_Z + 2000 || g.passZ < G.position + PLAYER_Z + 2400) g.done = true;
     G.state = 'attract'; G.attr = { lane: 0, think: 0 };
     G.speed = MAX_SPEED * 0.74; G.goT = 10; G.time = 99; G.score = 0; G.stageT = 0; G.camHy = 0; G.camRoll = 0;
-    G.secFlux = 40 + Math.random() * 44;
-    G.fluxCrashRef = 0; G.fluxNearRef = 0;
     const spec = stageSpec();
-    G.attr.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), spec.total - 1);
+    G.attr.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), laneTop());
     G.introT = 0;
     if (audio.ctx && !SETTINGS.muted) { audio.setPaused(false); stageMusicStart(); }
     if (sfx) { audio.ensure(); audio.sfxPass(); }
@@ -1817,7 +2782,7 @@
   // that gets inside its path.
   function attractDrive(dt) {
     const spec = stageSpec(), absZ = G.position + PLAYER_Z;
-    const l0 = laneStart(), l1 = spec.total - 1, lw = spec.laneW;
+    const l0 = laneStart(), l1 = laneTop(), lw = spec.laneW;
     const at = G.attr, segs = G.segments, sn = segs.length;
     const spd = Math.max(G.speed, MAX_SPEED * 0.25);
     // Seconds until the car's box reaches ours (the HIT_Z window); 9 = no
@@ -1943,15 +2908,35 @@
         if (!bad) guard = x;
       }
     }
-    const tx = guard != null ? guard : laneCenterX(spec, at.lane);
+    // Time-toll aiming: once a pass card or its toll lane is ahead, line up
+    // with the median lane and take the card and the gantry, so the demo shows
+    // the time jump.
+    let tollX = null;
+    if (G.timeGates) for (let i = 0; i < G.timeGates.length; i++) {
+      const g = G.timeGates[i];
+      if (g.done) continue;
+      const ahead = g.z - absZ;
+      if (ahead < -400 || ahead > 210 * SEG_LEN) continue;
+      if (absZ >= g.passZ - 30 * SEG_LEN) { tollX = g.laneX; break; }
+    }
+    // Traffic lights: hold at the stop bar while the crossing is red for the
+    // time the car would arrive inside the intersection.
+    let hold = false;
+    if (G.dyn && G.dyn.xing) for (let i = 0; i < G.dyn.xing.length; i++) {
+      const xi = G.dyn.xing[i], dz = xi.zc - absZ;
+      if (dz < spd * 0.42 + 300 || dz > spd * 1.25 + 900) continue;
+      const tp = xingPhase(xi, G.timeElapsed + (dz - 700) / spd);
+      if (tp > XING_RED - 0.5 && tp < XING_RED + 0.06 + xi.cars * 0.42 + 1.18 + 0.25) { hold = true; break; }
+    }
+    const tx = tollX != null ? tollX : (guard != null ? guard : laneCenterX(spec, at.lane));
     const dx = tx - G.playerX;
     const steer = Math.abs(dx) < 0.03 ? 0 : (dx > 0 ? 1 : -1);
-    const laneT = laneTime(at.lane);
-    const guardBrake = guard != null && gT < 0.3 && Math.abs(dx) > 0.45;
-    const brake = guardBrake || (laneT < 1.1 && Math.abs(dx) < 0.2 && G.speed > MAX_SPEED * 0.3);
+    const laneT = tollX != null ? 9 : laneTime(at.lane);
+    const guardBrake = guard != null && tollX == null && gT < 0.3 && Math.abs(dx) > 0.45;
+    const brake = hold || guardBrake || (laneT < 1.1 && Math.abs(dx) < 0.2 && G.speed > MAX_SPEED * 0.3);
     // Lift off the gas when the lane ahead is closing up, so the car meets
     // traffic at a calm speed instead of charging every gap at top speed.
-    const ease = laneT < 2.2 && Math.abs(dx) < 0.3 && guard == null;
+    const ease = laneT < 2.2 && Math.abs(dx) < 0.3 && guard == null && tollX == null;
     const gasOn = !brake && !ease;
     return { steer: steer, brake: brake, gas: gasOn };
   }
@@ -1997,7 +2982,7 @@
     }
     if (best == null) return;
     G.playerX = clamp(G.playerX + clamp(best - G.playerX, -6.5 * dt, 6.5 * dt), -spec.half + 0.02, spec.half - 0.02);
-    at.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), spec.total - 1);
+    at.lane = clamp(Math.floor((G.playerX + spec.half) / spec.laneW), laneStart(), laneTop());
   }
   // End the boot intro at once and start the attract demo. sfx adds the menu
   // blip when the player skipped it.
@@ -2051,10 +3036,15 @@
     saveSettings();
     audio.ensure(); audio.sfxPass();
   }
-  function openCarSelect() {
+  // CAR SELECT opens from the title menu or from STAGE SELECT (C key or the
+  // CAR button); ENTER, ESC or a tap outside the panel goes back to the screen
+  // it came from.
+  let carSelectBack = 'title';
+  function openCarSelect(from) {
     audio.ensure();
     audio.sfxPass();
     clearKeys();
+    carSelectBack = from === 'practice' ? 'practice' : 'title';
     G.state = 'carselect';
   }
   // STAGE SELECT lists every stage (locked ones can be previewed but not
@@ -2102,19 +3092,37 @@
   // a fork split (gore nose and branch) or the finish arch.
   function practiceWindow() {
     const f = G.routeMeta.forks, n = sectionCount(G.stage), sec = G.preview.sec;
+    // Fork sections show the split itself: the gantry at the gore nose, the
+    // exit bend with the skyline panning out, and the branch road beyond it,
+    // so the pan before the road merges back is on show.
+    if (sec >= 1 && sec < n - 1) {
+      const g = f[sec - 1].goreZ;
+      return { z0: Math.max(2000, g - 90 * SEG_LEN), z1: Math.min(G.finishZ - 4 * SEG_LEN, g + 150 * SEG_LEN) };
+    }
+    // The start and finish sections prefer a time-toll lane of this section, so
+    // the preview shows the toll billboard, the lane opening, the pass card and
+    // the reader gantry. The second of the three lanes is picked.
+    const sc = (G.routeMeta.secs || []).find(s => s.sec === sec);
+    if (sc && G.timeGates && G.timeGates.length) {
+      const sets = G.timeGates.filter(g => g.z0 > sc.z0 && g.z1 <= sc.z1);
+      if (sets.length) {
+        const g = sets[Math.min(1, sets.length - 1)];
+        const z0 = Math.max(2000, g.z0 - 46 * SEG_LEN), z1 = Math.min(G.finishZ - 4 * SEG_LEN, g.z1 + 22 * SEG_LEN);
+        if (z1 - z0 > 70 * SEG_LEN) return { z0: z0, z1: z1 };
+      }
+    }
     if (sec <= 0) {
       const z0 = 3000;
       const end = f.length ? f[0].goreZ - 34 * SEG_LEN : G.finishZ - 120 * SEG_LEN;
-      return { z0: z0, z1: Math.max(z0 + 50 * SEG_LEN, Math.min(end, z0 + 105 * SEG_LEN)) };
+      return { z0: z0, z1: Math.max(z0 + 50 * SEG_LEN, Math.min(end, z0 + 150 * SEG_LEN)) };
     }
-    if (sec >= n - 1) return { z0: Math.max(2000, G.finishZ - 112 * SEG_LEN), z1: G.finishZ - 4 * SEG_LEN };
-    const g = f[sec - 1].goreZ;
-    return { z0: Math.max(2000, g - 80 * SEG_LEN), z1: g + 92 * SEG_LEN };
+    // Finish section: the last stretch into the goal arch.
+    return { z0: Math.max(2000, G.finishZ - 112 * SEG_LEN), z1: G.finishZ - 4 * SEG_LEN };
   }
   // Lane for the preview car: near the middle of the player's side, clear of
   // fork gores over the window and clear of hazard patches.
   function practiceLane(z0, z1) {
-    const spec = stageSpec(), l0 = laneStart(), l1 = spec.total - 1, mid = (l0 + l1) / 2;
+    const spec = stageSpec(), l0 = laneStart(), l1 = laneTop(), mid = (l0 + l1) / 2;
     const order = [];
     for (let l = l0; l <= l1; l++) order.push(l);
     order.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
@@ -2143,21 +3151,25 @@
     p.stage = clamp(p.stage | 0, 0, STAGE_DEFS.length - 1);
     p.sec = clamp(p.sec | 0, 0, sectionCount(def) - 1);
     loadStage(p.stage, false);
-    // Preview the right-hand (or middle) branch at every fork; on the two-way
-    // stages the oncoming lanes become player lanes after the first fork.
+    // Preview the right-hand (or middle) branch at every fork. On two-way
+    // stages the oncoming lanes stay oncoming for the whole preview.
     G.plan.choices = def.forks.map(() => 1);
-    G.oncomingCut = !!def.oncoming && p.sec >= 1;
+    G.oncomingCut = false;
     rebuildRoute();
     initZones();
     G.eras = [p.era]; G.secIdx = p.sec;
     G.era.cur = p.era; G.era.prev = p.era; G.era.t = 1; G.assets = eraAssets(p.era, def);
     const w = practiceWindow(), spec = stageSpec();
-    G.practiceWorld = { z0: w.z0, z1: w.z1, lane: practiceLane(w.z0, w.z1) };
+    // When the window shows a time-toll lane the preview car drives the median
+    // lane itself; every other window keeps the middle lane of our side.
+    const pvGate = (G.timeGates || []).find(g => g.z0 >= w.z0 && g.z1 <= w.z1);
+    G.practiceWorld = { z0: w.z0, z1: w.z1, lane: practiceLane(w.z0, w.z1), x: pvGate ? pvGate.laneX : null };
     G.speed = 4600; G.position = Math.max(0, Math.round(w.z0 - PLAYER_Z)); G.bgOffset = 0;
-    G.playerX = laneCenterX(spec, G.practiceWorld.lane); G.steerVis = 0;
-    G.camHy = 0; G.camRoll = 0; G.turboCharge = 0; G.turboActive = false; G.crash = 0; G.grace = 0;
+    G.playerX = G.practiceWorld.x != null ? G.practiceWorld.x : laneCenterX(spec, G.practiceWorld.lane); G.steerVis = 0;
+    G.camHy = 0; G.camRoll = 0; G.turboCharge = 0; G.turboPrime = 0; G.turboActive = false; G.crash = 0; G.grace = 0;
     const sg = findSegment(G.position + PLAYER_Z);
     G.sky.prev = G.sky.cur = (sg && sg.view) || 0; G.sky.t = 1;
+    G.skyPan = (sg && sg.skyPan) || 0;
     practiceFillTraffic();
   }
   function updatePracticeWorld(dt) {
@@ -2173,7 +3185,7 @@
       G.sky.prev = G.sky.cur = (sg && sg.view) || 0; G.sky.t = 1;
       practiceFillTraffic();
     } else G.position += G.speed * dt;
-    G.playerX = laneCenterX(spec, pv.lane) + Math.sin(G.timeElapsed * 0.5) * 0.09;
+    G.playerX = (pv.x != null ? pv.x : laneCenterX(spec, pv.lane)) + Math.sin(G.timeElapsed * 0.5) * 0.09;
     const seg = findSegment(G.position + PLAYER_Z);
     G.bgOffset += stageCurve(seg) * (G.speed / MAX_SPEED) * dt * 78;
     updateSky(dt);
@@ -2194,6 +3206,477 @@
     audio.ensure(); audio.sfxPass();
     syncPreviewWorld();
     G.state = 'title';
+  }
+
+  // ---------------- STAGE MAP: Esri basemap, live weather, route analytics ----------------
+  // Real-world setting of each stage. It is used ONLY for the live basemap
+  // tiles and the live weather lookup; the race route is fictional (drawn as a
+  // schematic overlay on top of the basemap).
+  const STAGE_PLACES = [
+    { name: 'MIAMI', lat: 25.76, lon: -80.19 },
+    { name: 'BIG SUR', lat: 36.27, lon: -121.81 },
+    { name: 'SEATTLE', lat: 47.61, lon: -122.33 },
+    { name: 'BOSTON', lat: 42.36, lon: -71.06 },
+    { name: 'SEDONA', lat: 34.87, lon: -111.76 },
+    { name: 'SAN FRANCISCO', lat: 37.77, lon: -122.42 },
+    { name: 'GOLD COUNTRY', lat: 38.02, lon: -120.62 },
+    { name: 'TAMPA', lat: 27.95, lon: -82.46 }
+  ];
+  const MAP_X = 8, MAP_Y = 26, MAP_W = 304, MAP_H = 140, MAP_TW = 128;
+  const MAP_ARCGIS = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/';
+
+  // Route analytics: a local record only (localStorage, never sent anywhere) of
+  // runs, crashes, near misses and time-toll crossings per stage, binned over
+  // 96 buckets of the stage length. STAGE MAP marks the busiest buckets.
+  const AN_BUCKETS = 96;
+  function loadAnalytics() {
+    try {
+      const o = JSON.parse(localStorage.getItem('overdrive2019.analytics') || 'null');
+      if (o && typeof o === 'object' && o.stages && typeof o.stages === 'object') return o;
+    } catch (e) { /* storage can be off */ }
+    return { stages: {} };
+  }
+  let analytics = loadAnalytics();
+  function saveAnalytics() { try { localStorage.setItem('overdrive2019.analytics', JSON.stringify(analytics)); } catch (e) { /* ignore */ } }
+  function anStage(idx) {
+    const k = String(idx | 0);
+    let st = analytics.stages[k];
+    if (!st || typeof st !== 'object') st = analytics.stages[k] = { runs: 0, crashes: 0, nearMisses: 0, tolls: 0, hot: [] };
+    if (!Array.isArray(st.hot) || st.hot.length !== AN_BUCKETS) {
+      const hot = [];
+      for (let i = 0; i < AN_BUCKETS; i++) hot.push({ c: 0, n: 0, t: 0 });
+      st.hot = hot;
+    }
+    return st;
+  }
+  function anHot(kind, z) {
+    // Attract-mode demo driving never counts: only the player's own runs.
+    if (G.attr || G.state === 'attract' || G.stageIndex == null || !G.routeMeta || !(G.finishZ > 0)) return;
+    const b = clamp(Math.floor(z / G.finishZ * AN_BUCKETS), 0, AN_BUCKETS - 1);
+    const st = anStage(G.stageIndex);
+    if (kind === 'c') st.crashes++; else if (kind === 'n') st.nearMisses++; else st.tolls++;
+    st.hot[b][kind]++;
+    G.anDirty = true;
+  }
+  function anFlush() { if (G.anDirty) { G.anDirty = false; saveAnalytics(); } }
+  function anRun() {
+    if (G.attr || G.state === 'attract' || G.stageIndex == null) return;
+    anStage(G.stageIndex).runs++;
+    G.anDirty = true; anFlush();
+  }
+
+  // Live weather from Open-Meteo (free, no key) for the stage's setting. A
+  // fresh reading (45 min) sends rollWeather to the matching sky when the
+  // stage's own weather pool can show it; otherwise the stage pool decides.
+  function loadSavedLiveWeather() {
+    try {
+      const o = JSON.parse(localStorage.getItem('overdrive2019.livewx') || 'null');
+      if (o && typeof o === 'object' && o.stage >= 0 && o.stage < STAGE_DEFS.length && o.wx) return o;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function liveWeatherFor(idx) {
+    const lw = G.liveWeather;
+    if (!lw || lw.stage !== idx) return null;
+    if (Date.now() - (lw.ts || 0) > 45 * 60 * 1000) return null;
+    return lw;
+  }
+  function wmoToWx(code) {
+    if (code === 45 || code === 48) return 'fog';
+    if (code >= 51 && code <= 67) return 'rain';
+    if (code >= 71 && code <= 77) return 'snow';
+    if (code >= 80 && code <= 82) return 'rain';
+    if (code === 85 || code === 86) return 'snow';
+    if (code >= 95) return 'storm';
+    return 'clear';
+  }
+  function wmoText(code) {
+    if (code === 0) return 'CLEAR SKY'; if (code <= 2) return 'PARTLY CLOUDY'; if (code === 3) return 'OVERCAST';
+    if (code <= 48) return 'FOG'; if (code <= 57) return 'DRIZZLE'; if (code <= 67) return 'RAIN';
+    if (code <= 77) return 'SNOW'; if (code <= 82) return 'SHOWERS'; if (code <= 86) return 'SNOW SHOWERS';
+    if (code <= 99) return 'THUNDERSTORM'; return 'MIXED';
+  }
+  function fetchLiveWeather(idx, m) {
+    const pl = STAGE_PLACES[idx];
+    const done = res => {
+      if (G.map !== m) return;
+      if (!res) { m.weather = { state: 'offline', place: pl.name }; return; }
+      const wx = wmoToWx(res.code);
+      m.weather = { state: 'ok', place: pl.name, temp: res.temp, wind: res.wind, code: res.code, wx: wx, text: wmoText(res.code) };
+      G.liveWeather = { stage: idx, wx: wx, code: res.code, temp: res.temp, place: pl.name, ts: Date.now() };
+      try { localStorage.setItem('overdrive2019.livewx', JSON.stringify(G.liveWeather)); } catch (e) { /* ignore */ }
+    };
+    try {
+      if (!window.fetch) { done(null); return; }
+      const ctl = window.AbortController ? new AbortController() : null;
+      const timer = setTimeout(() => { if (ctl) { try { ctl.abort(); } catch (e) { /* ignore */ } } done(null); }, 7000);
+      const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + pl.lat + '&longitude=' + pl.lon + '&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto';
+      fetch(url, ctl ? { signal: ctl.signal } : undefined).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(j => {
+        clearTimeout(timer);
+        const c = j && j.current;
+        if (!c || c.temperature_2m == null) throw new Error('no data');
+        done({ temp: Math.round(c.temperature_2m), wind: Math.round(c.wind_speed_10m == null ? 0 : c.wind_speed_10m), code: c.weather_code | 0 });
+      }).catch(() => { clearTimeout(timer); done(null); });
+    } catch (e) { done(null); }
+  }
+
+  // Esri ArcGIS World Street Map tiles (public basemap, no key) around the
+  // stage's real-world setting. Tiles sit behind the schematic route overlay.
+  // With no network, or when any tile fails, the built-in pixel map is shown.
+  function lonToTilePx(lon, z) { return (lon + 180) / 360 * 256 * Math.pow(2, z); }
+  function latToTilePx(lat, z) { const s = Math.sin(clamp(lat, -85, 85) * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * Math.pow(2, z); }
+  function mapTiles(idx) {
+    const pl = STAGE_PLACES[idx], z = 12;
+    const cx = lonToTilePx(pl.lon, z), cy = latToTilePx(pl.lat, z);
+    // each 256 px tile is drawn at MAP_TW (128), so the viewport covers
+    // 2 * MAP_W by 2 * MAP_H standard tile pixels around the centre
+    const tx0 = Math.floor((cx - MAP_W) / 256), tx1 = Math.floor((cx + MAP_W) / 256);
+    const ty0 = Math.floor((cy - MAP_H) / 256), ty1 = Math.floor((cy + MAP_H) / 256);
+    const tiles = { state: 'loading', t0: Date.now(), list: [] };
+    const total = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+    let ok = 0, fail = 0;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const img = new Image();
+      const rec = { img: img, dx: Math.round((tx * 256 - cx) / 2 + MAP_W / 2), dy: Math.round((ty * 256 - cy) / 2 + MAP_H / 2), done: false };
+      img.onload = () => { rec.done = true; ok++; if (ok + fail === total) tiles.state = fail ? 'off' : 'ok'; };
+      img.onerror = () => { fail++; if (ok + fail === total) tiles.state = fail ? 'off' : 'ok'; };
+      img.src = MAP_ARCGIS + z + '/' + ty + '/' + tx;
+      tiles.list.push(rec);
+    }
+    return tiles;
+  }
+  // Built-in pixel basemap (original art) for offline use and while tiles load.
+  function buildMapFallback(idx) {
+    const def = STAGE_DEFS[idx], pal = def.palette;
+    const cv = document.createElement('canvas'); cv.width = MAP_W; cv.height = MAP_H;
+    const c = cv.getContext('2d');
+    const r = rng(4242 + idx * 97);
+    const rect2 = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    rect2(0, 0, MAP_W, MAP_H, '#15242e');
+    // city blocks
+    const bcols = ['#1d3340', '#223b47', '#1a2e3a', '#26424c'];
+    for (let gy = 0; gy < 9; gy++) for (let gx = 0; gx < 20; gx++) {
+      if (r() < 0.3) continue;
+      const x = gx * 16 + 2 + (gy % 2), y = gy * 16 + 2 + Math.floor(r() * 2);
+      rect2(x, y, 11, 10, bcols[Math.floor(r() * 4)]);
+      rect2(x + 2, y + 2, 7, 6, 'rgba(0,0,0,0.22)');
+    }
+    // street grid and an avenue
+    rect2(0, 0, MAP_W, MAP_H, 'rgba(0,0,0,0)');
+    for (let x = 0; x < MAP_W; x += 64) { rect2(x, 0, 3, MAP_H, '#3a5262'); rect2(x + 1, 0, 1, MAP_H, '#54748a'); }
+    for (let y = 10; y < MAP_H; y += 48) { rect2(0, y, MAP_W, 3, '#3a5262'); rect2(0, y + 1, MAP_W, 1, '#54748a'); }
+    for (let k = 0; k < MAP_W; k++) { const yy = Math.round(8 + k * 0.27); if (yy < MAP_H - 3) { rect2(k, yy, 1, 3, '#466174'); rect2(k, yy + 1, 1, 1, '#6f8ea0'); } }
+    // water: a bay on the coast side for coast stages, a river otherwise
+    if (def.coast) {
+      const top = def.coast.side > 0 ? MAP_H - 36 : 6;
+      for (let x = 0; x < MAP_W; x++) {
+        const wob = Math.round(Math.sin(x * 0.05 + idx) * 5 + Math.sin(x * 0.013 + 1.3) * 4);
+        const y0 = top + wob;
+        rect2(x, y0, 1, MAP_H - y0, pal.waterDark);
+        rect2(x, y0 - 3, 1, 3, def.coast.sandDark); rect2(x, y0 - 1, 1, 1, def.coast.foam);
+        rect2(x, y0 + 2, 1, 1, pal.water);
+      }
+    } else {
+      for (let x = 0; x < MAP_W; x++) {
+        const y0 = Math.round(64 + Math.sin(x * 0.028 + idx * 1.7) * 16 + Math.sin(x * 0.09) * 4);
+        rect2(x, y0, 1, 9, pal.waterDark); rect2(x, y0 + 1, 1, 3, pal.water); rect2(x, y0 + 4, 1, 1, '#9ad0dc');
+      }
+    }
+    // soft vignette at the edges
+    for (let k = 0; k < 10; k++) {
+      c.fillStyle = 'rgba(4,9,14,' + (0.045 * (10 - k)).toFixed(3) + ')'; c.fillRect(k, k, MAP_W - k * 2, 1); c.fillRect(k, MAP_H - 1 - k, MAP_W - k * 2, 1);
+      c.fillRect(k, k, 1, MAP_H - k * 2); c.fillRect(MAP_W - 1 - k, k, 1, MAP_H - k * 2);
+    }
+    return cv;
+  }
+  // Build the STAGE MAP model from the previewed world: same route, gates,
+  // forks, overpasses, passing lanes and crossings the race uses, folded into
+  // a left-to-right schematic strip. The lateral shape comes from the road's
+  // own curve (heading and offset integrated along the route, normalised).
+  function buildMap(keep) {
+    const idx = clamp(G.pracRow, 0, STAGE_DEFS.length - 1);
+    const old = keep && G.map && G.map.idx === idx ? G.map : null;
+    const segs = G.segments, N = segs.length, span = Math.max(1, G.finishZ);
+    const lat = new Float64Array(N + 1);
+    let hd = 0, off = 0, lo = 1e9, hi = -1e9;
+    for (let i = 0; i < N; i++) {
+      lat[i] = off; if (off < lo) lo = off; if (off > hi) hi = off;
+      hd += (segs[i].curve || 0); off += hd;
+    }
+    lat[N] = off;
+    // Remove the straight start-to-finish drift so the bends show as bends
+    // around the centre line instead of one long diagonal.
+    const drift = lat[N] - lat[0];
+    lo = 1e9; hi = -1e9;
+    for (let i = 0; i <= N; i++) { const v = lat[i] - lat[0] - drift * (i / N); lat[i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const mid = (lo + hi) / 2, mag = Math.max(1e-6, Math.max(hi - mid, mid - lo));
+    const pts = new Float32Array((N + 1) * 2);
+    const x0 = MAP_X + 7, xw = MAP_W - 14, yc = MAP_Y + MAP_H / 2;
+    for (let i = 0; i <= N; i++) {
+      pts[i * 2] = x0 + clamp(i * SEG_LEN / span, 0, 1) * xw;
+      pts[i * 2 + 1] = yc + ((lat[i] - mid) / mag) * 17;
+    }
+    // fork corridors: the driven branch is the main route; the others fan out
+    // up (left exits) or down (right exits) from the gore point
+    const forks = [];
+    for (const f of (G.routeMeta.forks || [])) {
+      const chosen = G.plan.choices[f.index] >= 0 ? G.plan.choices[f.index] : 0;
+      const gi = clamp(Math.round(f.goreZ / SEG_LEN), 0, N);
+      const alts = [];
+      for (let ci = 0; ci < f.geom.corridors.length; ci++) {
+        if (ci === chosen) continue;
+        alts.push({ dy: (ci - chosen) * 11, dx: 24, name: f.names[ci], head: ci < chosen ? '<' : '>' });
+      }
+      forks.push({ x: pts[gi * 2], y: pts[gi * 2 + 1], chosen: chosen, name: f.names[chosen], arity: f.arity, alts: alts });
+    }
+    const marks = { over: [], xing: [], wide: [], gate: [], cp: [], ramps: [] };
+    if (G.dyn) {
+      for (const o of G.dyn.over) if (o.z < span) marks.over.push(o.z);
+      for (const w of G.dyn.wide) if (w.z0 < span) marks.wide.push([w.z0, Math.min(w.z1, span)]);
+      for (const x of G.dyn.xing) if (x.z < span) marks.xing.push(x.z);
+      for (const q of G.dyn.ramps) if (!q.fixed && q.z < span) marks.ramps.push({ z: q.z, exit: q.exit, side: q.side });
+    }
+    for (const g of (G.timeGates || [])) if (g.z < span) marks.gate.push([g.z0, Math.min(g.z1, span), g.z, g.kind]);
+    for (const cp of (G.checkpoints || [])) if (cp.z < span) marks.cp.push(cp.z);
+    const hot = [];
+    const st = anStage(idx);
+    for (let i = 0; i < AN_BUCKETS; i++) { const q = st.hot[i]; if (q.c + q.n + q.t > 0) hot.push({ i: i, c: q.c, n: q.n, t: q.t }); }
+    G.map = {
+      idx: idx, N: N, span: span, pts: pts, forks: forks, marks: marks, hot: hot, an: st,
+      fallback: old ? old.fallback : buildMapFallback(idx),
+      tiles: old ? old.tiles : mapTiles(idx),
+      weather: old ? old.weather : { state: 'loading', place: STAGE_PLACES[idx].name }, wT0: Date.now()
+    };
+    if (!old) fetchLiveWeather(idx, G.map);
+  }
+  function openMap() {
+    anFlush();
+    audio.ensure(); audio.sfxPass(); clearKeys();
+    G.state = 'map';
+    G.map = null;
+    buildMap();
+  }
+  function mapMoveStage(d) {
+    G.pracRow = mod(G.pracRow + d, STAGE_DEFS.length);
+    G.preview.stage = G.pracRow;
+    G.preview.sec = clamp(G.preview.sec | 0, 0, sectionCount(STAGE_DEFS[G.pracRow]) - 1);
+    G.selLockT = 0;
+    syncPracticeWorld();
+    buildMap();
+    audio.ensure(); audio.sfxPass();
+  }
+  function mapSection(d) { cyclePreviewSec(d); buildMap(true); }
+  function mapClick(x, y) {
+    audio.ensure();
+    if (x >= MAP_X && x < MAP_X + MAP_W && y >= MAP_Y && y < MAP_Y + MAP_H) { audio.sfxPass(); mapSection(x < MAP_X + MAP_W / 2 ? -1 : 1); return; }
+    audio.sfxPass();
+    G.state = 'practice';
+  }
+  function drawMap() {
+    const m = G.map;
+    if (!m) return;
+    const idx = m.idx, def = STAGE_DEFS[idx], pl = STAGE_PLACES[idx], t = G.timeElapsed, blink = Math.floor(t * 2.6) % 2 === 0;
+    ctx.fillStyle = '#070f16'; ctx.fillRect(0, 0, W, 224);
+    ctx.fillStyle = 'rgba(120,170,200,0.04)';
+    for (let x = 0; x < W; x += 16) ctx.fillRect(x, 0, 8, 180);
+    const rows = ['#fffbe0', '#ffe46a', '#ffc04a', '#f59a38', '#e56c2c', '#d8553a', '#b84434'];
+    Art.drawBigText(ctx, 'STAGE MAP', 8, 3, 2, rows, 'left', 2, '#2f1c14');
+    Art.drawText(ctx, def.name, 312, 4, 1, '#fff6dc', 'right', { shadow: '#0d1820' });
+    Art.drawText(ctx, pl.name, 312, 14, 1, def.accent, 'right', { shadow: '#0d1820' });
+    ctx.fillStyle = def.accent; ctx.fillRect(8, 23, 304, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(8, 24, 304, 1);
+
+    // ---- viewport: Esri World Street Map tiles, or the built-in pixel map ----
+    const tiles = m.tiles;
+    if (tiles && tiles.state === 'loading' && Date.now() - tiles.t0 > 9000) tiles.state = 'off';
+    const live = !!(tiles && tiles.state === 'ok');
+    ctx.save();
+    ctx.beginPath(); ctx.rect(MAP_X, MAP_Y, MAP_W, MAP_H); ctx.clip();
+    ctx.fillStyle = '#0c1a24'; ctx.fillRect(MAP_X, MAP_Y, MAP_W, MAP_H);
+    if (live) { for (const q of tiles.list) if (q.done) ctx.drawImage(q.img, MAP_X + q.dx, MAP_Y + q.dy, MAP_TW, MAP_TW); }
+    else ctx.drawImage(m.fallback, MAP_X, MAP_Y);
+    ctx.fillStyle = live ? 'rgba(6,14,22,0.36)' : 'rgba(6,14,22,0.08)';
+    ctx.fillRect(MAP_X, MAP_Y, MAP_W, MAP_H);
+
+    const pts = m.pts, N = m.N, span = m.span;
+    const iMax = Math.min(N, Math.floor(span / SEG_LEN));
+    const ptAt = z => { const i = clamp(Math.round(z / SEG_LEN), 0, N); return [pts[i * 2], pts[i * 2 + 1]]; };
+    const step = Math.max(1, Math.round(iMax / 300));
+    // fork branches that the plan does NOT take (dim green), fanning out from the gore
+    for (const f of m.forks) {
+      for (const a of f.alts) {
+        const x1 = clamp(f.x + a.dx, MAP_X + 26, MAP_X + MAP_W - 26), y1 = clamp(f.y + a.dy, MAP_Y + 8, MAP_Y + MAP_H - 8);
+        ctx.strokeStyle = '#071018'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.quadraticCurveTo(f.x + 10, f.y + a.dy * 0.25, x1, y1); ctx.stroke();
+        ctx.strokeStyle = '#4f9a82'; ctx.lineWidth = 2; ctx.stroke();
+        a.px = x1; a.py = y1;
+      }
+    }
+    // Cross streets under the motorway: each overpass is drawn as a short cross
+    // road passing under the route deck (the route is drawn on top, with
+    // bridge parapet ticks). No gate or barrier block sits across the route.
+    const dirAt = z => {
+      const a = ptAt(Math.max(0, z - 8 * SEG_LEN)), b = ptAt(Math.min(span, z + 8 * SEG_LEN));
+      let tx = b[0] - a[0], ty = b[1] - a[1]; const tl = Math.hypot(tx, ty) || 1;
+      return [tx / tl, ty / tl];
+    };
+    const crossRoad = (x, y, nx, ny, half) => {
+      const ax = x - nx * half, ay = y - ny * half, bx = x + nx * half, by = y + ny * half;
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#071018'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = '#737d89'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = '#c8d2d8'; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#3e6e48';
+      for (const e of [-1, 1]) ctx.fillRect(Math.round(x + nx * half * e) - 1, Math.round(y + ny * half * e) - 1, 3, 3);
+    };
+    const overDraw = [];
+    let lastOverX = -99, lastOverY = -99;
+    for (const z of m.marks.over) {
+      const p = ptAt(z), x = Math.round(p[0]), y = Math.round(p[1]);
+      if (x - lastOverX < 10 && Math.abs(y - lastOverY) < 4) continue;
+      lastOverX = x; lastOverY = y;
+      const d = dirAt(z);
+      // a short cross street at a slight skew, so it reads as a road and not a gate
+      const skew = 0.34, nx = -d[1] * 0.94 + d[0] * skew, ny = d[0] * 0.94 + d[1] * skew;
+      crossRoad(x, y, nx, ny, 11);
+      overDraw.push({ x: x, y: y, dx: d[0], dy: d[1], nx: nx, ny: ny });
+    }
+    // Exit and entrance ramps: short slip roads peeling off or joining the
+    // route, each with a tiny white gore tick at the split.
+    let lastRampX = -99, lastRampY = -99;
+    for (const rp of m.marks.ramps) {
+      const p = ptAt(rp.z), x = p[0], y = p[1], dir = rp.side < 0 ? -1 : 1;
+      if (x - lastRampX < 12 && Math.abs(y - lastRampY) < 4) continue;
+      lastRampX = x; lastRampY = y;
+      const b = rp.exit ? 1 : -1;
+      ctx.lineCap = 'round';
+      const path = () => { ctx.beginPath(); ctx.moveTo(x - b * 3, y); ctx.quadraticCurveTo(x + b * 7, y + dir * 1.5, x + b * 11, y + dir * 12); };
+      path(); ctx.strokeStyle = '#071018'; ctx.lineWidth = 4; ctx.stroke();
+      path(); ctx.strokeStyle = '#767f88'; ctx.lineWidth = 2.2; ctx.stroke();
+      path(); ctx.strokeStyle = '#c8d2d8'; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.fillStyle = '#f2ecd8'; ctx.fillRect(Math.round(x + b * 2), Math.round(y + dir * 3), 2, 2);
+    }
+    // driven route: accent casing, dark deck, dashed centre line
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const route = () => {
+      ctx.beginPath();
+      for (let i = 0; i <= iMax; i += step) { const x = pts[i * 2], y = pts[i * 2 + 1]; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.lineTo(pts[iMax * 2], pts[iMax * 2 + 1]);
+    };
+    route(); ctx.strokeStyle = def.accent; ctx.lineWidth = 5; ctx.stroke();
+    route(); ctx.strokeStyle = '#0d1820'; ctx.lineWidth = 3; ctx.stroke();
+    route(); ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+    // bridge parapets: two short pale rails on both sides of the route deck at
+    // each overpass, so the crossing reads as a flyover from above
+    ctx.lineCap = 'butt'; ctx.strokeStyle = '#eaf2f5'; ctx.lineWidth = 1;
+    for (const o of overDraw) {
+      for (const sd of [-1, 1]) {
+        const ox = o.x + o.nx * 3.9 * sd, oy = o.y + o.ny * 3.9 * sd;
+        ctx.beginPath(); ctx.moveTo(ox - o.dx * 4, oy - o.dy * 4); ctx.lineTo(ox + o.dx * 4, oy + o.dy * 4); ctx.stroke();
+      }
+    }
+    // passing lanes: green band below the route
+    ctx.strokeStyle = '#6fe08a'; ctx.lineWidth = 2;
+    for (const w of m.marks.wide) {
+      ctx.beginPath();
+      let p = ptAt(w[0]); ctx.moveTo(p[0], p[1] + 4);
+      for (let z = w[0] + 6 * SEG_LEN; z < w[1]; z += 6 * SEG_LEN) { p = ptAt(z); ctx.lineTo(p[0], p[1] + 4); }
+      p = ptAt(w[1]); ctx.lineTo(p[0], p[1] + 4); ctx.stroke();
+    }
+    // time-toll lanes: colour band above the route and a gate square at the reader
+    const GCOL = { past: '#ffb46a', present: '#ffd36a', future: '#7fe8d8' };
+    for (const g of m.marks.gate) {
+      const col = GCOL[g[3]] || '#7fe8d8';
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+      let p = ptAt(g[0]); ctx.moveTo(p[0], p[1] - 4);
+      for (let z = g[0] + 8 * SEG_LEN; z < g[1]; z += 8 * SEG_LEN) { p = ptAt(z); ctx.lineTo(p[0], p[1] - 4); }
+      p = ptAt(g[1]); ctx.lineTo(p[0], p[1] - 4); ctx.stroke();
+      const pg = ptAt(g[2]), gx = Math.round(pg[0]), gy = Math.round(pg[1]);
+      ctx.fillStyle = '#071018'; ctx.fillRect(gx - 3, gy - 8, 7, 7);
+      ctx.fillStyle = col; ctx.fillRect(gx - 2, gy - 7, 5, 5);
+      ctx.fillStyle = '#071018'; ctx.fillRect(gx - 1, gy - 6, 3, 3);
+      ctx.fillStyle = col; ctx.fillRect(gx - 1, gy - 5, 1, 1);
+    }
+    // checkpoints: white ticks on the route
+    for (const z of m.marks.cp) {
+      const p = ptAt(z), x = Math.round(p[0]), y = Math.round(p[1]);
+      ctx.fillStyle = '#071018'; ctx.fillRect(x - 2, y - 3, 5, 7);
+      ctx.fillStyle = '#fff6dc'; ctx.fillRect(x - 1, y - 2, 3, 5);
+      ctx.fillStyle = '#071018'; ctx.fillRect(x, y - 1, 1, 3);
+    }
+    // local hot spots from this device's runs: crashes red, near misses amber, tolls teal
+    for (const q of m.hot) {
+      const z = (q.i + 0.5) / AN_BUCKETS * span, p = ptAt(z), x = Math.round(p[0]), y = Math.round(p[1]) - 10 - (q.i % 2) * 4;
+      if (q.c) { ctx.fillStyle = '#071018'; ctx.fillRect(x - 3, y - 3, 7, 7); ctx.fillStyle = '#ff5a4a'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#ffd0c0'; ctx.fillRect(x - 1, y - 1, 2, 2); }
+      else if (q.n) { ctx.fillStyle = '#071018'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#ffa64a'; ctx.fillRect(x - 1, y - 1, 3, 3); }
+      else { ctx.fillStyle = '#071018'; ctx.fillRect(x - 2, y - 2, 5, 5); ctx.fillStyle = '#7fe8d8'; ctx.fillRect(x - 1, y - 1, 3, 3); }
+    }
+    // fork corridor names: driven branch at the gore, other branches at their ends
+    for (const f of m.forks) {
+      const fx = Math.round(f.x), fy = Math.round(f.y);
+      ctx.fillStyle = '#071018'; ctx.fillRect(fx - 2, fy - 2, 5, 5);
+      ctx.fillStyle = '#ffd36a'; ctx.fillRect(fx - 1, fy - 1, 3, 3);
+      const nw = Art.microWidth(f.name, 1);
+      const nx = clamp(fx - Math.round(nw / 2), MAP_X + 2, MAP_X + MAP_W - nw - 2);
+      ctx.fillStyle = 'rgba(4,10,16,0.72)'; ctx.fillRect(nx - 2, fy - 12, nw + 4, 8);
+      Art.microText(ctx, f.name, nx, fy - 10, 1, '#fff0c0', 'left');
+      for (const a of f.alts) {
+        if (a.px == null) continue;
+        const lbl = a.head + ' ' + a.name, lw = Art.microWidth(lbl, 1);
+        const lx = (a.px + 4 + lw < MAP_X + MAP_W - 2) ? a.px + 4 : a.px - 4 - lw;
+        const ly = clamp(a.py - 2, MAP_Y + 2, MAP_Y + MAP_H - 8);
+        ctx.fillStyle = '#4f9a82'; ctx.fillRect(Math.round(a.px) - 1, Math.round(a.py) - 1, 3, 3);
+        ctx.fillStyle = 'rgba(4,10,16,0.72)'; ctx.fillRect(Math.round(lx) - 2, Math.round(ly) - 1, lw + 4, 7);
+        Art.microText(ctx, lbl, Math.round(lx), Math.round(ly), 1, '#9fd6c0', 'left');
+      }
+    }
+    // start and finish
+    { const p0 = ptAt(0); ctx.fillStyle = '#071018'; ctx.fillRect(Math.round(p0[0]) - 3, Math.round(p0[1]) - 3, 7, 7); ctx.fillStyle = '#8fe08a'; ctx.fillRect(Math.round(p0[0]) - 2, Math.round(p0[1]) - 2, 5, 5); }
+    { const pf = ptAt(span), fx = Math.round(pf[0]) - 4, fy = Math.round(pf[1]) - 5; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { ctx.fillStyle = (a + b) % 2 ? '#10161c' : '#fff6dc'; ctx.fillRect(fx + a * 2, fy + b * 2, 2, 2); } }
+    // status chip (top left) and compass (top right)
+    const chip = live ? 'ARCGIS WORLD STREET MAP' : (tiles && tiles.state === 'loading' ? 'LOADING ARCGIS TILES...' : 'OFFLINE PIXEL MAP');
+    const cw = Art.microWidth(chip, 1) + 8;
+    ctx.fillStyle = 'rgba(4,10,16,0.84)'; ctx.fillRect(MAP_X + 2, MAP_Y + 2, cw, 9);
+    ctx.fillStyle = live ? '#7fe8d8' : '#ffd36a'; ctx.fillRect(MAP_X + 2, MAP_Y + 2, 2, 9);
+    Art.microText(ctx, chip, MAP_X + 7, MAP_Y + 4, 1, '#e8f2f6', 'left');
+    ctx.fillStyle = 'rgba(4,10,16,0.84)'; ctx.fillRect(MAP_X + MAP_W - 13, MAP_Y + 2, 11, 17);
+    Art.microText(ctx, 'N', MAP_X + MAP_W - 8, MAP_Y + 3, 1, '#fff6dc', 'center');
+    ctx.fillStyle = '#ff8a6a'; ctx.fillRect(MAP_X + MAP_W - 8, MAP_Y + 10, 1, 1); ctx.fillRect(MAP_X + MAP_W - 9, MAP_Y + 11, 3, 1); ctx.fillRect(MAP_X + MAP_W - 8, MAP_Y + 12, 1, 4);
+    ctx.restore();
+
+    // legend strip between the map and the dashboard
+    Art.microText(ctx, 'SCHEMATIC ROUTE - NOT A REAL ROAD', MAP_X, MAP_Y + MAP_H + 3, 1, '#8fa8b8', 'left');
+    Art.microText(ctx, live ? 'BASEMAP (C) ESRI' : 'ORIGINAL PIXEL MAP', MAP_X + MAP_W, MAP_Y + MAP_H + 3, 1, live ? '#9fd0c8' : '#ffd36a', 'right');
+
+    // ---- dashboard console: live weather (left) and local route data (right) ----
+    dashBase();
+    uiBox(8, 183, 150, 33, { cut: 3, line: '#2c4a5e', fill: 'rgba(8,18,28,0.92)' });
+    uiBox(162, 183, 150, 33, { cut: 3, line: '#2c4a5e', fill: 'rgba(8,18,28,0.92)' });
+    const w = m.weather, wst = (w && w.state === 'loading' && Date.now() - m.wT0 > 9000) ? 'offline' : (w ? w.state : 'offline');
+    const pool = (def.world && def.world.weather) || ['clear'];
+    Art.microText(ctx, 'LIVE WEATHER', 13, 186, 1, '#9fd0c8', 'left');
+    Art.microText(ctx, pl.name, 153, 186, 1, def.accent, 'right');
+    if (wst === 'ok') {
+      Art.drawText(ctx, w.temp + 'C', 13, 193, 1, '#fff6dc', 'left', { shadow: '#0d1820' });
+      Art.microText(ctx, 'WIND ' + w.wind + ' KM/H', 44, 195, 1, '#c8d8e0', 'left');
+      Art.fitText(ctx, w.text, 13, 205, 140, '#ffe9a8', 'left', { maxH: 5 });
+      const match = pool.some(q => (Array.isArray(q) ? q.indexOf(w.wx) >= 0 : q === w.wx));
+      Art.microText(ctx, 'GAME SKY: ' + (WEATHER_NAMES[w.wx] || w.wx) + (match ? ' LIVE' : ' POOL'), 153, 203, 1, match ? '#8fe08a' : '#ffd36a', 'right');
+    } else if (wst === 'loading') {
+      Art.microText(ctx, blink ? 'FETCHING OPEN-METEO...' : 'FETCHING OPEN-METEO', 13, 195, 1, '#e8f2f6', 'left');
+      Art.microText(ctx, 'NO KEY NEEDED - FALLS BACK OFFLINE', 13, 204, 1, '#8fa8b8', 'left');
+    } else {
+      Art.microText(ctx, 'OFFLINE - STAGE POOL USED', 13, 195, 1, '#ffd36a', 'left');
+      Art.microText(ctx, 'STAGE SKY POOL: ' + pool.length + ' SKIES', 13, 204, 1, '#8fa8b8', 'left');
+    }
+    const A = m.an || anStage(idx);
+    Art.microText(ctx, 'ROUTE DATA - THIS DEVICE', 167, 186, 1, '#9fd0c8', 'left');
+    Art.microText(ctx, 'RUNS ' + A.runs + '  CRASH ' + A.crashes + '  NEAR ' + A.nearMisses, 167, 195, 1, '#e8f2f6', 'left');
+    Art.microText(ctx, 'TIME TOLLS ' + A.tolls + '  HOT SPOTS ' + m.hot.length, 167, 203, 1, '#e8f2f6', 'left');
+    const hc = m.hot.filter(q => q.c).length, hn = m.hot.filter(q => !q.c && q.n).length, ht = m.hot.filter(q => !q.c && !q.n).length;
+    ctx.fillStyle = '#ff5a4a'; ctx.fillRect(167, 211, 3, 3); Art.microText(ctx, String(hc), 172, 210, 1, '#ffb0a0', 'left');
+    ctx.fillStyle = '#ffa64a'; ctx.fillRect(187, 211, 3, 3); Art.microText(ctx, String(hn), 192, 210, 1, '#ffd0a0', 'left');
+    ctx.fillStyle = '#7fe8d8'; ctx.fillRect(207, 211, 3, 3); Art.microText(ctx, String(ht), 212, 210, 1, '#b0f0e8', 'left');
+    Art.microText(ctx, 'UP/DOWN: STAGE   LEFT/RIGHT: SECTION   ENTER: RACE   M/ESC: BACK', 160, 218, 1, blink ? '#fff0c0' : '#c9d8de', 'center');
   }
   function moveOption(d) {
     G.optRow = mod(G.optRow + d, 7);
@@ -2220,7 +3703,9 @@
     else { audio.ensure(); audio.sfxPass(); }
   }
   function activateMenu() {
-    if (G.menuRow === 0) startGame();
+    // START RACE opens STAGE SELECT first (OutRun 2019 style): the player picks
+    // stage 1 to play the full run, or any unlocked stage to jump in there.
+    if (G.menuRow === 0) openPractice();
     else if (G.menuRow === 1) openCarSelect();
     else if (G.menuRow === 2) cyclePaint(1);
     else if (G.menuRow === 3) cycleDifficulty(1);
@@ -2238,8 +3723,9 @@
     if (G.state === 'intro') endIntro(true);
     else if (G.state === 'attract') endAttract(true);
     else if (G.state === 'title') activateMenu();
-    else if (G.state === 'carselect') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
+    else if (G.state === 'carselect') { audio.ensure(); audio.sfxPass(); G.state = carSelectBack; }
     else if (G.state === 'practice') practiceConfirm();
+    else if (G.state === 'map') { audio.ensure(); G.state = 'practice'; practiceConfirm(); }
     else if (G.state === 'options') optionsActivate();
     else if (G.state === 'track') { if (G.trackT > 0.3) beginStage(); }
     else if (G.state === 'standings') { if (G.standT > 0.3) leaveStandings(); }
@@ -2252,8 +3738,10 @@
     if (G.state === 'intro') endIntro(true);
     else if (G.state === 'attract') endAttract(true);
     else if (G.state === 'playing' || G.state === 'paused') togglePause();
-    else if (G.state === 'carselect' || G.state === 'options') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
+    else if (G.state === 'carselect') { audio.ensure(); audio.sfxPass(); G.state = carSelectBack; }
+    else if (G.state === 'options') { audio.ensure(); audio.sfxPass(); G.state = 'title'; }
     else if (G.state === 'practice') practiceLeave();
+    else if (G.state === 'map') { audio.ensure(); audio.sfxPass(); G.state = 'practice'; }
     else if (G.state === 'gameover' || G.state === 'win') {
       if (G.finishT > 0.7) { if (G.result && G.result.practice) openPractice(); else returnToTitle(); }
     } else if (G.state === 'stageclear') {
@@ -2282,7 +3770,7 @@
     G.continues--;
     G.time = CONTINUE_TIME;
     G.crash = 0; G.crashT = 0; G.grace = 2.5; G.goT = 0; G.finishT = 0; G.msg = null; G.state = 'playing';
-    G.speed = MAX_SPEED * 0.3; G.turboActive = false; G.turboCharge = 0; G.gearLow = true;
+    G.speed = MAX_SPEED * 0.3; G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.gearLow = true;
     G.spinDir = 1; G.slideX = 0; G.onOil = false;
     const absZ = G.position + PLAYER_Z;
     // Clear traffic right around the restart and let the rivals run on.
@@ -2315,7 +3803,7 @@
   }
   function titleClick(x, y) {
     if (y >= HUD_Y) {
-      if (y < 198) { G.menuRow = 0; startGame(); return; }
+      if (y < 198) { G.menuRow = 0; openPractice(); return; }
       const row = y < 206 ? 0 : y < 214 ? 1 : 2;
       const col = x < 160 ? 0 : 1;
       const idx = 1 + col * 3 + row;
@@ -2332,14 +3820,16 @@
     }
     if (x < 40) cycleCar(-1);
     else if (x > W - 40) cycleCar(1);
-    else startGame();
+    else openPractice();
   }
   // STAGE SELECT layout (shared by the draw and the tap zones): left list
   // rows start at y 31, pitch 13; preview pane x 122..314, y 31..137 (16:9 live
   // world view); era chips y 139..150, x 122 + k*48; segment nodes y 152..178;
   // console 180+.
   const PS_LIST_Y = 31, PS_ROW_H = 13, PS_PANE_X = 122, PS_PANE_Y = 31, PS_PANE_W = 192, PS_PANE_H = 106;
-  const PS_ERA_Y = 139, PS_ERA_H = 11, PS_SEG_Y = 152, PS_SEG_H = 26, PS_NODE_GAP = 3;
+  const PS_GPS_Y = 139, PS_GPS_H = 40;
+  const PS_ERA_X = 6, PS_ERA_Y = 143, PS_ERA_W = 55, PS_ERA_H = 12;   // 2x2 era chips under the stage list
+  const PS_SEG_Y = 152, PS_SEG_H = 26, PS_NODE_GAP = 3;
   // Segment strip node boxes: START and FINISH are narrow, the FORK nodes
   // share the rest (so 9-letter branch names fit even on the 5-node finale).
   function segNodeRects(n) {
@@ -2355,6 +3845,17 @@
     return out;
   }
   function practiceClick(x, y) {
+    // MAP button at the top right opens the STAGE MAP screen.
+    if (x >= 272 && x < 312 && y >= 11 && y < 23) { openMap(); return; }
+    // CAR button beside it opens the CAR SELECT menu.
+    if (x >= 226 && x < 268 && y >= 11 && y < 23) { openCarSelect('practice'); return; }
+    // era chips: 2x2 grid under the stage list (checked before the list)
+    if (x >= PS_ERA_X && x < PS_ERA_X + PS_ERA_W * 2 + 2 && y >= PS_ERA_Y && y < PS_ERA_Y + PS_ERA_H * 2 + 2) {
+      const col = x < PS_ERA_X + PS_ERA_W + 1 ? 0 : 1, row = y < PS_ERA_Y + PS_ERA_H + 1 ? 0 : 1;
+      const k = col + row * 2;
+      if (k < ERAS.length) { G.preview.era = ERAS[k].id; syncPracticeWorld(); audio.ensure(); audio.sfxPass(); }
+      return;
+    }
     if (x < PS_PANE_X - 2) {
       if (y < PS_LIST_Y || y >= PS_LIST_Y + STAGE_DEFS.length * PS_ROW_H) return;
       const i = clamp(Math.floor((y - PS_LIST_Y) / PS_ROW_H), 0, STAGE_DEFS.length - 1);
@@ -2362,17 +3863,11 @@
       return;
     }
     if (y >= 180) { if (x < PS_PANE_X + PS_PANE_W / 2) practiceConfirm(); else practiceLeave(); return; }
-    if (y >= PS_ERA_Y && y < PS_ERA_Y + PS_ERA_H) {
-      const k = Math.floor((x - PS_PANE_X) / 48);
-      if (k >= 0 && k < ERAS.length) { G.preview.era = ERAS[k].id; syncPracticeWorld(); audio.ensure(); audio.sfxPass(); }
-      return;
-    }
-    if (y >= PS_SEG_Y && y < PS_SEG_Y + PS_SEG_H) {
-      const n = sectionCount(STAGE_DEFS[clamp(G.pracRow, 0, STAGE_DEFS.length - 1)]), rs = segNodeRects(n);
-      for (let k = 0; k < n; k++) {
-        if (x >= rs[k].x && x < rs[k].x + rs[k].w + (k < n - 1 ? PS_NODE_GAP : 0)) { G.preview.sec = k; break; }
-      }
-      audio.ensure(); audio.sfxPass();
+    // GPS panel: tap a stretch of the route to preview that segment
+    if (x >= PS_PANE_X && x < PS_PANE_X + PS_PANE_W && y >= PS_GPS_Y && y < PS_GPS_Y + PS_GPS_H) {
+      const n = sectionCount(STAGE_DEFS[clamp(G.pracRow, 0, STAGE_DEFS.length - 1)]);
+      G.preview.sec = clamp(Math.floor((x - PS_PANE_X) / PS_PANE_W * n), 0, n - 1);
+      G.selLockT = 0; syncPracticeWorld(); audio.ensure(); audio.sfxPass();
       return;
     }
     if (y >= PS_PANE_Y && y < PS_PANE_Y + PS_PANE_H) practiceConfirm();
@@ -2401,13 +3896,13 @@
         const k = Math.floor((x - 8) / 38);
         if (k >= 0 && k < PAINT_COUNT) { selectPaint(k); audio.ensure(); audio.sfxPass(); }
       } else {
-        G.state = 'title'; audio.ensure(); audio.sfxPass();
+        G.state = carSelectBack; audio.ensure(); audio.sfxPass();
       }
       return;
     }
     if (x < 90) cycleCar(-1);
     else if (x > 230) cycleCar(1);
-    else { G.state = 'title'; audio.ensure(); audio.sfxPass(); }
+    else { G.state = carSelectBack; audio.ensure(); audio.sfxPass(); }
   }
 
   // ---------------- input ----------------
@@ -2463,11 +3958,23 @@
     resetRunStats(); G.score = 0;
     launchStage(i);
   }
-  // Stage picker entry: main stages run as time-attack practice, bonus stages
-  // run as full bonus races.
+  // STAGE SELECT entry (OutRun 2019 style): any unlocked main stage starts a
+  // championship run from there to the final stage (stage 1 = the full run,
+  // a later stage = jump in at that stage). Bonus stages stay single-stage
+  // bonus races.
+  function startRunFrom(i) {
+    if (i == null || unlockedStages.indexOf(i) < 0) return;
+    if (STAGE_DEFS[i].bonus) { startBonus(i); return; }
+    audio.ensure();
+    G.practice = null; G.bonus = false;
+    G.runCount = (G.runCount || 0) + 1; G.runSeed = G.runCount * 131 + 7;
+    resetRunStats(); G.score = 0;
+    launchStage(i);
+  }
   function startFromPicker(i) {
-    if (STAGE_DEFS[i] && STAGE_DEFS[i].bonus) startBonus(i);
-    else startPractice(i);
+    if (!STAGE_DEFS[i] || unlockedStages.indexOf(i) < 0) return;
+    if (STAGE_DEFS[i].bonus) startBonus(i);
+    else startRunFrom(i);
   }
 
   function togglePause() {
@@ -2500,7 +4007,7 @@
   function shiftGear() {
     if (SETTINGS.gearbox !== 1 || G.state !== 'playing' || G.crash > 0) return;
     G.gearLow = !G.gearLow;
-    if (G.gearLow) G.turboActive = false;
+    if (G.gearLow) { G.turboActive = false; G.turboPrime = 0; }
     audio.ensure(); audio.sfxPass();
     flashMessage(G.gearLow ? 'GEAR LOW' : 'GEAR HIGH', G.gearLow ? '#8fd8ff' : '#ffe08a', 0.65, 2, 56);
   }
@@ -2539,6 +4046,11 @@
       else if (right) cyclePreviewEra(1);
       else if (up) movePractice(-1);
       else if (down) movePractice(1);
+    } else if (G.state === 'map') {
+      if (left) mapSection(-1);
+      else if (right) mapSection(1);
+      else if (up) mapMoveStage(-1);
+      else if (down) mapMoveStage(1);
     } else if (G.state === 'options') {
       if (up) moveOption(-1);
       else if (down) moveOption(1);
@@ -2552,7 +4064,7 @@
 
   // Gamepad support (web build and any browser with the Gamepad API).
   function padEdge(btn) {
-    const menu = G.state === 'title' || G.state === 'carselect' || G.state === 'route' || G.state === 'practice' || G.state === 'options';
+    const menu = G.state === 'title' || G.state === 'carselect' || G.state === 'route' || G.state === 'practice' || G.state === 'options' || G.state === 'map';
     if (G.state === 'playing') { if (btn === 9) togglePause(); return; }
     if (G.state === 'paused') {
       if (btn === 9 || btn === 1 || btn === 8) togglePause();
@@ -2566,6 +4078,7 @@
     if (btn === 14) { if (menu) menuKey('ArrowLeft'); return; }
     if (btn === 15) { if (menu) menuKey('ArrowRight'); return; }
     if (G.state === 'practice' && (btn === 4 || btn === 5)) { cyclePreviewSec(btn === 4 ? -1 : 1); return; }
+    if (G.state === 'map' && (btn === 4 || btn === 5)) { mapSection(btn === 4 ? -1 : 1); return; }
     if (btn === 0 || btn === 9) confirmAction();
     else if (btn === 1 || btn === 8) backAction();
   }
@@ -2614,6 +4127,15 @@
       audio.sfxYeehaw(); flashMessage('YEE-HAW!', '#ffe08a', 0.8, 2, 70); return;
     }
     if (G.state === 'practice' && code === 'Tab') { e.preventDefault(); cyclePreviewSec(e.shiftKey ? -1 : 1); return; }
+    if (G.state === 'practice' && code === 'KeyC') { e.preventDefault(); openCarSelect('practice'); return; }
+    // STAGE SELECT: M opens the STAGE MAP screen (Esri basemap, live weather,
+    // route analytics). On the map M, ESC or P goes back; ENTER starts the race.
+    if (G.state === 'practice' && code === 'KeyM') { e.preventDefault(); openMap(); return; }
+    if (G.state === 'map') {
+      if (code === 'KeyM' || code === 'KeyP' || code === 'Escape') backAction();
+      else if (code === 'Enter' || code === 'Space') confirmAction();
+      return;
+    }
     if (code === 'Enter' || code === 'Space') confirmAction();
     else if (code === 'KeyP' || code === 'Escape') backAction();
     else if (code === 'KeyM') toggleSound();
@@ -2691,6 +4213,7 @@
     else if (G.state === 'title') titleClick(p.x, p.y);
     else if (G.state === 'carselect') carSelectClick(p.x, p.y);
     else if (G.state === 'practice') practiceClick(p.x, p.y);
+    else if (G.state === 'map') mapClick(p.x, p.y);
     else if (G.state === 'options') optionsClick(p.x, p.y);
     else if (G.state === 'stageclear') { if (G.stageClearT > 0.5) confirmAction(); }
     else if ((G.state === 'gameover' || G.state === 'win') && G.finishT > 0.7) confirmAction();
@@ -2965,6 +4488,10 @@
     if (!G.plan || G.plan.taken[sec]) return;
     G.plan.taken[sec] = true;
     rebuildRoute();
+    // The secret bridge or tunnel replaces the rest of this section, so the
+    // dynamic road is rolled again: no toll lane, passing lane, overpass or
+    // crossing can sit on the new road. Lanes that already opened stay gone.
+    if (G.dyn) initRoadDynamics(G.position + PLAYER_Z + 20 * SEG_LEN);
     G.score += 500;
     G.shake = Math.max(G.shake, 0.22);
     audio.sfxJump();
@@ -2977,6 +4504,14 @@
     if (trafficRng) spawnTraffic(G.position + PLAYER_Z);
   }
 
+  // A crash bounce must never throw the car over the median into the oncoming
+  // lanes: on two-way stages the car stays on its own side of the divider.
+  function keepOurSide(x) {
+    const sp = stageSpec();
+    if (!oncomingNow()) return x;
+    return sp.leftHand ? Math.min(x, sp.divider - 0.3) : Math.max(x, sp.divider + 0.3);
+  }
+
   // Brief crash: a crash costs the player a moment of speed and control, then
   // the car recovers (and the manual gearbox returns to LOW).
   function triggerCrash(kind, other) {
@@ -2986,16 +4521,17 @@
     const dir = G.playerX >= other.offset ? 1 : -1;
     G.crash = G.crashMax = DIFFS[G.difficulty].crash; G.spinDir = dir;
     G.speed = Math.max(MAX_SPEED * 0.1, G.speed * 0.24);
-    G.turboActive = false; G.turboCharge = 0; G.slideX = 0;
+    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.slideX = 0;
     G.shake = 1;
     G.runStats.crashes++;
+    anHot('c', G.position + PLAYER_Z);
     if (kind === 'CAR') {
-      G.playerX = clamp(G.playerX + dir * 0.22, -2, 2);
+      G.playerX = keepOurSide(clamp(G.playerX + dir * 0.22, -2, 2));
       other.kick -= dir * 0.18;
       if (other.rz != null) { other.rz += 220; other.x = clamp(other.x + dir * 0.1, -2, 2); } else other.z += 220;
       other.passed = true;
     } else {
-      G.playerX = clamp(G.playerX - dir * 0.33, -2, 2);
+      G.playerX = keepOurSide(clamp(G.playerX - dir * 0.33, -2, 2));
     }
     // Only the chase cruiser busts the player; traffic patrol cars are ordinary traffic.
     const cop = kind === 'CAR' && !!other.chase;
@@ -3020,15 +4556,32 @@
         break;
       }
     }
+    // Cross-street traffic on a red light: a crossing car that shares the
+    // player's line inside the intersection band is a crash.
+    if (G.dyn && G.dyn.xing && G.dyn.xing.length) {
+      for (const xi of G.dyn.xing) {
+        if (Math.abs(absZ - xi.zc) > 470) continue;
+        for (let k = 0; k < xi.cars; k++) {
+          const x = xingCarX(xi, k);
+          if (x == null || Math.abs(G.playerX - x) >= 0.34) continue;
+          triggerCrash('CAR', { offset: x, dir: 1, kick: 0, passed: true, z: xi.zc });
+          return;
+        }
+      }
+    }
     // Rivals are racers, not roadblocks: they move over for the player (see
     // updateRivals) and never crash the player's car.
   }
 
   function collideSprites(playerSeg) {
     const spec = stageSpec();
-    if (Math.abs(G.playerX) <= spec.half + 0.02) return;
+    const exL = playerSeg.xl || 0, exR = playerSeg.xr || 0;
+    if (G.playerX >= -(spec.half + exL) - 0.02 && G.playerX <= spec.half + exR + 0.02) return;
+    if (G.dyn && G.dyn.over && G.dyn.over.some(o => o.idx === playerSeg.index)) return;
     for (const s of playerSeg.sprites) {
-      if (s.collide && Math.abs(G.playerX - s.offset * spec.half) < (s.hitW || 0.1) * spec.half) {
+      if (!s.collide) continue;
+      if (s.offset > 0 ? exR > 0.01 : exL > 0.01) continue;    // props cleared for the new lane
+      if (Math.abs(G.playerX - s.offset * spec.half) < (s.hitW || 0.1) * spec.half) {
         triggerCrash('SPRITE', s);
         break;
       }
@@ -3066,7 +4619,7 @@
         const ospec = stageSpec();
         let ox = G.playerX + Math.sin(G.timeElapsed * 2.1 + 0.7) * 0.04;
         ox = clamp(ox, -ospec.half * 0.86, ospec.half * 0.86);
-        if (G.stage.oncoming) ox = Math.max(ox, ospec.divider + 0.2);
+        if (G.stage.oncoming) ox = ospec.leftHand ? Math.min(ox, ospec.divider - 0.2) : Math.max(ox, ospec.divider + 0.2);
         car.offset = ox; car.baseOffset = ox; car.kick = 0;
         continue;
       }
@@ -3087,9 +4640,10 @@
           // cuts across the player's nose.
           const specO = stageSpec();
           if (leadGap < 1700 && car.speed > lead.speed * 1.03 && !car.yielding && !car.chg && car.passT <= 0) {
-            const opts = car.lane > specO.onc ? [car.lane - 1, car.lane + 1] : [car.lane + 1];
+            const oLo = laneStart(), oHi = laneTop();
+            const opts = car.lane > oLo ? [car.lane - 1, car.lane + 1] : [car.lane + 1];
             for (const l of opts) {
-              if (l < specO.onc || l >= specO.total) continue;
+              if (l < oLo || l > oHi) continue;
               if (laneBlocked(l, car.z) || laneBlocked(l, car.z + 1600)) continue;
               const lx = laneCenterX(specO, l);
               if (Math.abs(lx) > specO.half * 0.9 || laneBusy(car, l, 1900)) continue;
@@ -3119,8 +4673,8 @@
             car.baseOffset = lerp(ch.from, ch.to, e);
             if (k >= 1) { car.baseOffset = ch.to; car.chg = null; car.keepCd = 1.4 + (car.phase % 1) * 1.8; }
           }
-        } else if (car.keepRight && car.lane < specA.total - 1 && car.keepCd <= 0 && !car.yielding && car.passT <= 0) {
-          const l = car.lane + 1, lx = laneCenterX(specA, l);
+        } else if (car.keepRight && (specA.leftHand ? car.lane > 0 : car.lane < specA.total - 1) && car.keepCd <= 0 && !car.yielding && car.passT <= 0) {
+          const l = car.lane + (specA.leftHand ? -1 : 1), lx = laneCenterX(specA, l);
           let ok = !laneBlocked(l, car.z - 600) && !laneBlocked(l, car.z) && !laneBlocked(l, car.z + 2000);
           // Keep lane order through fork zones, shortcut ramps and merge zones.
           if (ok && G.routeMeta) {
@@ -3147,11 +4701,11 @@
         const dxY = G.playerX - car.offset;
         const threatened = !!G.chase && gapY > -400 && gapY < 4600 && Math.abs(dxY) < reachY + 0.36 && G.speed > car.speed * 0.55;
         if (threatened && car.yieldTarget == null && !car.chg) {
-          const cur = car.lane;
+          const cur = car.lane, yLo = laneStart(), yHi = laneTop();
           const opts = dxY < 0 ? [cur + 1, cur - 1, cur + 2, cur - 2] : [cur - 1, cur + 1, cur - 2, cur + 2];
           let best = -1;
           for (const l of opts) {
-            if (l < specY.onc || l >= specY.total) continue;
+            if (l < yLo || l > yHi) continue;
             if (laneBlocked(l, car.z) || laneBlocked(l, car.z + 1100)) continue;
             const lx = laneCenterX(specY, l);
             if (Math.abs(lx - G.playerX) < reachY + 0.05 || Math.abs(lx) > specY.half * 0.9) continue;
@@ -3178,6 +4732,10 @@
         }
       }
       car.z += car.speed * car.dir * dt;
+      // Oncoming traffic never drives into a zipper-barrier stretch: the
+      // barrier has taken that carriageway, so oncoming cars leave the road at
+      // the zone edge (the far end of the works zone from the player's side).
+      if (car.dir < 0 && zipOpenAt(car.z)) { G.cars.splice(i, 1); continue; }
       // Same-direction cars sway gently inside their lane; oncoming cars hold their line.
       const sway = Math.sin(G.timeElapsed * car.weaveFreq + car.phase) * car.weaveAmp;
       const lim = stageSpec().half * 0.855;
@@ -3192,11 +4750,11 @@
           const reach = Math.max(5600, car.speed * 1.15);
           if (car.z > zn.z0 - reach && car.z < zn.z1 + 100 && car.mergedFor !== zn.z0) {
             const spec = stageSpec(), urgent = car.z > zn.z0 - 1700;
-            const pdz = car.z - absZ;
+            const pdz = car.z - absZ, cLo = laneStart(), cHi = laneTop();
             const opts = [car.lane + 1, car.lane - 1, car.lane + 2, car.lane - 2];
             for (let oi = 0; oi < opts.length; oi++) {
               const l = opts[oi];
-              if (l < spec.onc || l >= spec.total || laneBlocked(l, car.z) || laneBlocked(l, car.z + reach)) continue;
+              if (l < cLo || l > cHi || laneBlocked(l, car.z) || laneBlocked(l, car.z + reach)) continue;
               if (!urgent && laneBusy(car, l, 2000)) continue;
               // Check every lane the car crosses, including the player's lane.
               const step = l > car.lane ? 1 : -1;
@@ -3214,6 +4772,27 @@
           }
         }
       }
+      // Cars already in a lane that a median time-toll lane takes move over to
+      // the next open lane, the same way they leave a coned lane.
+      if (car.dir > 0 && !car.chg) {
+        const specT = stageSpec();
+        if (Math.abs(laneCenterX(specT, car.lane)) < XLANE * 0.5 + 0.18) {
+          for (let gi = 0; gi < G.timeGates.length; gi++) {
+            const g = G.timeGates[gi], reach = Math.max(9000, car.speed * 1.7);
+            if (car.z <= g.z0 - reach || car.z >= g.z1 + 100 || car.mergedFor === g.z0) continue;
+            const pdz = car.z - absZ, tLo = laneStart(), tHi = laneTop(), opts = [car.lane + 1, car.lane - 1, car.lane + 2, car.lane - 2];
+            for (let oi = 0; oi < opts.length; oi++) {
+              const l = opts[oi];
+              if (l < tLo || l > tHi || laneBlocked(l, car.z) || laneBlocked(l, car.z + 2600)) continue;
+              if (car.z < g.z0 - 1700 && laneBusy(car, l, 1800)) continue;
+              if (pdz > -2600 && pdz < 5200 && Math.abs(laneCenterX(specT, l) - G.playerX) < specT.laneW * 0.82) continue;
+              car.mergedFor = g.z0; car.lane = l; car.chg = null;
+              car.yieldTarget = laneCenterX(specT, l); car.yielding = true;
+              break;
+            }
+          }
+        }
+      }
       if (!car.passed && car.z < absZ - 420) {
         car.passed = true;
         if (G.crash <= 0) {
@@ -3225,6 +4804,7 @@
           if (gapX >= 0 && gapX < 0.13 && G.nearMissCd <= 0) {
             G.nearMissCd = 0.3;
             G.runStats.nearMisses++;
+            anHot('n', G.position + PLAYER_Z);
             audio.sfxWhoosh(oncoming);
             if (!oncoming && Math.random() < 0.35) audio.sfxHorn();
           }
@@ -3256,8 +4836,9 @@
     const dir = G.playerX >= gx ? 1 : -1;
     G.crash = G.crashMax = Math.max(0.6, DIFFS[G.difficulty].crash - 0.05); G.spinDir = dir;
     G.speed = Math.max(MAX_SPEED * 0.12, G.speed * 0.32);
-    G.turboActive = false; G.turboCharge = 0; G.shake = 1; G.slideX = 0;
+    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.shake = 1; G.slideX = 0;
     G.runStats.crashes++;
+    anHot('c', G.position + PLAYER_Z);
     G.playerX = clamp(gx + dir * ((halfW || 0.26) + 0.06), -spec.half - 0.9, spec.half + 0.9);
     spawnSparks(W / 2, 152, 22);
     audio.sfxCrash();
@@ -3270,6 +4851,7 @@
     const gw = 0.013;
     if (surf.gore1 > 0 && Math.abs(x - surf.gorX * spec.half) < surf.gore1 * spec.half + gw) return { x: surf.gorX * spec.half, hw: surf.gore1 * spec.half + gw, median: false };
     if (surf.g2a > 0 && Math.abs(x - surf.g2x * spec.half) < surf.g2a * spec.half + gw) return { x: surf.g2x * spec.half, hw: surf.g2a * spec.half + gw, median: false };
+    if (surf.mbar != null) return Math.abs(x - surf.mbar * spec.half) < 0.086 ? { x: surf.mbar * spec.half, hw: 0.086, median: true, zip: true } : null;
     if (surf.median && Math.abs(x - spec.divider) < 0.086) return { x: spec.divider, hw: 0.086, median: true };
     return null;
   }
@@ -3284,15 +4866,16 @@
     const push = spec.laneW * 0.5 + 0.24;
     // Throw the car into the next lane, but keep it on our side of the road and
     // on the asphalt: never into oncoming lanes, the median or the roadside.
-    const lo = oncomingNow() ? spec.divider + 0.3 : -spec.half + 0.2;
-    const hi = spec.half - 0.2;
+    const lo = oncomingNow() && !spec.leftHand ? spec.divider + 0.3 : -spec.half + 0.2;
+    const hi = oncomingNow() && spec.leftHand ? spec.divider - 0.3 : spec.half - 0.2;
     let px = c + dir * push;
     if (px < lo || px > hi) px = clamp(c - dir * push, lo, hi);
     G.crash = G.crashMax = Math.max(0.6, DIFFS[G.difficulty].crash - 0.1); G.spinDir = dir;
     G.speed = Math.max(MAX_SPEED * 0.12, G.speed * 0.3);
-    G.turboActive = false; G.turboCharge = 0; G.shake = 1; G.slideX = 0;
+    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.shake = 1; G.slideX = 0;
     G.playerX = px;
     G.runStats.crashes++;
+    anHot('c', G.position + PLAYER_Z);
     spawnSparks(W / 2, 152, 20);
     audio.sfxCrash();
     flashMessage('CONES!', '#ffb04a', 0.95, 2, 64);
@@ -3309,8 +4892,8 @@
         G.time += 10; G.score += 150;
         flashMessage('+10 SEC', '#8fe08a', 0.9, 2, 64); audio.sfxPickup();
       } else {
-        G.turboCharge = 1; G.turboActive = true; G.score += 150;
-        flashMessage('TURBO!', '#8fd8ff', 0.9, 2, 64); audio.sfxTurbo();
+        G.turboCharge = 1; G.turboPrime = 1; G.turboActive = true; G.score += 150;
+        flashMessage('ROCKET!', '#bfeaff', 0.9, 2, 64); audio.sfxTurbo();
         G.shake = Math.max(G.shake, 0.3);
       }
     }
@@ -3408,6 +4991,7 @@
   function beginStage() {
     if (G.state !== 'track') return;
     G.state = 'playing'; G.goT = 0; G.speed = 0; G.trackT = 0;
+    anRun();
     stageMusicStart();
     audio.sfxStart();
   }
@@ -3418,7 +5002,7 @@
     // Only this stage's picks (stage name and fork names) for the clear sheet.
     const stageRoute = G.routeLog.slice(Math.max(0, G.routeLog.lastIndexOf(def.name)));
     G.jumpActive = false; G.jumpH = 0; G.jumpVy = 0; G.crash = 0; G.grace = 0;
-    G.turboActive = false; G.turboCharge = 0; G.msg = null; G.siren = 0; G.chase = null; G.bustMsg = false;
+    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.msg = null; G.siren = 0; G.chase = null; G.bustMsg = false;
     if (G.stageT > 0.5) G.runStats.stageTimes.push(G.stageT);
     // Clearing a main stage in a race run unlocks the matching bonus stage.
     if (G.practice == null && !G.bonus && G.stageIndex < MAIN_STAGE_COUNT) unlockStage(MAIN_STAGE_COUNT + G.stageIndex);
@@ -3494,7 +5078,7 @@
     G.time = 0; G.state = 'gameover'; G.finishT = 0;
     const prog = clamp((G.position + PLAYER_Z) / Math.max(1, G.finishZ), 0, 1);
     G.result = { stage: legNo(), stageName: G.stage.name, score: Math.floor(G.score), practice: G.practice != null, bonus: !!G.bonus, topSpeed: Math.round(G.runStats.topSpeed), crashes: G.runStats.crashes, nearMisses: G.runStats.nearMisses, progress: prog, place: G.place, racers: G.racers, difficulty: DIFFS[G.difficulty].name, continues: G.continues, route: G.routeLog.slice() };
-    G.turboActive = false; G.turboCharge = 0; G.crash = 0; G.msg = null; G.bustMsg = false;
+    G.turboActive = false; G.turboCharge = 0; G.turboPrime = 0; G.crash = 0; G.msg = null; G.bustMsg = false;
     recordBest();
     G.speed = Math.min(G.speed, MAX_SPEED * 0.45);
     audio.stopMusic(); audio.sfxGameOver();
@@ -3505,6 +5089,8 @@
     if (G.state === 'paused') return;
     G.frame++;
     G.timeElapsed += dt;
+    // Route analytics are flushed to localStorage at most every 1.5 s.
+    if (G.anDirty && (G.anFlushT = (G.anFlushT || 0) - dt) <= 0) { G.anFlushT = 1.5; anFlush(); }
     // The menus (title, car select, practice list, options) keep the title
     // theme playing once the audio context is running.
     if ((G.state === 'title' || G.state === 'carselect' || G.state === 'practice' || G.state === 'options') && audio.ctx && !audio.musicPlaying && !SETTINGS.muted) audio.startMusic(0);
@@ -3513,6 +5099,8 @@
       updatePracticeWorld(dt);
       return;
     }
+    // STAGE MAP is a still screen: the clock runs for blink, nothing else.
+    if (G.state === 'map') return;
     if (G.state === 'options') { if (G.selLockT > 0) G.selLockT = Math.max(0, G.selLockT - dt); return; }
     if (G.state === 'intro') { G.introT += dt; if (G.introT >= INTRO_DUR) endIntro(false); return; }
     if (G.state === 'track') { G.trackT += dt; if (G.trackT > 3.0) beginStage(); return; }
@@ -3637,6 +5225,9 @@
     }
 
     let dx = dt * 2.5 * Math.min(1.15, speedPct + 0.08);
+    // A rocket at full thrust is hard to steer, as in OutRun 2019. The car
+    // stays controllable, but tight lane changes need planning.
+    if (G.turboActive) dx *= 0.62;
     if (G.onOil && G.crash <= 0) {
       // Oil slicks: light steering and the car keeps sliding the way it was turning.
       dx *= 0.5;
@@ -3677,7 +5268,8 @@
     } else {
       G.speed += DECEL * dt;
     }
-    const off = Math.abs(G.playerX) > spec.half;
+    const limL = spec.half + (playerSeg.xl || 0), limR = spec.half + (playerSeg.xr || 0);
+    const off = G.playerX < -limL || G.playerX > limR;
     G.offRoad = off && G.crash <= 0;
     if (off && G.speed > OFFROAD_LIMIT) G.speed += OFFROAD_DECEL * dt;
     if (G.inWater && !G.jumpActive && G.speed > MAX_SPEED * 0.3) G.speed -= MAX_SPEED * 0.14 * dt;
@@ -3687,45 +5279,53 @@
     G.accelFx += (clamp((G.speed - spd0) / (ACCEL * dt), -1, 1.5) - G.accelFx) * Math.min(1, dt * 6);
     { const kmh = speedKmh(); if (kmh > G.runStats.topSpeed) G.runStats.topSpeed = kmh; }
 
-    const LIMIT = spec.half + 1.0;
-    if (G.playerX < -LIMIT) { G.playerX = -LIMIT; if (G.speed > OFFROAD_LIMIT) G.speed += OFFROAD_DECEL * dt; }
-    if (G.playerX > LIMIT) { G.playerX = LIMIT; if (G.speed > OFFROAD_LIMIT) G.speed += OFFROAD_DECEL * dt; }
-    const onRoad = Math.abs(G.playerX) <= spec.half;
+    const LIMIT_L = limL + 1.0, LIMIT_R = limR + 1.0;
+    if (G.playerX < -LIMIT_L) { G.playerX = -LIMIT_L; if (G.speed > OFFROAD_LIMIT) G.speed += OFFROAD_DECEL * dt; }
+    if (G.playerX > LIMIT_R) { G.playerX = LIMIT_R; if (G.speed > OFFROAD_LIMIT) G.speed += OFFROAD_DECEL * dt; }
+    const onRoad = G.playerX >= -limL && G.playerX <= limR;
 
-    // Turbo meter: hold top speed on the road to fill, then the rocket fires by itself.
+    // OutRun 2019 rocket gauge. The rainbow band fills with speed (also at the
+    // top of LOW gear). Once it is full, the white TURBO band fills in HIGH
+    // gear and fires the rocket by itself. Lift the gas, tap the brake, leave
+    // the road, crash or shift to LOW to end the boost; brake/off-road/LOW also
+    // drain the rainbow charge, while a clean lift clears only the white band.
     if (G.crash <= 0) {
+      const lowTop = MAX_SPEED * LOW_GEAR * 0.94;
+      const canCharge = !attract && !off && gas &&
+        (lowGear ? G.speed >= lowTop : G.speed >= MAX_SPEED * 0.94);
       if (G.turboActive) {
-        let drain = dt / TURBO_TIME;
-        if (off) drain = dt / 1.6; else if (brake) drain = dt / 1.1;
-        G.turboCharge -= drain;
-        if (G.turboCharge <= 0 || off || brake) { G.turboCharge = 0; G.turboActive = false; }
-      } else {
-        if (!off && gas && !lowGear && G.speed >= MAX_SPEED * 0.94 && !attract) {
+        if (!gas || brake || off || lowGear) {
+          G.turboActive = false;
+          G.turboPrime = 0;
+          if (brake || off || lowGear) G.turboCharge = Math.max(0, G.turboCharge - dt * 0.6);
+        }
+      } else if (canCharge) {
+        if (G.turboCharge < 1) {
           G.turboCharge = Math.min(1, G.turboCharge + dt / TURBO_CHARGE_TIME);
-          if (G.turboCharge >= 1) {
+          G.turboPrime = 0;
+        } else if (!lowGear) {
+          G.turboPrime = Math.min(1, G.turboPrime + dt / TURBO_PRIME_TIME);
+          if (G.turboPrime >= 1) {
             G.turboActive = true;
             audio.sfxTurbo();
-            flashMessage('TURBO BOOST!', '#ffe08a', 1.0, 2, 62);
-            G.shake = Math.max(G.shake, 0.35);
+            flashMessage('ROCKET BOOST!', '#bfeaff', 1.0, 2, 62);
+            G.shake = Math.max(G.shake, 0.4);
           }
-        } else if (off || brake || G.speed < MAX_SPEED * 0.55) {
-          G.turboCharge = Math.max(0, G.turboCharge - dt * 0.5);
-        } else if (G.speed < MAX_SPEED * 0.88) {
-          G.turboCharge = Math.max(0, G.turboCharge - dt * 0.1);
+        } else {
+          // LOW gear keeps the rainbow band but never fills the white band.
+          G.turboPrime = 0;
         }
+      } else {
+        G.turboPrime = 0;
+        const crawl = lowGear ? MAX_SPEED * LOW_GEAR * 0.5 : MAX_SPEED * 0.55;
+        if (off || brake || lowGear || G.speed < crawl) G.turboCharge = Math.max(0, G.turboCharge - dt * 0.5);
+        else if (!gas) G.turboCharge = Math.max(0, G.turboCharge - dt * 0.1);
       }
     } else {
       G.turboActive = false;
+      G.turboPrime = 0;
       G.turboCharge = Math.max(0, G.turboCharge - dt * 2.2);
     }
-
-    // Time flux (see decideEra): clean fast driving fills it, crashes and
-    // off-road drain it. Crashes and near misses are counted per section.
-    if (G.crash > 0 || G.offRoad) G.secFlux -= 10 * dt;
-    else if (G.speed > MAX_SPEED * 0.62) G.secFlux += 7 * dt;
-    G.secFlux = clamp(G.secFlux, 0, 100);
-    if (G.runStats.crashes !== G.fluxCrashRef) { G.secCrash += G.runStats.crashes - G.fluxCrashRef; G.fluxCrashRef = G.runStats.crashes; }
-    if (G.runStats.nearMisses !== G.fluxNearRef) { G.secNear += G.runStats.nearMisses - G.fluxNearRef; G.fluxNearRef = G.runStats.nearMisses; }
 
     // Jump physics (log ramps and shortcut ramps).
     if (G.jumpActive) {
@@ -3766,11 +5366,12 @@
       G.prevPlace = G.place;
     }
 
-    // Fork prompt and latch. The prompt appears 46 segments before the gore
-    // nose and follows the corridor the car is in. At the nose the choice is
-    // latched: the route ahead is rebuilt from that branch, the branch name is
-    // logged, and on two-way stages the oncoming lanes become player lanes for
-    // the rest of the stage.
+    // Fork prompt and latch. The prompt appears FORK_APPROACH segments before
+    // the gore nose and follows the corridor the car is in. At the nose the choice is
+    // latched: the route ahead is rebuilt from that branch and the branch name
+    // is logged. On two-way stages the oncoming lanes stay oncoming to the
+    // finish, so the player only ever drives the lanes inside the chosen fork
+    // corridor.
     if (G.routeMeta && G.position + PLAYER_Z >= G.forkZ && G.forkZ < 1e8) {
       const fk = nextOpenFork(G.routeMeta.forks);
       if (fk) {
@@ -3782,7 +5383,6 @@
         if (G.position + PLAYER_Z >= fk.goreZ) {
           const side = G.route.choice;
           G.plan.choices[fk.index] = side;
-          if (G.stage.oncoming && !G.oncomingCut) G.oncomingCut = true;
           rebuildRoute();
           G.route = null;
           G.routeLog.push(fk.names[side]);
@@ -3797,7 +5397,7 @@
     if (!attract && G.crash <= 0 && G.grace <= 0 && !G.jumpActive) {
       const surf = findSegment(G.position + PLAYER_Z);
       const hit = goreHit(surf, G.playerX, spec);
-      if (hit) triggerWallCrash(hit.median ? 'MEDIAN CRASH!' : 'CRASH!', hit.x, hit.hw, hit.median);
+      if (hit) triggerWallCrash(hit.zip ? 'MOVABLE BARRIER!' : hit.median ? 'MEDIAN CRASH!' : 'CRASH!', hit.x, hit.hw, hit.median);
     }
 
     if (attract) {
@@ -3832,6 +5432,7 @@
 
     // Pickups and tumbleweeds use the same distance as the surface check.
     updatePickups(G.position + PLAYER_Z);
+    updateTimeGates(G.position + PLAYER_Z);
     // Mid-stage checkpoint gates: each gate adds time.
     for (const cp of G.checkpoints) {
       if (cp.done || G.position + PLAYER_Z < cp.z) continue;
@@ -3874,48 +5475,130 @@
     s.w = Math.round(sc * roadW * W / 2 * CAM_XSCALE);
   }
 
-  // Raised freeway median barrier. style 1 = concrete Jersey wall, style 2 = steel W-beam guard rail.
-  // Low profile (about a tenth of the road half-width, like a real Jersey
-  // barrier): the tall wall used to rise above the horizon line and hid the
-  // whole oncoming carriageway on two-way stages, so the far side of the road
-  // is now in clear view over the top of the rail.
-  // cap = 1 marks the first segment of a run: amber and dark hazard paint on the wall face.
-  function drawRail(cx1, y1, w1, cx2, y2, w2, style, idx, cap) {
+  // ---------------- freeway barrier styles ----------------
+  // Barrier material codes: 1 traditional grey W-beam, 2 blue guard rail,
+  // 3 green guard rail, 4 poured concrete Jersey barrier. Every stage mixes
+  // them in long runs along the road edge, and the two-way medians alternate
+  // all four so no freeway reads as one flat concrete wall.
+  const RAIL_PAL = {
+    1: { hi: '#e2eaee', hi2: '#cfd9de', mid: '#93a1ac', mid2: '#84929d', lo: '#5c6974', post: '#4a555f', cap: '#f2efe4' },
+    2: { hi: '#a8d4f6', hi2: '#8fc2ea', mid: '#3f7fbe', mid2: '#3371ad', lo: '#1f4f80', post: '#17395c', cap: '#d8ecfa' },
+    3: { hi: '#b0e8b6', hi2: '#98dba2', mid: '#3f9a5a', mid2: '#348a4e', lo: '#1f6a3a', post: '#154d2a', cap: '#dcf4de' },
+    4: { hi: '#f0ede2', hi2: '#e0dccd', mid: '#b9b3a2', mid2: '#a8a291', lo: '#7c7666', post: '#5c574b', cap: '#f2efe4' }
+  };
+  const RAIL_RUNS = { tokyo: [3, 1, 2, 1, 3], coast: [2, 1, 3, 2, 4], skyway: [2, 1, 4, 2, 3], paradox: [4, 1, 2, 4, 3], mesa: [4, 1, 4, 3], harbor: [2, 4, 1, 2], ridge: [1, 3, 4, 1], stormcoast: [2, 4, 3, 1] };
+  const RAIL_RUN_LEN = 26;
+  function railStyleAt(seg) {
+    const pat = RAIL_RUNS[G.stage && G.stage.id] || [1, 1, 3];
+    return pat[Math.floor((seg.index || 0) / RAIL_RUN_LEN) % pat.length];
+  }
+  function railPal(style) { return RAIL_PAL[style] || RAIL_PAL[1]; }
+
+  // Landscaped motorway median for two-way stages: a low planted island on the
+  // divider with pale concrete kerbs, grass, a clipped hedge, flowers and a
+  // barrier along the traffic side. style 1..4 picks the barrier material
+  // (grey W-beam, blue rail, green rail or concrete Jersey barrier). side is
+  // the traffic side (+1 right / -1 left, mirrored on left-hand stages).
+  // cap = 1 marks the first segment of a run with an amber and dark nose.
+  function drawRail(cx1, y1, w1, cx2, y2, w2, style, idx, cap, side, endCap) {
     const parity = idx % 2 === 0;
-    const hw1 = Math.max(1, w1 * 0.06), hw2 = Math.max(1, w2 * 0.06);
-    const h1 = w1 * 0.105, h2 = w2 * 0.105;
-    const bx1 = cx1 + hw1, bx2 = cx2 + hw2;     // the side of the wall that faces the player's lanes
-    // horizontal band on that side face: f = 0 at the road .. 1 at the top of the wall
-    const band = (f0, f1, col) => poly(ctx, bx1, y1 - h1 * f0, bx1, y1 - h1 * f1, bx2, y2 - h2 * f1, bx2, y2 - h2 * f0, col);
-    // bright top cap running back along the road
-    const capTop = col => poly(ctx, cx1 - hw1 * 1.1, y1 - h1, cx1 + hw1 * 1.3, y1 - h1, cx2 + hw2 * 1.3, y2 - h2, cx2 - hw2 * 1.1, y2 - h2, col);
-    // dark shadow line at the foot of the barrier
-    poly(ctx, cx1 - hw1 * 1.3, y1, cx1 + hw1 * 1.5, y1, cx2 + hw2 * 1.5, y2, cx2 - hw2 * 1.3, y2, '#20262e');
-    if (style === 1) {
-      capTop('#fbf6e6');
-      band(0, 1, parity ? '#cdc6b2' : '#c1baa6');
-      band(0, 0.16, '#8d8775');
-      band(0.16, 0.58, parity ? '#d0c9b5' : '#c3bca8');
-      band(0.58, 0.84, parity ? '#ece6d2' : '#e0dac5');
-      band(0.84, 1, '#fbf6e6');
-      if (cap) { band(0.28, 0.44, '#f2c14e'); band(0.44, 0.6, '#22282e'); band(0.6, 0.76, '#f2c14e'); }
-      if (idx % 4 === 3) {
-        const jw = Math.max(1, w2 * 0.014);
-        ctx.fillStyle = '#857f6e';
-        ctx.fillRect(Math.round(cx2 + hw2 - jw), Math.round(y2 - h2), jw * 2 + 1, Math.round(h2) + 1);
-      }
+    const ts = side || 1, st = 1 + (((style | 0) - 1 + 4) % 4), pal = railPal(st);
+    const hw1 = Math.max(1, w1 * 0.07), hw2 = Math.max(1, w2 * 0.07);
+    const h1 = Math.max(1, w1 * 0.05), h2 = Math.max(1, w2 * 0.05);
+    const hh1 = Math.max(1, w1 * 0.06), hh2 = Math.max(1, w2 * 0.06);
+    const L1 = cx1 - hw1, R1 = cx1 + hw1, L2 = cx2 - hw2, R2 = cx2 + hw2;
+    // shadow on the tarmac at the foot of the island
+    poly(ctx, L1 - hw1 * 0.35, y1, R1 + hw1 * 0.5, y1, R2 + hw2 * 0.5, y2, L2 - hw2 * 0.35, y2, '#222930');
+    // low concrete kerbs: far side shaded, traffic side lit, darker at the foot
+    poly(ctx, L1, y1 - h1, L1, y1, L2, y2, L2, y2 - h2, parity ? '#a8a28f' : '#9d9785');
+    poly(ctx, R1, y1 - h1, R1, y1, R2, y2, R2, y2 - h2, parity ? '#c4beaa' : '#b8b29e');
+    poly(ctx, R1, y1 - h1 * 0.3, R1, y1, R2, y2, R2, y2 - h2 * 0.3, '#8f8977');
+    // planted top between the kerbs
+    const top = (a, col) => poly(ctx, cx1 - hw1 * a, y1 - h1, cx1 + hw1 * a, y1 - h1, cx2 + hw2 * a, y2 - h2, cx2 - hw2 * a, y2 - h2, col);
+    top(1, dither(parity ? '#63a54c' : '#579646', parity ? '#579646' : '#63a54c'));
+    // clipped hedge rising above the kerb: side faces, sunlit top and leaf tips
+    const f = 0.8;
+    const hL1 = cx1 - hw1 * f, hR1 = cx1 + hw1 * f, hL2 = cx2 - hw2 * f, hR2 = cx2 + hw2 * f;
+    const ty1 = y1 - h1 - hh1, ty2 = y2 - h2 - hh2;
+    poly(ctx, hL1, ty1, hL1, y1 - h1, hL2, y2 - h2, hL2, ty2, st === 2 ? (parity ? '#3e7d37' : '#37722f') : (parity ? '#437f36' : '#3b7630'));
+    poly(ctx, hR1, ty1, hR1, y1 - h1, hR2, y2 - h2, hR2, ty2, parity ? '#478a3c' : '#3f7f36');
+    poly(ctx, hL1, ty1, hR1, ty1, hR2, ty2, hL2, ty2, parity ? '#74b75a' : '#66a950');
+    poly(ctx, lerp(hL1, hR1, 0.55), ty1, hR1, ty1, hR2, ty2, lerp(hL2, hR2, 0.55), ty2, parity ? '#5c9f48' : '#519143');
+    if (parity) poly(ctx, lerp(hL1, hR1, 0.14), ty1, lerp(hL1, hR1, 0.4), ty1, lerp(hL2, hR2, 0.4), ty2, lerp(hL2, hR2, 0.14), ty2, '#8cc66a');
+    // flowers on the hedge top every fourth segment
+    if (parity && idx % 4 === 0) {
+      const fw = Math.max(1, Math.round(w1 * 0.022)), fh = Math.max(1, Math.round(w1 * 0.018));
+      ctx.fillStyle = ['#f4d24e', '#f08a5a', '#f6f2e2'][(idx / 4 | 0) % 3];
+      ctx.fillRect(Math.round(cx1 - fw * 0.5), Math.round(ty1 - fh * 0.2), fw, fh);
+    }
+    // barrier along the traffic side, low on the kerb
+    const g1 = cx1 + ts * hw1 * 1.12, g2 = cx2 + ts * hw2 * 1.12, rw1 = Math.max(0.7, hw1 * 0.15), rw2 = Math.max(0.7, hw2 * 0.15);
+    const rh1 = h1 * 1.05, rh2 = h2 * 1.05;
+    if (st === 4) {
+      // poured concrete Jersey barrier: tall pale cap, shaded face, damp base
+      const cw1 = rw1 * 2.5, cw2 = rw2 * 2.5, ch1 = h1 * 2.0, ch2 = h2 * 2.0;
+      poly(ctx, g1 - cw1, y1 - ch1, g1 + cw1, y1 - ch1, g2 + cw2, y2 - ch2, g2 - cw2, y2 - ch2, parity ? pal.hi2 : pal.mid);
+      poly(ctx, g1 - cw1, y1 - ch1 * 0.26, g1 + cw1, y1 - ch1 * 0.26, g2 + cw2, y2 - ch2 * 0.26, g2 - cw2, y2 - ch2 * 0.26, pal.lo);
+      poly(ctx, g1 - cw1 * 0.84, y1 - ch1 * 1.22, g1 + cw1 * 0.84, y1 - ch1 * 1.22, g2 + cw2 * 0.84, y2 - ch2 * 1.22, g2 - cw2 * 0.84, y2 - ch2 * 1.22, parity ? pal.hi : pal.cap);
+      if (parity) poly(ctx, g1 + ts * cw1 * 0.55, y1 - ch1, g1 + ts * cw1, y1 - ch1, g2 + ts * cw2, y2 - ch2, g2 + ts * cw2 * 0.55, y2 - ch2, pal.post);
     } else {
-      // steel W-beam guard rail: raised rail band on posts with open space below
-      band(0.46, 1, parity ? '#cfd8de' : '#b8c4cc');
-      band(0.46, 0.62, '#808d99');
-      band(0.8, 0.93, parity ? '#eef4f6' : '#dfe7eb');
-      band(0.93, 1, '#6f7c88');
-      capTop('#f8fbfc');
-      if (cap) band(0.5, 0.82, '#f2c14e');
+      // W-beam guard rail, low on the kerb, on posts: bright top flange, shaded web, dark lower lip
+      poly(ctx, g1 - rw1, y1 - rh1, g1 + rw1, y1 - rh1, g2 + rw2, y2 - rh2, g2 - rw2, y2 - rh2, parity ? pal.hi : pal.hi2);
+      poly(ctx, g1 - rw1, y1 - rh1 * 0.62, g1 + rw1, y1 - rh1 * 0.62, g2 + rw2, y2 - rh2 * 0.62, g2 - rw2, y2 - rh2 * 0.62, parity ? pal.mid : pal.mid2);
+      poly(ctx, g1 - rw1, y1 - rh1 * 0.3, g1 + rw1, y1 - rh1 * 0.3, g2 + rw2, y2 - rh2 * 0.3, g2 - rw2, y2 - rh2 * 0.3, pal.lo);
       if (parity) {
-        const pw = Math.max(1, w1 * 0.03);
-        poly(ctx, bx1 - pw, y1, bx1 + pw, y1, bx1 + pw, y1 - h1 * 0.56, bx1 - pw, y1 - h1 * 0.56, '#4d5862');
+        const pw = Math.max(1, w1 * 0.016), px1 = cx1 + ts * hw1;
+        poly(ctx, px1 - pw, y1, px1 + pw, y1, px1 + pw, y1 - h1 * 0.82, px1 - pw, y1 - h1 * 0.82, pal.post);
       }
+    }
+    // a slim rail peeks over the hedge on the far side
+    poly(ctx, L1 - hw1 * 0.08, y1 - h1 * 0.9, L1 + hw1 * 0.1, y1 - h1 * 0.9, L2 + hw2 * 0.1, y2 - h2 * 0.9, L2 - hw2 * 0.08, y2 - h2 * 0.9, parity ? '#dbe3e8' : '#c9d3d9');
+    // hazard-striped nose where a median run starts, and a matching striped
+    // end block where a run stops (before a Y gore or the goal stretch)
+    const stripe = (cx, hw, y, h, hh) => {
+      const n = 5;
+      for (let k = 0; k < n; k++) {
+        const a = cx - hw * 0.8 + 2 * hw * 0.8 * k / n, b = cx - hw * 0.8 + 2 * hw * 0.8 * (k + 1) / n;
+        poly(ctx, a, y - h - hh * 0.9, b, y - h - hh * 0.9, b, y - h - hh * 0.25, a, y - h - hh * 0.25, k % 2 === 0 ? '#f2c14e' : '#22282e');
+      }
+    };
+    if (cap) stripe(cx1, hw1, y1, h1, hh1);
+    if (endCap) stripe(cx2, hw2, y2, h2, hh2);
+  }
+
+  // Movable (zipper) median barrier for the coastal expressway: a run of pale
+  // concrete blocks riding a blue steel base rail, with an amber hazard nose
+  // at the moving head. Drawn at the segment's own mbar x so the run bends
+  // across the road as it slides.
+  function drawZipperRail(cx1, y1, w1, cx2, y2, w2, idx, flags) {
+    const parity = idx % 2 === 0;
+    const hw1 = Math.max(1, w1 * 0.058), hw2 = Math.max(1, w2 * 0.058);
+    const bh1 = Math.max(1.6, w1 * 0.105), bh2 = Math.max(1.6, w2 * 0.105);
+    poly(ctx, cx1 - hw1 * 1.7, y1 + 1, cx1 + hw1 * 1.7, y1 + 1, cx2 + hw2 * 1.7, y2 + 1, cx2 - hw2 * 1.7, y2 + 1, 'rgba(20,26,32,0.5)');
+    // concrete block face
+    poly(ctx, cx1 - hw1, y1 - bh1, cx1 + hw1, y1 - bh1, cx2 + hw2, y2 - bh2, cx2 - hw2, y2 - bh2, parity ? '#b9b3a2' : '#a8a291');
+    // blue steel base rail with a bright flange
+    poly(ctx, cx1 - hw1, y1 - bh1 * 0.46, cx1 + hw1, y1 - bh1 * 0.46, cx2 + hw2, y2 - bh2 * 0.46, cx2 - hw2, y2 - bh2 * 0.46, parity ? '#3f7fbe' : '#3371ad');
+    poly(ctx, cx1 - hw1, y1 - bh1 * 0.3, cx1 + hw1, y1 - bh1 * 0.3, cx2 + hw2, y2 - bh2 * 0.3, cx2 - hw2, y2 - bh2 * 0.3, '#1f4f80');
+    if (parity) poly(ctx, cx1 - hw1, y1 - bh1 * 0.46, cx1 + hw1, y1 - bh1 * 0.46, cx1 + hw1, y1 - bh1 * 0.38, cx1 - hw1, y1 - bh1 * 0.38, '#8fc2ea');
+    // pale cap
+    const cw1 = hw1 * 0.72, cw2 = hw2 * 0.72, ch1 = Math.max(0.8, w1 * 0.03), ch2 = Math.max(0.8, w2 * 0.03);
+    poly(ctx, cx1 - cw1, y1 - bh1 - ch1, cx1 + cw1, y1 - bh1 - ch1, cx2 + cw2, y2 - bh2 - ch2, cx2 - cw2, y2 - bh2 - ch2, parity ? '#f2efe4' : '#e4e0d2');
+    if (parity) { const jw = Math.max(0.6, hw1 * 0.2), jx = cx1 + hw1 * 0.55; poly(ctx, jx - jw, y1 - bh1, jx + jw, y1 - bh1, jx + jw, y1 - bh1 * 0.5, jx - jw, y1 - bh1 * 0.5, '#8a8474'); }
+    // amber clearance lamp every eighth segment along the moving run
+    if (idx % 8 === 0) {
+      const lw = Math.max(1, hw1 * 0.55), lh = Math.max(1, w1 * 0.03);
+      ctx.fillStyle = '#2a2018'; ctx.fillRect(Math.round(cx1 - lw - 0.5), Math.round(y1 - bh1 - ch1 - lh - 0.5), Math.ceil(lw * 2 + 1), Math.ceil(lh + 1));
+      ctx.fillStyle = parity ? '#ffd45c' : '#ffb347'; ctx.fillRect(Math.round(cx1 - lw), Math.round(y1 - bh1 - ch1 - lh), Math.ceil(lw * 2), Math.ceil(lh));
+    }
+    // amber hazard nose at the moving head
+    if (flags) {
+      const n = 5, top = y1 - bh1 - ch1 * 1.5, bot = y1 - bh1 * 0.05;
+      for (let k = 0; k < n; k++) {
+        const a = cx1 - hw1 * 1.1 + 2 * hw1 * 1.1 * k / n, b = cx1 - hw1 * 1.1 + 2 * hw1 * 1.1 * (k + 1) / n;
+        poly(ctx, a, top, b, top, b, bot, a, bot, k % 2 === 0 ? '#f2c14e' : '#22282e');
+      }
+      if (flags === 2) { ctx.fillStyle = '#ffe07a'; ctx.fillRect(Math.round(cx1 - Math.max(1, hw1 * 0.3)), Math.round(top - Math.max(1, w1 * 0.03)), Math.max(2, Math.round(hw1 * 0.6)), Math.max(2, Math.round(w1 * 0.035))); }
     }
   }
 
@@ -3926,19 +5609,33 @@
   function drawTunnelCeiling(seg, parity) {
     const p1 = seg.p1.screen, p2 = seg.p2.screen;
     const x1 = p1.x, y1 = p1.y, w1 = p1.w, x2 = p2.x, y2 = p2.y, w2 = p2.w;
-    const bw1 = Math.max(1, w1 * 0.06), bw2 = Math.max(1, w2 * 0.06), bh1 = w1 * 0.3, bh2 = w2 * 0.3;
+    const bw1 = Math.max(1, w1 * 0.06), bw2 = Math.max(1, w2 * 0.06), bh1 = w1 * 0.56, bh2 = w2 * 0.56;
     const lx1 = x1 - w1 + bw1, rx1 = x1 + w1 - bw1, lx2 = x2 - w2 + bw2, rx2 = x2 + w2 - bw2;
     const t1 = y1 - bh1, t2 = y2 - bh2;
-    const m1 = (lx1 + rx1) / 2, m2 = (lx2 + rx2) / 2, hw1 = (rx1 - lx1) / 2, hw2 = (rx2 - lx2) / 2;
-    const ceil = (f0, f1, wFrac, col) => {
-      const cxa = lerp(m1, m2, f0), cya = lerp(t1, t2, f0), ha = lerp(hw1, hw2, f0) * wFrac;
-      const cxb = lerp(m1, m2, f1), cyb = lerp(t1, t2, f1), hb = lerp(hw1, hw2, f1) * wFrac;
-      poly(ctx, cxa - ha, cya, cxa + ha, cya, cxb + hb, cyb, cxb - hb, cyb, col);
+    const P = (u, f) => [lerp(lerp(lx1, rx1, u), lerp(lx2, rx2, u), f), lerp(t1, t2, f)];
+    const quad = (u0, u1, f0, f1, col) => {
+      const a = P(u0, f0), b = P(u1, f0), c = P(u1, f1), d = P(u0, f1);
+      poly(ctx, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], col);
     };
-    ceil(0, 1, 1, parity ? '#1b1f2a' : '#151923');
-    ceil(0, 1, 0.5, parity ? '#222736' : '#1b2030');
-    if (seg.index % 6 < 2) ceil(0, 0.14, 0.84, '#3a4257');
-    if (seg.index % 8 < 2) { ceil(0.18, 0.44, 0.5, '#4a3f2a'); ceil(0.24, 0.38, 0.34, '#ffe8b0'); }
+    // roof plane: dark base, lighter centre panel, steel edge beams
+    quad(0, 1, 0, 1, parity ? '#0e131d' : '#0b1019');
+    quad(0.13, 0.87, 0, 1, parity ? '#192131' : '#141c2b');
+    quad(0, 0.075, 0, 1, parity ? '#222d40' : '#1c2638');
+    quad(0.925, 1, 0, 1, parity ? '#222d40' : '#1c2638');
+    quad(0.075, 0.13, 0, 1, parity ? '#33425a' : '#2b384e');
+    quad(0.87, 0.925, 0, 1, parity ? '#33425a' : '#2b384e');
+    // transverse arch ribs every five segments
+    if (seg.index % 5 < 2) {
+      quad(0.02, 0.98, 0, 0.26, parity ? '#3b4a62' : '#334158');
+      quad(0.02, 0.98, 0, 0.07, '#6a7d99');
+    }
+    // cool strip lights running along both roof edges, broken into panels
+    quad(0.17, 0.235, 0.08, 0.92, '#263a52');
+    quad(0.765, 0.83, 0.08, 0.92, '#263a52');
+    if ((seg.index % 6) < 4) {
+      quad(0.185, 0.22, 0.14, 0.86, parity ? '#dff6ff' : '#9fe2ff');
+      quad(0.78, 0.815, 0.14, 0.86, parity ? '#dff6ff' : '#9fe2ff');
+    }
   }
 
   // 16-bit ordered dither: a 2x2 checkerboard mixing two shades, cached per pair.
@@ -4014,6 +5711,93 @@
     return { roadA: roadA, roadB: roadB, roadDither: roadDither, rumCol: rumCol, laneCol: laneCol, drawLanes: drawLanes };
   }
 
+  // Widened road surface: extra lane dividers, the HOV paint and diamond
+  // marks of a time-toll lane, the outer edge line, then the at-grade
+  // cross-street apron, zebra crossings and stop bar of an intersection.
+  // Median time-toll lane: an HOV lane painted down the centre of the road
+  // with solid white edge lines and diamond marks. tolm is the open share of
+  // the lane width on this segment, so the lane tapers in and out.
+  function drawMedianToll(seg, spec, x1, y1, w1, x2, y2, w2) {
+    const f = seg.tolm || 0;
+    if (f <= 0.02) return;
+    const fr = f * XLANE * 0.5 / spec.half;
+    poly(ctx, x1 - w1 * fr, y1, x1 + w1 * fr, y1, x2 + w2 * fr, y2, x2 - w2 * fr, y2, dither(seg.tolA, seg.tolB));
+    const lw1 = Math.max(1, w1 / 68), lw2 = Math.max(1, w2 / 68);
+    for (const sd of [-1, 1]) {
+      poly(ctx, x1 + sd * w1 * fr - lw1, y1, x1 + sd * w1 * fr + lw1, y1, x2 + sd * w2 * fr + lw2, y2, x2 + sd * w2 * fr - lw2, y2, '#f4eedc');
+    }
+    if (f >= 0.95 && seg.index % 5 === 2) {
+      const wm = (w1 + w2) / 2, bh = Math.max(1, y1 - y2), cy = (y1 + y2) / 2, cx = (x1 + x2) / 2;
+      const dh = Math.min(wm * fr * 0.9, bh * 0.45), dw = dh * 0.62;
+      if (dh >= 1.2) {
+        const P = [[cx, cy - dh], [cx + dw, cy], [cx, cy + dh], [cx - dw, cy]];
+        const Q = P.map(p => [cx + (p[0] - cx) * 0.52, cy + (p[1] - cy) * 0.52]);
+        for (let k = 0; k < 4; k++) {
+          const a = P[k], b = P[(k + 1) % 4], qa = Q[k], qb = Q[(k + 1) % 4];
+          poly(ctx, a[0], a[1], b[0], b[1], qb[0], qb[1], qa[0], qa[1], '#f4eedc');
+        }
+      }
+    }
+  }
+
+  function drawRoadExtras(seg, spec, parity, laneCol, C, x1, y1, w1, x2, y2, w2, exL1, exL2, exR1, exR2, dash) {
+    if (exL1 > 0.2 || exR1 > 0.2) {
+      const lw1 = Math.max(1, w1 / 68), lw2 = Math.max(1, w2 / 68);
+      const lf = spec.laneW / spec.half;
+      for (const sd of [-1, 1]) {
+        const e1 = sd > 0 ? exR1 : exL1, e2 = sd > 0 ? exR2 : exL2;
+        if (e1 <= 0.05) continue;
+        const ext1 = e1 / w1, ext2 = e2 / w2;
+        const nL = sd > 0 ? (seg.xnR || 1) : (seg.xnL || 1);
+        if (dash) for (let k = 0; k < nL; k++) {
+          if (Math.max(ext1, ext2) <= k * lf + 0.04) continue;   // lane not open yet here
+          const f = 1 + k * lf;
+          poly(ctx, x1 + sd * w1 * f - lw1, y1, x1 + sd * w1 * f + lw1, y1, x2 + sd * w2 * f + lw2, y2, x2 + sd * w2 * f - lw2, y2, laneCol);
+        }
+      }
+    }
+    if (seg.xg > 0 && !seg.bridge && !seg.sky && !seg.tunnel) {
+      const xg = seg.xg, XW = 2.7;
+      const pa = parity ? '#4d515b' : '#464a53';
+      const walk = parity ? '#8f8c82' : '#837f76';
+      for (const sd of [-1, 1]) {
+        const bx1 = x1 + sd * w1, bx2 = x2 + sd * w2, ax1 = bx1 + sd * w1 * XW, ax2 = bx2 + sd * w2 * XW;
+        poly(ctx, bx1, y1, ax1, y1, ax2, y2, bx2, y2, (xg === 1 || xg === 6) ? dither(walk, parity ? '#7d7a71' : '#89867c') : dither(pa, parity ? '#43464e' : '#4a4e57'));
+        const kw = Math.max(1, Math.round(w1 / 52));
+        if (xg === 1) { ctx.fillStyle = '#c9c6b8'; ctx.fillRect(Math.round(Math.min(bx1, ax1)), Math.round(y1 - kw * 2), Math.round(Math.abs(ax1 - bx1)), kw); }
+        if (xg === 6) { ctx.fillStyle = '#c9c6b8'; ctx.fillRect(Math.round(Math.min(bx2, ax2)), Math.round(y2 - kw * 2), Math.round(Math.abs(ax2 - bx2)), kw); }
+        if (xg >= 3 && xg <= 5) {
+          const t = Math.max(1, Math.round(w1 * 0.024));
+          const ym = lerp(y1, y2, 0.5), yl = lerp(y1, y2, 0.22), yr = lerp(y1, y2, 0.78);
+          const x0 = Math.round(Math.min(bx1 + sd * w1 * 0.08, ax1 - sd * w1 * 0.06)), xb = Math.round(Math.max(bx1 + sd * w1 * 0.08, ax1 - sd * w1 * 0.06));
+          const wlen = xb - x0;
+          ctx.fillStyle = C.centerLight; ctx.fillRect(x0, Math.round(ym - t * 1.6), wlen, t); ctx.fillRect(x0, Math.round(ym + t * 0.6), wlen, t);
+          if (seg.index % 2 === 0) {
+            ctx.fillStyle = '#e8e4d6';
+            for (let q = 0; q < 3; q++) { ctx.fillRect(Math.round(x0 + wlen * (q * 0.34 + 0.06)), Math.round(yl), Math.max(2, Math.round(wlen * 0.16)), Math.max(1, t - 1)); ctx.fillRect(Math.round(x0 + wlen * (q * 0.34 + 0.22)), Math.round(yr), Math.max(2, Math.round(wlen * 0.16)), Math.max(1, t - 1)); }
+          }
+        } else if (xg === 2 || xg === 5) {
+          const t = Math.max(1, Math.round(w1 * 0.024)), ye = xg === 2 ? y1 : y2;
+          const x0 = Math.round(Math.min(bx1 + sd * w1 * 0.05, ax1 - sd * w1 * 0.03)), xb = Math.round(Math.max(bx1 + sd * w1 * 0.05, ax1 - sd * w1 * 0.03));
+          ctx.fillStyle = '#e8e4d6'; ctx.fillRect(x0, Math.round(ye - t), xb - x0, t);
+        }
+      }
+      if (xg === 1 || xg === 6) {
+        // zebra crossing across the base road
+        for (let k = 0; k < 12; k++) {
+          const f0 = -0.94 + k * 0.158, f1 = f0 + 0.088;
+          poly(ctx, x1 + w1 * f0, y1, x1 + w1 * f1, y1, x2 + w2 * f1, y2, x2 + w2 * f0, y2, parity ? '#eae6d8' : '#dcd8ca');
+        }
+      }
+      if (xg === 1) {
+        // stop bar across the lanes that approach the crossing
+        const f0 = oncomingNow() && !spec.leftHand ? spec.divFrac + 0.06 : -0.94, t = Math.max(1, Math.round(w1 * 0.05));
+        const sx0 = Math.round(x1 + w1 * f0), sx1 = Math.round(x1 + w1 * (oncomingNow() && spec.leftHand ? spec.divFrac - 0.06 : 0.94));
+        if (sx1 > sx0) { ctx.fillStyle = '#f2eedf'; ctx.fillRect(sx0, Math.round(y1 - t), sx1 - sx0, t); }
+      }
+    }
+  }
+
   function drawSegment(seg) {
     const C = G.stage.palette;
     const spec = laneSpec(G.stage);
@@ -4035,19 +5819,50 @@
     // the next segment's ground would else paint over this segment's last road
     // row, which hollows out the road where the far bands are only 1 px tall.
     ctx.fillRect(0, y2, W, Math.max(1, y1 - y2));
-    if (G.stage.coast && !seg.sky && !seg.bridge && !seg.tunnel) drawCoastSide(seg, parity, x1, y1, w1, x2, y2, w2, r1, r2);
-    poly(ctx, x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, rumL);
-    poly(ctx, x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, rumL);
-    poly(ctx, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, roadDither ? dither(roadA, roadB) : roadA);
+    const exL1 = (seg.xl || 0) / spec.half * w1, exL2 = (seg.xl || 0) / spec.half * w2;
+    const exR1 = (seg.xr || 0) / spec.half * w1, exR2 = (seg.xr || 0) / spec.half * w2;
+    // An extra lane on the water side carries the shore out with it, so the
+    // new lane sits on the sand edge and the water stays outside its barrier.
+    if (G.stage.coast && !seg.sky && !seg.bridge && !seg.tunnel) {
+      const cs = G.stage.coast.side;
+      drawCoastSide(seg, parity, x1, y1, w1 + (cs < 0 ? exL1 : exR1), x2, y2, w2 + (cs < 0 ? exL2 : exR2), r1, r2);
+    }
+    // Ghost branches of a two-way Y fork sit on the ground under the main
+    // road. The main road then paints over their shared throat, so the legs
+    // emerge from one clean carriageway instead of showing two road surfaces.
+    if (seg.ghosts) for (let gi = 0; gi < seg.ghosts.length; gi++) { const gh = seg.ghosts[gi]; if (gh.on) drawGhostBranch(seg, gh); }
+    poly(ctx, x1 - w1 - exL1 - r1, y1, x1 - w1 - exL1, y1, x2 - w2 - exL2, y2, x2 - w2 - exL2 - r2, y2, rumL);
+    poly(ctx, x1 + w1 + exR1 + r1, y1, x1 + w1 + exR1, y1, x2 + w2 + exR2, y2, x2 + w2 + exR2 + r2, y2, rumL);
+    poly(ctx, x1 - w1 - exL1, y1, x1 + w1 + exR1, y1, x2 + w2 + exR2, y2, x2 - w2 - exL2, y2, roadDither ? dither(roadA, roadB) : roadA);
+    // Motorway edges: a paved hard shoulder and a solid white edge line inside
+    // the rumble strip on both sides. Skipped on decks, tunnels, slip ramps,
+    // the finish zebra and where a merge or exit wedge takes over the edge.
+    if (!seg.sky && !seg.tunnel && !seg.finish && !seg.ramp && !(seg.merge > 0) && !(seg.split > 0) && !(seg.conv > 0)) {
+      const slw1 = Math.max(1, w1 / 76), slw2 = Math.max(1, w2 / 76), sf = 0.06;
+      for (const sd of [-1, 1]) {
+        const e1 = (sd > 0 ? exR1 : exL1) / w1, e2 = (sd > 0 ? exR2 : exL2) / w2;
+        const f1 = 1 + e1, f2 = 1 + e2, g1 = f1 - sf, g2 = f2 - sf;
+        poly(ctx, x1 + sd * w1 * g1, y1, x1 + sd * w1 * f1, y1, x2 + sd * w2 * f2, y2, x2 + sd * w2 * g2, y2, parity ? 'rgba(18,24,30,0.30)' : 'rgba(18,24,30,0.22)');
+        poly(ctx, x1 + sd * w1 * g1 - slw1, y1, x1 + sd * w1 * g1 + slw1, y1, x2 + sd * w2 * g2 + slw2, y2, x2 + sd * w2 * g2 - slw2, y2, parity ? '#f4eedc' : '#e2dcc8');
+      }
+    }
     const dash = (seg.index % 4) < 2;
-    // Skyway parapets: low raised walls on both sides of the high deck.
+    drawRoadExtras(seg, spec, parity, laneCol, C, x1, y1, w1, x2, y2, w2, exL1, exL2, exR1, exR2, dash);
+    drawMedianToll(seg, spec, x1, y1, w1, x2, y2, w2);
+    // Skyway parapets: low white walls with a blue steel guard band and pale
+    // posts on both sides of the high deck, river-bridge style.
     if (seg.sky) {
       const bw1 = Math.max(1, w1 * 0.05), bw2 = Math.max(1, w2 * 0.05), bh1 = w1 * 0.12, bh2 = w2 * 0.12;
       for (const s of [-1, 1]) {
         const ex1 = x1 + s * w1, ex2 = x2 + s * w2;
         poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex2 + bw2, y2 - bh2, ex2 - bw2, y2 - bh2, '#f2f5f6');
         poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex1 + bw1, y1, ex1 - bw1, y1, parity ? '#b9c4cc' : '#a3b0ba');
-        poly(ctx, ex1 - bw1, y1 - bh1 * 0.5, ex1 + bw1, y1 - bh1 * 0.5, ex1 + bw1, y1, ex1 - bw1, y1, '#8795a1');
+        poly(ctx, ex1 - bw1, y1 - bh1 * 0.62, ex1 + bw1, y1 - bh1 * 0.62, ex2 + bw2, y2 - bh2 * 0.62, ex2 - bw2, y2 - bh2 * 0.62, parity ? '#4f93c4' : '#3f7fae');
+        poly(ctx, ex1 - bw1, y1 - bh1 * 0.34, ex1 + bw1, y1 - bh1 * 0.34, ex2 + bw2, y2 - bh2 * 0.34, ex2 - bw2, y2 - bh2 * 0.34, parity ? '#2c5f88' : '#25527a');
+        if ((seg.index & 3) < 2) {
+          const pw1 = Math.max(1, w1 * 0.016), ph1 = bh1 * 0.95;
+          ctx.fillStyle = '#eef4f6'; ctx.fillRect(Math.round(ex1 - pw1), Math.round(y1 - ph1), Math.round(pw1 * 2 + 1), Math.round(ph1));
+        }
       }
     }
     // River bridge: tall concrete decks with a steel rail band and posts.
@@ -4069,14 +5884,17 @@
     // Drawn near to far: each roof band sits above its own road band, so the
     // ceiling closes overhead and opens onto the exit portal ahead.
     if (seg.tunnel) {
-      const bw1 = Math.max(1, w1 * 0.06), bw2 = Math.max(1, w2 * 0.06), bh1 = w1 * 0.3, bh2 = w2 * 0.3;
+      const bw1 = Math.max(1, w1 * 0.06), bw2 = Math.max(1, w2 * 0.06), bh1 = w1 * 0.56, bh2 = w2 * 0.56;
       for (const s of [-1, 1]) {
         const ex1 = x1 + s * w1, ex2 = x2 + s * w2;
-        // wall cap, road-facing panel with a yellow safety stripe, kerb plinth
-        poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex2 + bw2, y2 - bh2, ex2 - bw2, y2 - bh2, parity ? '#6a7280' : '#5a6270');
-        poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex1 + bw1, y1, ex1 - bw1, y1, parity ? '#434b59' : '#353c49');
-        poly(ctx, ex1 - bw1, y1 - bh1 * 0.66, ex1 + bw1, y1 - bh1 * 0.66, ex1 + bw1, y1 - bh1 * 0.6, ex1 - bw1, y1 - bh1 * 0.6, '#e8b84a');
-        poly(ctx, ex1 - s * bw1 * 0.9, y1 - bh1 * 0.12, ex1 + s * bw1 * 0.1, y1 - bh1 * 0.12, ex2 + s * bw2 * 0.1, y2 - bh2 * 0.12, ex2 - s * bw2 * 0.9, y2 - bh2 * 0.12, parity ? '#8a92a0' : '#7a8290');
+        // outer wall cap, road-facing panel, cool light band, tile band,
+        // yellow safety stripe and kerb plinth
+        poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex2 + bw2, y2 - bh2, ex2 - bw2, y2 - bh2, parity ? '#4d5a6e' : '#3f4c5f');
+        poly(ctx, ex1 - bw1, y1 - bh1, ex1 + bw1, y1 - bh1, ex1 + bw1, y1, ex1 - bw1, y1, parity ? '#283244' : '#1f2838');
+        poly(ctx, ex1 - bw1, y1 - bh1 * 0.92, ex1 + bw1, y1 - bh1 * 0.92, ex1 + bw1, y1 - bh1 * 0.83, ex1 - bw1, y1 - bh1 * 0.83, parity ? '#bfeaff' : '#78c4e6');
+        poly(ctx, ex1 - bw1, y1 - bh1 * 0.58, ex1 + bw1, y1 - bh1 * 0.58, ex1 + bw1, y1 - bh1 * 0.5, ex1 - bw1, y1 - bh1 * 0.5, parity ? '#46556c' : '#3a475c');
+        poly(ctx, ex1 - bw1, y1 - bh1 * 0.3, ex1 + bw1, y1 - bh1 * 0.3, ex1 + bw1, y1 - bh1 * 0.24, ex1 - bw1, y1 - bh1 * 0.24, parity ? '#e2b344' : '#c99a2e');
+        poly(ctx, ex1 - s * bw1 * 0.9, y1 - bh1 * 0.12, ex1 + s * bw1 * 0.1, y1 - bh1 * 0.12, ex2 + s * bw2 * 0.1, y2 - bh2 * 0.12, ex2 - s * bw2 * 0.9, y2 - bh2 * 0.12, parity ? '#6b778a' : '#5c687b');
       }
       drawTunnelCeiling(seg, parity);
     }
@@ -4097,14 +5915,22 @@
         poly(ctx, c0, py, c1, py - pw * 0.055, c2, py, c1, py - pw * 0.014, '#20242a');
       }
     }
-    // Convergence zone: grey merging wedges taper into the shared road from both shoulders.
+    // Convergence zone: merge wedges taper into the shared road from both
+    // shoulders, painted with slanted white hatch bars like a real merge gore.
+    // Two-way stages merge on the player's shoulder only: the oncoming
+    // carriageway runs straight through.
     if (seg.conv > 0) {
       const rampCol = parity ? '#454e5a' : '#3a434f';
-      for (const s of [-1, 1]) {
+      for (const s of (oncomingNow() ? [spec.leftHand ? -1 : 1] : [-1, 1])) {
         const o1 = 0.42 * seg.conv;
         poly(ctx, x1 + s * w1, y1, x1 + s * w1 * (1 + o1), y1, x2 + s * w2, y2, x2 + s * w2, y2, rampCol);
         const elw1 = Math.max(1, w1 / 44), elw2 = Math.max(1, w2 / 44);
         poly(ctx, x1 + s * w1 * (1 + o1) - elw1, y1, x1 + s * w1 * (1 + o1) + elw1, y1, x2 + s * w2 + elw2, y2, x2 + s * w2 - elw2, y2, '#f4eedc');
+        if (parity && o1 > 0.05) {
+          const P = (t, u) => { const bx = lerp(x1 + s * w1, x2 + s * w2, t), ox = lerp(x1 + s * w1 * (1 + o1), x2 + s * w2, t); return [lerp(bx, ox, u), lerp(y1, y2, t)]; };
+          const a = P(0.08, 0.10), b = P(0.46, 0.10), c = P(0.72, 0.90), d = P(0.34, 0.90);
+          poly(ctx, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], '#e8e2d0');
+        }
       }
     }
     // Interchange exits: the outer shoulders peel away into two exit ramps, one on each side.
@@ -4115,24 +5941,87 @@
         const o1 = 1 + 0.46 * f1, o2 = 1 + 0.46 * f2;
         const bx1 = x1 + s * w1 * o1, bx2 = x2 + s * w2 * o2;
         poly(ctx, x1 + s * w1, y1, bx1, y1, bx2, y2, x2 + s * w2, y2, rampCol);
-        // dashed lane line down the exit ramp
+        // white line on the mainline edge, dashed lane line, outer edge line
+        const ilw1 = Math.max(1, w1 / 54), ilw2 = Math.max(1, w2 / 54);
+        poly(ctx, x1 + s * w1 - ilw1, y1, x1 + s * w1 + ilw1, y1, x2 + s * w2 + ilw2, y2, x2 + s * w2 - ilw2, y2, '#f2ecd8');
         if (dash && f1 > 0.1) {
           const dlw1 = Math.max(1, w1 / 56), dlw2 = Math.max(1, w2 / 56);
           const rx1 = x1 + s * w1 * (1 + 0.35 * f1), rx2 = x2 + s * w2 * (1 + 0.35 * f2);
           poly(ctx, rx1 - dlw1, y1, rx1 + dlw1, y1, rx2 + dlw2, y2, rx2 - dlw2, y2, '#f2ecd8');
         }
-        // solid white edge line of the exit ramp and a concrete wall on its outer side
+        // solid white outer edge line and a low steel guard rail on the ramp side
         const elw1 = Math.max(1, w1 / 40), elw2 = Math.max(1, w2 / 40);
         poly(ctx, bx1 - elw1, y1, bx1 + elw1, y1, bx2 + elw2, y2, bx2 - elw2, y2, '#f4eedc');
-        const bw1 = Math.max(1, w1 * 0.032), bw2 = Math.max(1, w2 * 0.032), bh1 = w1 * 0.085, bh2 = w2 * 0.085;
+        const bw1 = Math.max(1, w1 * 0.032), bw2 = Math.max(1, w2 * 0.032), bh1 = w1 * 0.062, bh2 = w2 * 0.062;
         const wx1 = bx1 + s * bw1, wx2 = bx2 + s * bw2;
-        poly(ctx, wx1 - bw1, y1 - bh1, wx1 + bw1, y1 - bh1, wx2 + bw2, y2 - bh2, wx2 - bw2, y2 - bh2, '#f4eedc');
-        poly(ctx, wx1 - bw1, y1 - bh1, wx1 + bw1, y1 - bh1, wx1 + bw1, y1, wx1 - bw1, y1, parity ? '#c9c2ae' : '#bcb5a1');
-        poly(ctx, wx1 - bw1, y1 - bh1 * 0.45, wx1 + bw1, y1 - bh1 * 0.45, wx1 + bw1, y1, wx1 - bw1, y1, '#a09a87');
+        poly(ctx, wx1 - bw1, y1 - bh1, wx1 + bw1, y1 - bh1, wx2 + bw2, y2 - bh2, wx2 - bw2, y2 - bh2, parity ? railPal(railStyleAt(seg)).hi : railPal(railStyleAt(seg)).hi2);
+        poly(ctx, wx1 - bw1, y1 - bh1 * 0.62, wx1 + bw1, y1 - bh1 * 0.62, wx2 + bw2, y2 - bh2 * 0.62, wx2 - bw2, y2 - bh2 * 0.62, parity ? railPal(railStyleAt(seg)).mid : railPal(railStyleAt(seg)).mid2);
+        if (parity) {
+          const pw2 = Math.max(1, w1 * 0.014);
+          ctx.fillStyle = railPal(railStyleAt(seg)).post;
+          ctx.fillRect(Math.round(wx1 - pw2), Math.round(y1 - bh1 * 0.9), Math.max(1, Math.round(pw2 * 2)), Math.ceil(bh1 * 0.9));
+        }
       }
     }
-    const centreBusy = seg.median || seg.gore1 > 0 || seg.gorePaint > 0 || seg.g2a > 0;
-    if (drawLanes && oncomingNow() && !seg.median) {
+    // Fictional ground slip roads: the rolled exit and entrance ramps, and the
+    // interchange ramps that flank a fork exit bend. Each ramp has its own
+    // lane on the ground: a tapered exit / merge taper, a grace lane beside the
+    // highway, then a bend that carries it away (exit) or brings it in
+    // (on-ramp). A hatched gore wedge sits between the highway edge and a ramp
+    // that is bending away from it. Scenery only: the road never changes.
+    const paintRamp = (s, e1, e2, f1, f2, gw1, gw2) => {
+      const full = (2 / spec.total) * 0.96;
+      const q1 = clamp(f1 / full, 0, 1), q2 = clamp(f2 / full, 0, 1);
+      const k1 = Math.max(1, w1 / 44), k2 = Math.max(1, w2 / 44);
+      // gore: paved wedge between the highway edge and the ramp inner edge,
+      // filled with slanted white hatch bars like a real exit gore. No raised
+      // block sits in the wedge, so the lanes never look walled off.
+      if (gw1 + gw2 > 0.02) {
+        const gx1 = x1 + s * w1, gx2 = x2 + s * w2;
+        const ix1 = gx1 + s * w1 * gw1, ix2 = gx2 + s * w2 * gw2;
+        poly(ctx, gx1, y1, ix1, y1, ix2, y2, gx2, y2, roadDither ? dither(roadA, roadB) : roadA);
+        if ((seg.index & 1) === 0 && Math.abs(ix1 - gx1) + Math.abs(ix2 - gx2) > 2) {
+          const P = (t, u) => [lerp(lerp(gx1, gx2, t), lerp(ix1, ix2, t), u), lerp(y1, y2, t)];
+          const a = P(0.08, 0.06), b = P(0.44, 0.06), c = P(0.74, 0.94), d = P(0.38, 0.94);
+          poly(ctx, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], parity ? '#f2ecd8' : '#e2dcc8');
+        }
+        // solid white line along the ramp side of the gore
+        const glw1 = Math.max(1, w1 / 56), glw2 = Math.max(1, w2 / 56);
+        poly(ctx, ix1 - glw1, y1, ix1 + glw1, y1, ix2 + glw2, y2, ix2 - glw2, y2, '#f2ecd8');
+      }
+      if (q1 > 0.03 || q2 > 0.03) {
+        const in1 = x1 + s * w1 * e1, in2 = x2 + s * w2 * e2;
+        const out1 = x1 + s * w1 * (e1 + f1), out2 = x2 + s * w2 * (e2 + f2);
+        // dark verge edge on the outer side, then the same asphalt as the highway
+        const v1 = k1 * 1.6 * q1, v2 = k2 * 1.6 * q2;
+        poly(ctx, in1, y1, out1 + s * v1, y1, out2 + s * v2, y2, in2, y2, '#1a2026');
+        poly(ctx, in1, y1, out1, y1, out2, y2, in2, y2, roadDither ? dither(roadA, roadB) : roadA);
+        // pale edge lines: the outer line is solid; the inner line is dashed
+        // while the lane runs beside the highway (the grace lane and its
+        // taper), and solid once the ramp bends away from the road
+        const lw1 = Math.max(0.45, w1 / 52) * q1, lw2 = Math.max(0.45, w2 / 52) * q2;
+        const hug = e1 < 1.02 && e2 < 1.02;
+        if (!hug || (seg.index % 4) < 2) poly(ctx, in1 - s * lw1, y1, in1 + s * lw1, y1, in2 + s * lw2, y2, in2 - s * lw2, y2, '#f2ecd8');
+        poly(ctx, out1 - s * lw1, y1, out1 + s * lw1, y1, out2 + s * lw2, y2, out2 - s * lw2, y2, '#f2ecd8');
+        // low steel W-beam guard rail on the outer edge of the ramp
+        const rh1 = w1 * 0.062 * q1, rh2 = w2 * 0.062 * q2;
+        if (rh1 + rh2 > 1) {
+          const rw1 = Math.max(0.6, w1 * 0.016) * q1, rw2 = Math.max(0.6, w2 * 0.016) * q2;
+          const rx1 = out1 + s * rw1, rx2 = out2 + s * rw2;
+          poly(ctx, rx1 - rw1, y1 - rh1, rx1 + rw1, y1 - rh1, rx2 + rw2, y2 - rh2, rx2 - rw2, y2 - rh2, parity ? railPal(railStyleAt(seg)).hi : railPal(railStyleAt(seg)).hi2);
+          poly(ctx, rx1 - rw1, y1 - rh1 * 0.62, rx1 + rw1, y1 - rh1 * 0.62, rx2 + rw2, y2 - rh2 * 0.62, rx2 - rw2, y2 - rh2 * 0.62, parity ? railPal(railStyleAt(seg)).mid : railPal(railStyleAt(seg)).mid2);
+          if ((seg.index & 1) === 0) {
+            const pw2 = Math.max(0.6, rw1 * 0.9);
+            ctx.fillStyle = railPal(railStyleAt(seg)).post;
+            ctx.fillRect(Math.round(rx1 - pw2), Math.round(y1 - rh1 * 1.05), Math.max(1, Math.round(pw2 * 2)), Math.ceil(rh1 * 1.05));
+          }
+        }
+      }
+    };
+    if (seg.srS) paintRamp(seg.srS, seg.srE1, seg.srE2, seg.srW1, seg.srW2, seg.srG1, seg.srG2);
+    if (seg.sr2S) paintRamp(seg.sr2S, seg.sr2E1, seg.sr2E2, seg.sr2W1, seg.sr2W2, seg.sr2G1, seg.sr2G2);
+    const centreBusy = seg.median || seg.gore1 > 0 || seg.gorePaint > 0 || seg.g2a > 0 || seg.tolm > 0;
+    if (drawLanes && oncomingNow() && !seg.median && seg.mbar == null) {
       // double yellow divider between oncoming and same-direction lanes
       const cw1 = Math.max(1, w1 / 95), cw2 = Math.max(1, w2 / 95);
       const off1 = cw1 * 2.2, off2 = cw2 * 2.2;
@@ -4145,7 +6034,7 @@
     if (drawLanes && dash) {
       const lw1 = Math.max(1, w1 / 72), lw2 = Math.max(1, w2 / 72);
       for (let lane = 1; lane < spec.total; lane++) {
-        if (oncomingNow() && lane === spec.onc) continue;                // oncoming / player divider
+        if (oncomingNow() && lane === divLaneNo(spec)) continue;         // oncoming / player divider
         if (centreBusy && lane * 2 === spec.total) continue;             // centre line under the gore nose
         const frac = -1 + (2 * lane) / spec.total;
         const lx1 = x1 + w1 * frac, lx2 = x2 + w2 * frac;
@@ -4156,7 +6045,7 @@
     // Entry ramps at the stage start: lane strips that taper into the road.
     if (seg.merge > 0) {
       const m1 = seg.merge, m2 = seg.merge2 || 0;
-      const sides = G.stage.oncoming ? [1] : [seg.mergeSide, -seg.mergeSide];
+      const sides = G.stage.oncoming ? [G.stage.leftHand ? -1 : 1] : [seg.mergeSide, -seg.mergeSide];
       const rampCol = parity ? '#454e5a' : '#3a434f';
       for (const s of sides) {
         const o1 = 1 + 0.5 * m1, o2 = 1 + 0.5 * m2;
@@ -4170,53 +6059,123 @@
         // solid amber edge line of the main road at the ramp foot
         const lw1 = Math.max(1, w1 / 34), lw2 = Math.max(1, w2 / 34);
         poly(ctx, x1 + s * w1 * 1.02 - lw1, y1, x1 + s * w1 * 1.02 + lw1, y1, x2 + s * w2 * 1.02 + lw2, y2, x2 + s * w2 * 1.02 - lw2, y2, '#f2c14e');
-        // concrete edge barrier on the ramp's outer side
-        const bw1 = Math.max(1, w1 * 0.032), bw2 = Math.max(1, w2 * 0.032), bh1 = w1 * 0.085, bh2 = w2 * 0.085;
+        // low steel guard rail on the entry ramp's outer side
+        const bw1 = Math.max(1, w1 * 0.016), bw2 = Math.max(1, w2 * 0.016), bh1 = w1 * 0.062, bh2 = w2 * 0.062;
         const bx1 = x1 + s * w1 * o1, bx2 = x2 + s * w2 * o2;
-        poly(ctx, bx1 - bw1, y1 - bh1, bx1 + bw1, y1 - bh1, bx1 + bw1, y1, bx1 - bw1, y1, parity ? '#c9c2ae' : '#bcb5a1');
-        poly(ctx, bx1 - bw1, y1 - bh1 * 0.32, bx1 + bw1, y1 - bh1 * 0.32, bx1 + bw1, y1, bx1 - bw1, y1, '#a09a87');
-        poly(ctx, bx1 - bw1, y1 - bh1, bx1 + bw1, y1 - bh1, bx2 + bw2, y2 - bh2, bx2 - bw2, y2 - bh2, '#f4eedc');
+        poly(ctx, bx1 - bw1, y1 - bh1, bx1 + bw1, y1 - bh1, bx2 + bw2, y2 - bh2, bx2 - bw2, y2 - bh2, parity ? railPal(railStyleAt(seg)).hi : railPal(railStyleAt(seg)).hi2);
+        poly(ctx, bx1 - bw1, y1 - bh1 * 0.62, bx1 + bw1, y1 - bh1 * 0.62, bx2 + bw2, y2 - bh2 * 0.62, bx2 - bw2, y2 - bh2 * 0.62, parity ? railPal(railStyleAt(seg)).mid : railPal(railStyleAt(seg)).mid2);
+        if ((seg.index & 1) === 0) {
+          ctx.fillStyle = railPal(railStyleAt(seg)).post;
+          ctx.fillRect(Math.round(bx1 - bw1), Math.round(y1 - bh1 * 0.95), Math.max(1, Math.round(bw1 * 2)), Math.ceil(bh1 * 0.95));
+        }
       }
     }
 
-    // Fork gores: a painted chevron taper, then a raised concrete nose that
-    // widens until the road is split. 3-way forks have a second nose, so the
-    // road divides into 1 / 2 / 1 lanes. The nose x and width come from the
-    // segment (gorX/gore1, g2x/g2a), so a two-way highway's nose rises where the
-    // median ends and the player's lanes keep a clear run to the right of it.
+    // Fork gores: a paved wedge with slanted white chevron bars on the tarmac,
+    // then a low planted island nose (kerbs, grass, clipped hedge, guard rails)
+    // that widens until the road is split. 3-way forks have a second nose, so
+    // the road divides into 1 / 2 / 1 lanes. The nose x and width come from the
+    // segment (gorX/gore1, g2x/g2a), so a two-way highway's island rises where
+    // the median ends and the player's lanes keep a clear run to the right.
     const gore = (frac, gpaint, ga, gb) => {
       if (gpaint > 0) {
         const fx1 = x1 + w1 * frac, fx2 = x2 + w2 * frac;
-        const gp = (0.010 + 0.05 * gpaint) * (parity ? 0.85 : 1);
-        poly(ctx, fx1 - w1 * gp, y1, fx1 + w1 * gp, y1, fx2 + w2 * gp, y2, fx2 - w2 * gp, y2, parity ? '#f2c14e' : '#22282e');
+        const gp = 0.006 + 0.030 * gpaint;
+        const lx1 = fx1 - w1 * gp, rx1 = fx1 + w1 * gp, lx2 = fx2 - w2 * gp, rx2 = fx2 + w2 * gp;
+        poly(ctx, lx1, y1, rx1, y1, rx2, y2, lx2, y2, parity ? '#2a3038' : '#252b33');
+        const lw1 = Math.max(1, w1 / 68), lw2 = Math.max(1, w2 / 68);
+        for (const s of [-1, 1]) {
+          poly(ctx, fx1 + s * w1 * gp - lw1, y1, fx1 + s * w1 * gp + lw1, y1, fx2 + s * w2 * gp + lw2, y2, fx2 + s * w2 * gp - lw2, y2, parity ? '#f2ecd8' : '#e0dac6');
+        }
+        if ((seg.index & 1) === 0 && gp * w1 > 1.1) {
+          const P = (t, u) => [lerp(lerp(lx1, lx2, t), lerp(rx1, rx2, t), u), lerp(y1, y2, t)];
+          for (const u0 of [0.10, 0.56]) {
+            const a = P(0.10, u0), b = P(0.48, u0), c = P(0.76, u0 + 0.32), d = P(0.38, u0 + 0.32);
+            poly(ctx, a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1], parity ? '#f4eedc' : '#e4deca');
+          }
+        }
       }
       if (ga > 0) {
         const fx1 = x1 + w1 * frac, fx2 = x2 + w2 * frac;
-        const g1 = ga * w1, g2 = gb * w2, gh1 = w1 * 0.085, gh2 = w2 * 0.085;
-        const lw1 = Math.max(1, w1 / 48), lw2 = Math.max(1, w2 / 48);
+        const pad = 0.013 / spec.half + 0.008;
+        const g1 = (ga + pad) * w1, g2 = (gb + pad) * w2;
+        const lw1 = Math.max(1, w1 / 66), lw2 = Math.max(1, w2 / 66);
+        const L1 = fx1 - g1, R1 = fx1 + g1, L2 = fx2 - g2, R2 = fx2 + g2;
+        // dark shadow foot, then the planted island surface laid on the road
+        // plane: grass dither, a clipped hedge band and a sunlit leaf crest
+        poly(ctx, L1 - lw1, y1, R1 + lw1 * 1.3, y1, R2 + lw2 * 1.3, y2, L2 - lw2, y2, '#222930');
+        poly(ctx, L1, y1, R1, y1, R2, y2, L2, y2, dither(parity ? '#63a54c' : '#579646', parity ? '#579646' : '#63a54c'));
+        const band = (f, col) => poly(ctx, lerp(L1, R1, 0.5 - 0.5 * f), y1, lerp(L1, R1, 0.5 + 0.5 * f), y1, lerp(L2, R2, 0.5 + 0.5 * f), y2, lerp(L2, R2, 0.5 - 0.5 * f), y2, col);
+        band(0.78, parity ? '#3f7f38' : '#37722f');
+        band(0.5, parity ? '#4c8c40' : '#438138');
+        if (parity) band(0.2, '#6aac52');
+        // white kerb lines on both edges
         for (const s of [-1, 1]) {
-          poly(ctx, fx1 + s * g1, y1, fx1 + s * (g1 + lw1 * 2), y1, fx2 + s * (g2 + lw2 * 2), y2, fx2 + s * g2, y2, '#f4eedc');
+          poly(ctx, fx1 + s * g1 - lw1, y1, fx1 + s * g1 + lw1, y1, fx2 + s * g2 + lw2, y2, fx2 + s * g2 - lw2, y2, '#f4eedc');
         }
-        const gf = (f0, f1, col) => poly(ctx, fx1 - g1, y1 - gh1 * f1, fx1 + g1, y1 - gh1 * f1, fx1 + g1, y1 - gh1 * f0, fx1 - g1, y1 - gh1 * f0, col);
-        gf(0, 1, parity ? '#c9c2ae' : '#bcb5a1');
-        gf(0, 0.34, '#a09a87');
-        gf(0.62, 1, parity ? '#e6dfca' : '#dbd4bf');
-        gf(0.88, 1, '#fbf6e6');
-        poly(ctx, fx1 - g1, y1 - gh1, fx1 + g1, y1 - gh1, fx2 + g2, y2 - gh2, fx2 - g2, y2 - gh2, '#f4eedc');
-        poly(ctx, fx1 - g1 * 0.72, y1 - gh1, fx1 + g1 * 0.72, y1 - gh1, fx2 + g2 * 0.72, y2 - gh2, fx2 - g2 * 0.72, y2 - gh2, parity ? '#ece5d0' : '#e1dac5');
-        if (ga < 0.05) {
-          // hazard nose: yellow and dark blocks across the leading face
-          const top = y1 - gh1, hgt = Math.max(2, Math.round(gh1 * 0.6));
-          const n = 7;
+        // flowers along the hedge every fourth segment
+        if ((seg.index & 3) === 0) {
+          const fw = Math.max(1, Math.round(w1 * 0.02));
+          ctx.fillStyle = ['#f4d24e', '#f08a5a', '#f6f2e6'][(seg.index >> 2) % 3];
+          ctx.fillRect(Math.round(fx1 - fw * 0.5), Math.round(y1 - lw1 * 1.7), fw, Math.max(1, Math.round(lw1)));
+        }
+        // hazard crash cushion standing at the leading tip of the island
+        if (ga < 0.03) {
+          const bh = Math.max(2, Math.round(w1 * 0.042)), topY = y1 - bh, n = 5;
           for (let k = 0; k < n; k++) {
-            const ax = fx1 - g1 + (2 * g1) * k / n, bx = fx1 - g1 + (2 * g1) * (k + 1) / n;
-            poly(ctx, ax, top + gh1 * 0.3, bx, top + gh1 * 0.3, bx, top + gh1 * 0.3 + hgt, ax, top + gh1 * 0.3 + hgt, k % 2 === 0 ? '#f2c14e' : '#22282e');
+            const ax = L1 + (R1 - L1) * k / n, bx = L1 + (R1 - L1) * (k + 1) / n;
+            poly(ctx, ax, topY, bx, topY, bx, y1, ax, y1, k % 2 === 0 ? '#f2c14e' : '#22282e');
           }
+          poly(ctx, L1 + lw1, topY - lw1, R1 - lw1, topY - lw1, R1, topY, L1, topY, '#fbf6e6');
         }
       }
     };
     if (seg.gorePaint > 0 || seg.gore1 > 0) gore(seg.gorX, seg.gorePaint, seg.gore1, seg.gore2);
     if (seg.g2x !== 0 || seg.g2a > 0) gore(seg.g2x, seg.gorePaint, seg.g2a, seg.g2b);
+  }
+
+  // A ghost branch of a two-way Y interchange: a full two-way road at the
+  // segment's stamped offset from the main road (g.r1 near end, g.r2 far end),
+  // in the stage's own asphalt, rumble strips, edge lines, dashed lanes and
+  // double-yellow median. Offsets are curve-x units, so they convert with the
+  // road's own world width (roadW = ROAD_W * spec.scale). drawSegment calls
+  // this before it paints the main road, so the main carriageway stays on top.
+  function drawGhostBranch(seg, g) {
+    const C = G.stage.palette, spec = laneSpec(G.stage);
+    const p1 = seg.p1.screen, p2 = seg.p2.screen;
+    const w1 = p1.w, w2 = p2.w, y1 = p1.y, y2 = p2.y;
+    const roadW = ROAD_W * spec.scale;
+    const x1 = p1.x + g.r1 * w1 / roadW, x2 = p2.x + g.r2 * w2 / roadW;
+    if ((x1 + w1 * 1.3 < 0 && x2 + w2 * 1.3 < 0) || (x1 - w1 * 1.3 > W && x2 - w2 * 1.3 > W)) return;
+    const parity = seg.index % 2 === 0;
+    const style = roadStyle(seg, parity);
+    const r1 = Math.max(1, w1 / 8), r2 = Math.max(1, w2 / 8);
+    // rumble strips, then the asphalt
+    poly(ctx, x1 - w1 - r1, y1, x1 - w1, y1, x2 - w2, y2, x2 - w2 - r2, y2, style.rumCol);
+    poly(ctx, x1 + w1 + r1, y1, x1 + w1, y1, x2 + w2, y2, x2 + w2 + r2, y2, style.rumCol);
+    poly(ctx, x1 - w1, y1, x1 + w1, y1, x2 + w2, y2, x2 - w2, y2, style.roadDither ? dither(style.roadA, style.roadB) : style.roadA);
+    // hard shoulders: solid edge lines inside the rumble strip
+    const slw1 = Math.max(1, w1 / 76), slw2 = Math.max(1, w2 / 76), sf = 0.06;
+    for (const sd of [-1, 1]) {
+      const f = 1 - sf;
+      poly(ctx, x1 + sd * w1 * f - slw1, y1, x1 + sd * w1 * f + slw1, y1, x2 + sd * w2 * f + slw2, y2, x2 + sd * w2 * f - slw2, y2, parity ? '#f4eedc' : '#e2dcc8');
+    }
+    // double yellow divider between the oncoming and the player's lanes
+    const cw1 = Math.max(1, w1 / 95), cw2 = Math.max(1, w2 / 95), off1 = cw1 * 2.2, off2 = cw2 * 2.2;
+    const ccol = parity ? C.centerLight : C.centerDark;
+    const mx1 = x1 + w1 * spec.divFrac, mx2 = x2 + w2 * spec.divFrac;
+    for (const sd of [-1, 1]) {
+      poly(ctx, mx1 + sd * off1 - cw1, y1, mx1 + sd * off1 + cw1, y1, mx2 + sd * off2 + cw2, y2, mx2 + sd * off2 - cw2, y2, ccol);
+    }
+    // dashed lane lines in both directions
+    if ((seg.index % 4) < 2) {
+      const lw1 = Math.max(1, w1 / 72), lw2 = Math.max(1, w2 / 72);
+      for (let lane = 1; lane < spec.total; lane++) {
+        if (lane === divLaneNo(spec)) continue;
+        const frac = -1 + (2 * lane) / spec.total;
+        poly(ctx, x1 + w1 * frac - lw1, y1, x1 + w1 * frac + lw1, y1, x2 + w2 * frac + lw2, y2, x2 + w2 * frac - lw2, y2, style.laneCol);
+      }
+    }
   }
 
   // Camera sway in world units: the view swings a little into the wheel only
@@ -4387,11 +6346,13 @@
   // shown until the edge covers it completely. Without that dead band a far
   // prop peeking over a crest blinks on and off as the rounded road edge and
   // the sprite top step across each other by a pixel.
-  function drawRoadSprite(spr, p1, seg, offset, worldW, keepIn, st) {
+  function drawRoadSprite(spr, p1, seg, offset, worldW, keepIn, st, lift) {
     let destW = worldW * p1.w, destH = destW * spr.h / spr.w;
     // Far specks under 3 px tall would only blink on the crest edge, so they
     // stay out until they are big enough to read; size grows with approach.
     if (destW > 760 || destW < 1 || destH < 2.5) { if (st) st.up = false; return; }
+    // lift floats a sprite above the road (flying cards and beacons).
+    const up = lift ? lift * p1.w : 0;
     let destX = p1.x + p1.w * offset - destW / 2;
     if (keepIn) {
       const maxW = W - 8;
@@ -4400,13 +6361,13 @@
     }
     if (destX > W || destX + destW < 0) { if (st) st.up = false; return; }
     if (st) {
-      const x = Math.round(destX), y = Math.round(p1.y - destH), w = Math.round(destW), h = Math.round(destH);
+      const x = Math.round(destX), y = Math.round(p1.y - destH - up), w = Math.round(destW), h = Math.round(destH);
       const rows = seg.clip - y;
       const onScreen = w >= 1 && h >= 1 && x < W && x + w > 0;
       st.up = onScreen && (st.up ? rows > 0 : rows >= (h < 4 ? h : 4));
       if (!st.up) return;
     }
-    drawClipped(ctx, spr, destX, p1.y - destH, destW, destH, seg.clip);
+    drawClipped(ctx, spr, destX, p1.y - destH - up, destW, destH, seg.clip);
   }
 
   function drawSceneSprites(withCars) {
@@ -4460,11 +6421,30 @@
           }
         }
       }
+      // Widened stretches clear the roadside on the new-lane side and hide
+      // full-width gantries; an overpass segment clears its roadside so the
+      // piers stand on open ground. The tunnel clearance gantry spans the
+      // road, so on a widened stretch it widens with the road instead.
+      const wL = seg.xl || 0, wR = seg.xr || 0, widened = wL > 0.01 || wR > 0.01;
+      const overHere = !!(G.dyn && G.dyn.over && G.dyn.over.length && G.dyn.over.some(o => o.idx === idx));
       const sprites = seg.sprites;
       for (let i = 0; i < sprites.length; i++) {
         const s = sprites[i];
-        if (s.knocked) continue;
-        const spr = Art.SPR[s.key];
+        if (s.knocked || overHere) continue;
+        let spr = Art.SPR[s.key];
+        // Right-shoulder lamps use the mirrored sprite so the arm reaches
+        // over the road on both sides.
+        if (spr && s.offset > 0 && s.key.indexOf('lamp') === 0) spr = Art.SPR[s.key + 'R'] || spr;
+        if (widened) {
+          if (Math.abs(s.offset) < 0.99) {
+            if (spr && s.key === 'tunnelGantry') {
+              const fL = wL / spec.half, fR = wR / spec.half;
+              drawRoadSprite(spr, p1, seg, (fR - fL) / 2, s.worldW * (1 + (fL + fR) / 2), true, s);
+            }
+            continue;
+          }
+          if (s.offset > 0 ? wR > 0.01 : wL > 0.01) continue;
+        }
         if (spr) drawRoadSprite(spr, p1, seg, s.offset, s.worldW, s.key.indexOf('fork_') === 0, s);
       }
       if (G.zoneMap) {
@@ -4485,6 +6465,46 @@
           if (p.taken) continue;
           const spr = Art.SPR[p.kind === 'time' ? 'pickTime' : 'pickTurbo'];
           if (spr) drawRoadSprite(spr, p1, seg, p.x / spec.half, 0.12, false, p);
+        }
+      }
+      // Time-toll lanes: the floating pass card with its glow and beam in the
+      // lane, and the toll reader gantry that names the era it jumps to.
+      if (G.timeMap) {
+        const tl = G.timeMap.get(idx);
+        if (tl) for (let i = 0; i < tl.length; i++) {
+          const it = tl[i], g = it.gate;
+          if (it.type === 'gate') {
+            if (g.done) continue;
+            const key = g.kind === 'past' ? 'gatePast' : g.kind === 'present' ? 'gateNow' : (g.destKind === 'bad' ? 'gateBad' : 'gateGood');
+            const spr = Art.SPR[key];
+            // Full-width bridge (same span as the guide gantries): zone
+            // sprites take worldW in playerX-like units (destW = worldW *
+            // ROAD_KEEP * p1.w), so 3.24 matches pushTo(..., 3.24) exactly:
+            // posts on both verges, board over the median lane at road centre.
+            if (spr) drawRoadSprite(spr, p1, seg, 0, 3.24, false, it.st);
+          } else {
+            const c = g.card;
+            if (g.done || c.taken) continue;
+            const cx = g.laneX / spec.half;
+            const spr = Art.SPR[g.kind === 'past' ? 'timeCardPast' : g.kind === 'present' ? 'timeCardNow' : 'timeCardFuture'];
+            const gl = Art.SPR.timeGlow, bm = Art.SPR.timeBeam;
+            if (gl) drawRoadSprite(gl, p1, seg, cx, 0.62 / spec.half, false, it.glowSt);
+            if (bm) drawRoadSprite(bm, p1, seg, cx, 0.13 / spec.half, false, it.beamSt);
+            if (spr) drawRoadSprite(spr, p1, seg, cx, 0.44 / spec.half, false, it.st, 0.44);
+          }
+        }
+      }
+      // Dynamic-road features: overpass spans, cross-street signals and the
+      // cars that cross the road on the red phase.
+      if (G.featMap) {
+        const fl = G.featMap.get(idx);
+        if (fl) for (let i = 0; i < fl.length; i++) {
+          const it = fl[i];
+          const off = it.offFn ? it.offFn() : it.offset;
+          if (off == null) continue;
+          const spr = Art.SPR[it.keyFn ? it.keyFn() : it.key];
+          if (!spr) continue;
+          drawRoadSprite(spr, p1, seg, off, it.worldWFn ? it.worldWFn() : it.worldW, false, it.st);
         }
       }
     }
@@ -4531,20 +6551,82 @@
     }
   }
 
-  // Freeway median barrier: concrete Jersey wall or steel guard rail runs on two-way stages.
-  // Drawn as its own far-to-near pass after the road so that the wall stands up over the road.
+  // Freeway median: a landscaped island on two-way stages.
+  // Drawn as its own far-to-near pass after the road so that the planted
+  // island and its guard rails stand up over the tarmac.
   function drawMedianRails() {
     const baseIdx = findSegment(G.position).index;
-    const df = stageSpec().forkFrac;
+    const spec = stageSpec(), df = spec.forkFrac, ts = spec.leftHand ? -1 : 1;
     for (let n = DRAW_DIST - 1; n >= 0; n--) {
       const idx = baseIdx + n;
       if (idx >= G.segments.length) continue;
       const seg = G.segments[idx];
-      if (!seg.median || seg.p1.camera.z <= CAM_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= seg.clip) continue;
+      if (!seg.median && seg.mbar == null) continue;
+      if (seg.p1.camera.z <= CAM_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= seg.clip) continue;
       const p1 = seg.p1.screen, p2 = seg.p2.screen;
-      drawRail(p1.x + p1.w * df, p1.y, p1.w, p2.x + p2.w * df, p2.y, p2.w, seg.median, idx, seg.mstart);
+      if (seg.mbar != null) {
+        const nx = G.segments[idx + 1];
+        const f2 = nx && nx.mbar != null ? nx.mbar : seg.mbar;
+        drawZipperRail(p1.x + p1.w * seg.mbar, p1.y, p1.w, p2.x + p2.w * f2, p2.y, p2.w, idx, seg.mzip);
+      } else {
+        // The planted median stops before the Y gore and starts again on the
+        // chosen branch, so both branches stay symmetric during the split.
+        const nx = G.segments[idx + 1];
+        const endCap = !!(nx && !nx.median);
+        drawRail(p1.x + p1.w * df, p1.y, p1.w, p2.x + p2.w * df, p2.y, p2.w, seg.median, idx, seg.mstart, ts, endCap);
+      }
     }
   }
+
+  // Motorway edge guardrail: low steel W-beam along the outer rumble on both
+  // sides of every open road stretch. Skipped where a ramp, merge wedge, gore,
+  // crossing, bridge, tunnel, sky deck, finish zebra or shortcut ramp takes
+  // over the road edge.
+  function edgeRailOk(seg) {
+    return !seg.sky && !seg.tunnel && !seg.bridge && !seg.finish && !seg.ramp && !seg.forkSplit &&
+      !(seg.merge > 0) && !(seg.split > 0) && !(seg.conv > 0) && !seg.srS && !seg.sr2S && !(seg.xg > 0);
+  }
+  function drawEdgeRails() {
+    const baseIdx = findSegment(G.position).index;
+    const spec = stageSpec();
+    for (let n = DRAW_DIST - 1; n >= 0; n--) {
+      const idx = baseIdx + n;
+      if (idx >= G.segments.length) continue;
+      const seg = G.segments[idx];
+      if (seg.p1.camera.z <= CAM_DEPTH || seg.p2.screen.y >= seg.p1.screen.y || seg.p2.screen.y >= seg.clip) continue;
+      if (!edgeRailOk(seg) || p2w(seg) < 1.6) continue;
+      const p1 = seg.p1.screen, p2 = seg.p2.screen, parity = idx % 2 === 0;
+      const rs = railStyleAt(seg), pal = railPal(rs);
+      const exL1 = (seg.xl || 0) / spec.half * p1.w, exL2 = (seg.xl || 0) / spec.half * p2.w;
+      const exR1 = (seg.xr || 0) / spec.half * p1.w, exR2 = (seg.xr || 0) / spec.half * p2.w;
+      for (const s of [-1, 1]) {
+        const e1 = s > 0 ? exR1 : exL1, e2 = s > 0 ? exR2 : exL2;
+        const y1 = p1.y, y2 = p2.y;
+        const x1 = p1.x + s * (p1.w + e1 + Math.max(1, p1.w / 8)), x2 = p2.x + s * (p2.w + e2 + Math.max(1, p2.w / 8));
+        const h1 = Math.max(1, p1.w * 0.062), h2 = Math.max(1, p2.w * 0.062);
+        const b1 = Math.max(0.6, p1.w * 0.015), b2 = Math.max(0.6, p2.w * 0.015);
+        if (p2.w > 6) poly(ctx, x1 - b1, y1 + 1, x1 + b1, y1 + 1, x2 + b2, y2 + 1, x2 - b2, y2 + 1, 'rgba(20,26,32,0.55)');
+        if (rs === 4) {
+          // poured concrete Jersey barrier: pale sloped cap, shaded face, damp base, expansion joints
+          const cw1 = b1 * 2.7, cw2 = b2 * 2.7, ch1 = h1 * 1.55, ch2 = h2 * 1.55;
+          poly(ctx, x1 - cw1, y1 - ch1, x1 + cw1, y1 - ch1, x2 + cw2, y2 - ch2, x2 - cw2, y2 - ch2, parity ? pal.mid : pal.mid2);
+          poly(ctx, x1 - cw1 * 0.8, y1 - ch1 * 1.2, x1 + cw1 * 0.8, y1 - ch1 * 1.2, x2 + cw2 * 0.8, y2 - ch2 * 1.2, x2 - cw2 * 0.8, y2 - ch2 * 1.2, parity ? pal.hi : pal.hi2);
+          poly(ctx, x1 - cw1, y1 - ch1 * 0.24, x1 + cw1, y1 - ch1 * 0.24, x2 + cw2, y2 - ch2 * 0.24, x2 - cw2, y2 - ch2 * 0.24, pal.lo);
+          if (parity) poly(ctx, x1 + cw1 * 0.55, y1 - ch1, x1 + cw1, y1 - ch1, x2 + cw2, y2 - ch2, x2 + cw2 * 0.55, y2 - ch2, pal.post);
+        } else {
+          // W-beam band in grey, blue or green coated steel: bright top flange, shaded web, dark lower lip
+          poly(ctx, x1 - b1, y1 - h1, x1 + b1, y1 - h1, x2 + b2, y2 - h2, x2 - b2, y2 - h2, parity ? pal.hi : pal.hi2);
+          poly(ctx, x1 - b1, y1 - h1 * 0.66, x1 + b1, y1 - h1 * 0.66, x2 + b2, y2 - h2 * 0.66, x2 - b2, y2 - h2 * 0.66, parity ? pal.mid : pal.mid2);
+          poly(ctx, x1 - b1, y1 - h1 * 0.36, x1 + b1, y1 - h1 * 0.36, x2 + b2, y2 - h2 * 0.36, x2 - b2, y2 - h2 * 0.36, pal.lo);
+          if (parity) {
+            const pw = Math.max(1, p1.w * 0.016);
+            poly(ctx, x1 - pw, y1, x1 + pw, y1, x1 + pw, y1 - h1 * 0.92, x1 - pw, y1 - h1 * 0.92, pal.post);
+          }
+        }
+      }
+    }
+  }
+  function p2w(seg) { return seg.p2.screen.w; }
 
   // Slight fog right on the horizon line: a soft band tinted from the stage
   // base colour, plus two thin slow smudges. Drawn after the far road and its
@@ -4573,6 +6655,56 @@
     }
   }
 
+  // Era air: a colour grade and drifting motes that make the warm PAST, the
+  // clean bright GOOD future and the scorched BAD future read apart at a
+  // glance, in a race and in every stage preview.
+  function drawEraAir() {
+    const era = G.era.cur;
+    if (era === 'present') return;
+    const tm = G.timeElapsed || 0, hy = clamp(HORIZON_Y + (G.camHy || 0), 0, VIEW_H);
+    const span = Math.max(20, VIEW_H - hy);
+    if (era === 'past') {
+      ctx.fillStyle = 'rgba(255,176,88,0.10)'; ctx.fillRect(0, 0, W, VIEW_H);
+      ctx.fillStyle = 'rgba(70,32,8,0.16)'; ctx.fillRect(0, VIEW_H - 22, W, 22);
+      ctx.fillStyle = 'rgba(255,230,176,0.55)';
+      for (let i = 0; i < 26; i++) {
+        const sx = (i * 53.7 + tm * (7 + (i % 5) * 2.3)) % W, sy = hy + 8 + ((i * 37.1 + Math.sin(tm * 0.6 + i) * 9 + span * 4) % span);
+        if (i % 2 === 0) ctx.fillRect(Math.round(sx), Math.round(sy), 1, 1);
+      }
+    } else if (era === 'good') {
+      // Good Future air: copper-bronze haze (matches the graded copper world).
+      const gr = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+      gr.addColorStop(0, 'rgba(255,214,158,0.14)'); gr.addColorStop(0.45, 'rgba(255,214,158,0)'); gr.addColorStop(1, 'rgba(150,82,38,0.13)');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VIEW_H);
+      for (let i = 0; i < 24; i++) {
+        const sx = (i * 61.3 + Math.sin(tm * 0.5 + i * 1.7) * 14 + W * 4) % W;
+        const sy = VIEW_H - ((i * 41.7 + tm * (11 + (i % 4) * 3)) % (VIEW_H + 20)) + 4;
+        const tw = (Math.sin(tm * 3 + i * 2.1) + 1) * 0.5;
+        if (tw > 0.35) { ctx.fillStyle = 'rgba(255,236,190,' + (0.35 + tw * 0.5).toFixed(2) + ')'; const q = tw > 0.8 ? 2 : 1; ctx.fillRect(Math.round(sx), Math.round(sy), q, q); }
+      }
+    } else {
+      // bad future: ash-red haze, dark corners and drifting embers
+      const gr = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+      gr.addColorStop(0, 'rgba(124,20,26,0.28)'); gr.addColorStop(0.4, 'rgba(92,16,22,0.08)'); gr.addColorStop(1, 'rgba(22,6,10,0.36)');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VIEW_H);
+      const sd = ctx.createLinearGradient(0, 0, W, 0);
+      sd.addColorStop(0, 'rgba(14,4,8,0.36)'); sd.addColorStop(0.22, 'rgba(14,4,8,0)'); sd.addColorStop(0.78, 'rgba(14,4,8,0)'); sd.addColorStop(1, 'rgba(14,4,8,0.36)');
+      ctx.fillStyle = sd; ctx.fillRect(0, 0, W, VIEW_H);
+      for (let i = 0; i < 30; i++) {
+        const sx = (i * 47.9 + Math.sin(tm * 0.9 + i * 1.3) * 16 + tm * (9 + (i % 6) * 2) + W * 8) % W;
+        const sy = VIEW_H - ((i * 33.3 + tm * (16 + (i % 5) * 4)) % (VIEW_H + 20)) + 6;
+        const fl = 0.45 + 0.55 * Math.abs(Math.sin(tm * 5 + i * 1.9)), q = i % 4 === 0 ? 2 : 1;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,172,92,' + (fl * 0.85).toFixed(2) + ')' : 'rgba(255,98,66,' + (fl * 0.7).toFixed(2) + ')';
+        ctx.fillRect(Math.round(sx), Math.round(sy), q, q);
+      }
+      ctx.fillStyle = 'rgba(206,176,164,0.16)';
+      for (let i = 0; i < 10; i++) {
+        const sx = (i * 97.3 + tm * 26) % (W + 80) - 40, sy = hy + 10 + ((i * 23.7) % Math.max(1, VIEW_H - hy - 20));
+        ctx.fillRect(Math.round(sx), Math.round(sy), 14, 1);
+      }
+    }
+  }
+
   let eraMixCv = null, eraMixCtx = null;
   function drawWorld(withCars) {
     // The skyline follows the stage sections: G.sky.cur is the view of the
@@ -4581,20 +6713,52 @@
     // the old era to the new one over SKY_FADE seconds.
     const sk = G.sky, era = G.era;
     const hy = G.camHy || 0, roll = G.camRoll || 0, tm = G.timeElapsed || 0;
+    // bgOffset is the road-curve pan; skyPan adds the exit/merge pan stamped
+    // on the road segments (planRoute).
+    const bg = G.bgOffset + (G.skyPan || 0);
     G.stage.palette = eraPalette(G.stage, era.cur);
     if (era.cur === era.prev || era.t >= 1) {
-      Art.drawBackdrop(ctx, eraAssets(era.cur), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
+      Art.drawBackdrop(ctx, eraAssets(era.cur), bg, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
     } else {
       if (!eraMixCv) { eraMixCv = document.createElement('canvas'); eraMixCv.width = W; eraMixCv.height = VIEW_H; eraMixCtx = eraMixCv.getContext('2d'); eraMixCtx.imageSmoothingEnabled = false; }
-      Art.drawBackdrop(eraMixCtx, eraAssets(era.prev), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.prev));
+      Art.drawBackdrop(eraMixCtx, eraAssets(era.prev), bg, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.prev));
       ctx.drawImage(eraMixCv, 0, 0);
       ctx.save(); ctx.globalAlpha = clamp(era.t, 0, 1);
-      Art.drawBackdrop(ctx, eraAssets(era.cur), G.bgOffset, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
+      Art.drawBackdrop(ctx, eraAssets(era.cur), bg, hy, roll, sk.cur, sk.prev, sk.t, tm, blimpInfo(era.cur));
       ctx.restore();
+    }
+    // Inside a tunnel the open sky above the horizon is covered by dark rock
+    // and roof. Near the exit the cover fades out, so daylight outside shows
+    // through the transparent exit portal ahead.
+    const camSegT = findSegment(G.position + PLAYER_Z);
+    if (camSegT && camSegT.tunnel) {
+      let te = camSegT.index;
+      while (te < G.segments.length && te - camSegT.index < 80 && G.segments[te] && G.segments[te].tunnel) te++;
+      const cover = clamp((te - camSegT.index - 16) / 26, 0, 1);
+      if (cover > 0.01) {
+        ctx.save(); ctx.globalAlpha = cover;
+        const tg = ctx.createLinearGradient(0, 0, 0, HORIZON_Y + 6);
+        tg.addColorStop(0, '#070a11'); tg.addColorStop(0.55, '#0c111b'); tg.addColorStop(1, '#18202f');
+        ctx.fillStyle = tg; ctx.fillRect(0, 0, W, HORIZON_Y + 6);
+        ctx.restore();
+      }
+      // Daylight bloom around the exit portal as the car nears the exit.
+      const left = te - camSegT.index;
+      const glow = clamp(1 - left / 30, 0, 1);
+      if (glow > 0.01) {
+        ctx.save();
+        const rg = ctx.createRadialGradient(W / 2, HORIZON_Y + 16, 6, W / 2, HORIZON_Y + 16, 100);
+        rg.addColorStop(0, 'rgba(255,246,220,' + (0.40 * glow).toFixed(3) + ')');
+        rg.addColorStop(0.45, 'rgba(190,230,255,' + (0.18 * glow).toFixed(3) + ')');
+        rg.addColorStop(1, 'rgba(190,230,255,0)');
+        ctx.fillStyle = rg; ctx.fillRect(W / 2 - 110, 0, 220, VIEW_H);
+        ctx.restore();
+      }
     }
     renderRoad();
     if (withCars) drawZoneSurface();
     drawMedianRails();
+    drawEdgeRails();
     drawSceneSprites(withCars);
     drawHorizonFog();
   }
@@ -4843,6 +7007,72 @@
     }
   }
 
+  // ---------------- windscreen time-pass HUD ----------------
+  // The top of the screen is the windscreen (OutRun 2019 treats the whole view
+  // as the cockpit glass). As soon as the car takes a pass card this slip
+  // slides down over the horizon: a lit ticket icon, TIME PASS, the metres
+  // left to the reader gantry and the era in bold. It blinks when the gantry
+  // is close. Inside an open toll lane WITHOUT the card the slip turns amber
+  // (NO PASS: PAST and PRESENT stay shut) or red (BAD FUTURE: the FUTURE lane
+  // still fires). See updateTimeGates for the rule.
+  const PASS_COL = { past: '#ffb46a', present: '#ffd36a', future: '#7fe8d8' };
+  function passHudState(absZ) {
+    if (!G.timeGates || !G.timeGates.length) return null;
+    let held = null, nopass = null;
+    for (const g of G.timeGates) {
+      if (g.done || g.z < absZ) continue;
+      if (g.card.taken) { if (!held || g.z < held.z) held = g; }
+      else if (!nopass && absZ > g.passZ + 300 && Math.abs(G.playerX - g.laneX) <= XLANE * 0.64) nopass = g;
+    }
+    return held || nopass;
+  }
+  function drawPassHud() {
+    if (G.state !== 'playing' || G.route) return;
+    const absZ = G.position + PLAYER_Z;
+    const g = passHudState(absZ);
+    if (!g) return;
+    const held = g.card.taken;
+    const age = held ? Math.max(0, G.timeElapsed - (g.card.at || 0)) : 1;
+    const inA = clamp(age / 0.16, 0, 1);
+    const cyc = Math.floor(G.timeElapsed * 6) % 2 === 0;
+    const left = Math.max(0, g.z - absZ);
+    const distM = Math.round(left * TOP_KMH / 3.6 / MAX_SPEED);
+    const near = left < 5000;                                  // last 25 segs: blink
+    let col, head, label;
+    if (held) {
+      col = PASS_COL[g.kind]; head = 'TIME PASS';
+      label = g.kind === 'past' ? 'PAST' : g.kind === 'present' ? 'PRESENT' : 'GOOD FUTURE';
+    } else if (g.kind === 'future') { col = '#ff6a6a'; head = 'NO PASS'; label = 'BAD FUTURE'; }
+    else { col = '#ff9a62'; head = 'NO PASS'; label = g.kind === 'past' ? 'PAST' : 'PRESENT'; }
+    const w = 128, h = 19, x = 160 - (w >> 1), y = 26 + Math.round((1 - inA) * -10);
+    const lit = near ? cyc : true;
+    ctx.save();
+    ctx.globalAlpha = inA;
+    uiBox(x, y, w, h, { cut: 4, line: lit ? col : UI.lineHi, fill: 'rgba(6,14,24,0.86)' });
+    ctx.fillStyle = col; ctx.fillRect(x + 6, y + 1, w - 12, 1);
+    ctx.fillRect(x + 1, y + 6, 1, 3); ctx.fillRect(x + w - 2, y + 6, 1, 3);
+    // ticket icon: a small pass with a diamond cut (in hand) or a slash (none)
+    const ix = x + 6, iy = y + 4;
+    ctx.fillStyle = col; ctx.fillRect(ix, iy, 14, 11);
+    ctx.fillStyle = '#0a1622'; ctx.fillRect(ix + 1, iy + 1, 12, 9);
+    ctx.fillStyle = col;
+    if (held) {
+      ctx.fillRect(ix + 6, iy + 2, 2, 1); ctx.fillRect(ix + 5, iy + 3, 4, 1); ctx.fillRect(ix + 4, iy + 4, 6, 3); ctx.fillRect(ix + 5, iy + 7, 4, 1); ctx.fillRect(ix + 6, iy + 8, 2, 1);
+    } else {
+      ctx.fillRect(ix + 4, iy + 2, 2, 1); ctx.fillRect(ix + 5, iy + 3, 2, 2); ctx.fillRect(ix + 6, iy + 5, 2, 2); ctx.fillRect(ix + 7, iy + 7, 2, 1);
+      ctx.fillStyle = '#ff6a6a'; ctx.fillRect(ix + 3, iy + 8, 8, 1);
+    }
+    Art.microText(ctx, head, x + 24, y + 3, 1, held ? col : '#ffd0c0', 'left');
+    Art.microText(ctx, near ? 'TOLL NOW' : 'TOLL ' + distM + 'M', x + w - 5, y + 3, 1, held ? '#fff3d6' : col, 'right');
+    Art.drawText(ctx, label, x + 24, y + 10, 1, lit ? col : '#fff6dc', 'left', { shadow: '#0d1820' });
+    // shine sweep across the glass as the slip arrives
+    if (held && age < 0.5) {
+      const sx = x + 4 + Math.round((w - 8) * clamp((age - 0.16) / 0.34, 0, 1));
+      ctx.globalAlpha = inA * 0.5; ctx.fillStyle = '#ffffff'; ctx.fillRect(sx, y + 2, 1, h - 4);
+    }
+    ctx.restore();
+  }
+
   // ---------------- HUD + shared cockpit UI ----------------
   // OutRun 2019's dark glass dash and Lotus's clock bars: cut-corner plates,
   // thin steel edges, LED digits, gold accents.
@@ -4970,42 +7200,52 @@
     uiBox(108, 186, 102, 34, { cut: 3, line: UI.line, top: th.lo, fill: 'rgba(4,10,16,0.86)' });
     uiBox(214, 186, 102, 34, { cut: 3, line: UI.line, top: th.lo, fill: 'rgba(4,10,16,0.86)' });
 
-    // ---- left plate: speed pod, boost arc and power state ----
+    // ---- left plate: speed pod, rainbow POWER gauge and white TURBO band ----
+    // OutRun 2019 style: green speed digits, a segmented rainbow gauge that
+    // fills with speed, then a white TURBO band that fires the rocket.
     const boosting = G.turboActive;
     const flash = (G.frame >> 2) % 2 === 0;
-    Art.drawBigText(ctx, pad(Math.round(speedKmh()), 3), 10, 188, 2, boosting ? (flash ? '#fffbe8' : th.glow) : th.led, 'left', 1, th.dark);
-    Art.drawText(ctx, 'KM/H', 47, 188, 1, '#8fa6b4', 'left');
+    Art.drawBigText(ctx, pad(Math.round(speedKmh()), 3), 10, 188, 2, boosting ? (flash ? '#fffbe8' : '#d8f4ff') : LED_GREEN, 'left', 1, boosting ? '#102a3a' : '#08140c');
+    Art.drawText(ctx, 'KM/H', 47, 188, 1, boosting ? '#bfeaff' : '#8fe0a0', 'left');
     // gear window at the right of the top row: AUTO, or LOW / HIGH in manual
     if (SETTINGS.gearbox === 1) {
-      Art.drawText(ctx, G.gearLow ? 'LOW' : 'HIGH', 99, 188, 1, G.gearLow ? th.hi : th.glow, 'right', { shadow: '#0d1820' });
+      Art.drawText(ctx, G.gearLow ? 'LOW' : 'HIGH', 99, 188, 1, G.gearLow ? '#8fd8ff' : '#ffe08a', 'right', { shadow: '#0d1820' });
     } else {
       Art.drawText(ctx, 'AUTO', 99, 188, 1, '#5f7684', 'right');
     }
-    // power state text above the arc
-    let pwr = 'STANDBY', pcol = '#6f8796';
-    if (boosting) { pwr = 'BOOST!'; pcol = flash ? '#fffbe8' : '#ffd45c'; }
-    else if (G.turboCharge > 0.6) { pwr = 'READY'; pcol = flash ? th.glow : th.hi; }
+    let pwr = 'CHARGE', pcol = '#6f8796';
+    if (boosting) { pwr = 'BOOST!'; pcol = flash ? '#fffbe8' : '#bfeaff'; }
+    else if (G.turboPrime > 0.001) { pwr = 'ROCKET'; pcol = flash ? '#ffffff' : '#bfeaff'; }
+    else if (G.turboCharge >= 0.999) { pwr = 'READY'; pcol = flash ? th.glow : th.hi; }
     else if (G.turboCharge > 0.05) { pwr = 'CHARGING'; pcol = th.hi; }
-    Art.drawText(ctx, 'POWER', 9, 202, 1, th.hi, 'left');
-    Art.drawText(ctx, pwr, 99, 202, 1, pcol, 'right');
-    // Boost arc: thirteen neon pips on an arch (OutRun 2019 dash style). They
-    // fill from the left with turbo charge; the right-hand pips glow hottest.
-    const N_PIP = 13;
-    for (let i = 0; i < N_PIP; i++) {
-      const t = (i - (N_PIP - 1) / 2) / ((N_PIP - 1) / 2);
-      const x = 10 + i * 7, y = 215 - Math.round(6 * (1 - t * t));
-      const amt = clamp(G.turboCharge * N_PIP - i, 0, 1);
-      ctx.fillStyle = th.deep; ctx.fillRect(x, y, 5, 4);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x, y + 3, 5, 1);
+    Art.drawText(ctx, 'POWER', 9, 201, 1, th.hi, 'left');
+    Art.drawText(ctx, pwr, 99, 201, 1, pcol, 'right');
+    // Rainbow band: twelve spectrum pips that fill with speed.
+    const N_RAINBOW = 12;
+    const RAINBOW_COLS = ['#3a8cff', '#2ed4ff', '#37e6a2', '#74ef58', '#c8f24a', '#ffe15a', '#ffc04a', '#ff9840', '#ff6a3a', '#ff4e6a', '#ff58c8', '#c06aff'];
+    for (let i = 0; i < N_RAINBOW; i++) {
+      const x = 10 + i * 6, y = 214;
+      const amt = clamp(G.turboCharge * N_RAINBOW - i, 0, 1);
+      ctx.fillStyle = '#101e2a'; ctx.fillRect(x, y, 5, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fillRect(x, y + 3, 5, 1);
       if (amt > 0) {
         const fw = Math.max(1, Math.round(5 * amt));
-        const hot = i < 5 ? th.mid : i < 10 ? th.hi : th.glow;
-        ctx.fillStyle = boosting ? (flash ? '#ffffff' : th.glow) : hot;
+        ctx.fillStyle = boosting ? (flash ? '#ffffff' : '#d8f4ff') : RAINBOW_COLS[i];
         ctx.fillRect(x, y, fw, 4);
-        ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x, y, fw, 1);
-        ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x, y + 3, fw, 1);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x, y, fw, 1);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y + 3, fw, 1);
       }
     }
+    // Divider and white TURBO band: four pips that fill after the rainbow.
+    ctx.fillStyle = '#2b4254'; ctx.fillRect(83, 213, 1, 6);
+    for (let i = 0; i < 4; i++) {
+      const x = 86 + i * 4, y = 214;
+      const lit = boosting || G.turboPrime * 4 - i > 0.001;
+      ctx.fillStyle = lit ? ((boosting || G.turboPrime >= 0.999) ? (boosting && flash ? '#bfeaff' : '#ffffff') : '#cfe8f6') : '#162a38';
+      ctx.fillRect(x, y, 3, 4);
+      if (lit) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x, y + 3, 3, 1); }
+    }
+    Art.microText(ctx, 'TURBO', 92, 208, 1, (boosting || G.turboPrime > 0) ? (flash ? '#ffffff' : '#bfeaff') : '#5f7684', 'center');
 
     // ---- centre plate: score, stage and position ----
     Art.drawBigText(ctx, pad(Math.min(999999, G.score), 6), 113, 187, 2, LED_GOLD, 'left', 1, '#1c1208');
@@ -5080,6 +7320,91 @@
     nodes.push({ head: 'FINISH', tag: 'SHARED', km: km(CONV_LEN + FINISH_LEN), branches: [] });
     return nodes;
   }
+  // ---------------- GPS route visual ----------------
+  // Sat-nav style strip of the current route: the real road shape (lateral
+  // integration of the road curves, same maths as the STAGE MAP) lit in the
+  // stage accent. At every fork the picked branch is marked with a diamond and
+  // its name; the other branches of that fork peel off dim. START is a green
+  // dot, FINISH a chequered flag. Used in STAGE SELECT with the preselected
+  // choices (right/middle branch) and on the stage clear / run complete sheets
+  // with the branches actually taken. opt: { stage, choices, taken, label, accent }.
+  function drawGPSRoute(x, y, w, h, opt) {
+    const segs = G.segments || [], N = segs.length;
+    if (N < 2) return;
+    const idx = clamp(opt.stage | 0, 0, STAGE_DEFS.length - 1), def = STAGE_DEFS[idx];
+    const accent = opt.accent || def.accent || '#ffd36a';
+    const choices = opt.choices || def.forks.map(() => 1);
+    const fm = (G.routeMeta && G.routeMeta.forks) || [];
+    const span = Math.max(1, N - 1), x0 = x + 10, xw = w - 20;
+    // panel: dark glass, accent rule, faint sat-nav grid
+    uiBox(x, y, w, h, { cut: 3, line: '#2c4a5e', fill: 'rgba(4,10,16,0.94)' });
+    ctx.fillStyle = accent; ctx.fillRect(x + 4, y, w - 8, 1);
+    ctx.fillStyle = 'rgba(110,150,170,0.10)';
+    for (let gx = x0 + 12; gx < x + w - 6; gx += 16) ctx.fillRect(gx, y + 11, 1, h - 22);
+    // ---- lateral integration of the real road ----
+    const step = Math.max(1, Math.floor(N / 240));
+    const lat = [], kc = [];
+    let hd = 0, off = 0;
+    for (let i = 0; i < N; i += step) { lat.push(off); kc.push(i); hd += (segs[i].curve || 0) * step; off += hd; }
+    lat.push(off); kc.push(N - 1);
+    const drift = lat[lat.length - 1] - lat[0];
+    let lo = 1e9, hi = -1e9;
+    for (let k = 0; k < lat.length; k++) { const v = lat[k] - lat[0] - drift * (kc[k] / span); lat[k] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const mid = (lo + hi) / 2, mag = Math.max(1e-6, Math.max(hi - mid, mid - lo));
+    const yTop = y + 12, yBot = y + h - 14, yc = (yTop + yBot) / 2, amp = Math.max(2, (yBot - yTop) / 2);
+    const px = i => x0 + clamp(i / span, 0, 1) * xw;
+    const py = k => yc + ((lat[k] - mid) / mag) * amp * 0.86;
+    const yAt = i => { const k = clamp(Math.round(i / step), 0, lat.length - 1); return py(k); };
+    const yMid = Math.round(yc);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(x0, yMid, xw, 1);
+
+    // ---- other branches of each fork: dim slips peeling off and coming back ----
+    for (let fi = 0; fi < fm.length; fi++) {
+      const f = fm[fi], ar = f.arity || 2, c = clamp(choices[fi] < 0 ? 1 : choices[fi], 0, ar - 1);
+      const gi = clamp(Math.round(f.goreZ / SEG_LEN), 0, N - 1), fx = px(gi), fy = yAt(gi);
+      const len = Math.min(22, Math.max(9, xw / (fm.length + 1) * 0.36));
+      for (let ci = 0; ci < ar; ci++) {
+        if (ci === c) continue;
+        const dir = ci < c ? -1 : 1, ex = Math.min(x + w - 6, fx + len), ey = clamp(fy + dir * 5.5, yTop, yBot);
+        ctx.strokeStyle = '#071018'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.quadraticCurveTo(fx + len * 0.55, fy + dir * 5, ex, ey); ctx.stroke();
+        ctx.strokeStyle = ci === 0 ? '#3f8a74' : '#5a7a9a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = ci === 0 ? '#4f9a82' : '#7a9ab8'; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3);
+      }
+    }
+    // ---- the route line ----
+    ctx.save();
+    ctx.beginPath();
+    for (let k = 0; k < lat.length; k++) { const X = Math.round(px(kc[k])) + 0.5, Y = Math.round(py(k)) + 0.5; if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y); }
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#061018'; ctx.lineWidth = 5.5; ctx.stroke();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.restore();
+    // ---- fork markers + picked branch names ----
+    const rowY = [y + h - 11, y + h - 5];
+    for (let fi = 0; fi < fm.length; fi++) {
+      const f = fm[fi], ar = f.arity || 2, c = clamp(choices[fi] < 0 ? 1 : choices[fi], 0, ar - 1);
+      const gi = clamp(Math.round(f.goreZ / SEG_LEN), 0, N - 1), fx = Math.round(px(gi)), fy = Math.round(yAt(gi));
+      ctx.fillStyle = '#061018'; ctx.fillRect(fx - 4, fy - 1, 9, 3); ctx.fillRect(fx - 1, fy - 4, 3, 9);
+      ctx.fillStyle = accent; ctx.fillRect(fx - 2, fy - 1, 5, 3); ctx.fillRect(fx - 1, fy - 2, 3, 5);
+      const name = (f.names && f.names[c]) || (def.forkNames[fi] || [])[c] || '';
+      if (name) {
+        const tw = Art.microWidth(name, 1), row = fi % 2, lx = clamp(fx, x + 5 + tw / 2, x + w - 5 - tw / 2), ly = rowY[row];
+        ctx.fillStyle = 'rgba(255,210,120,0.5)'; ctx.fillRect(lx, ly - 2, 1, 2);
+        Art.microText(ctx, name, Math.round(lx), ly, 1, '#fff2d0', 'center');
+      }
+    }
+    // ---- START dot and FINISH chequered flag ----
+    const sx = Math.round(px(0)), sy = Math.round(py(0));
+    ctx.fillStyle = '#061018'; ctx.fillRect(sx - 3, sy - 3, 7, 7);
+    ctx.fillStyle = '#8fe08a'; ctx.fillRect(sx - 2, sy - 2, 5, 5);
+    const ex = Math.round(px(span)), ey = Math.round(py(lat.length - 1));
+    ctx.fillStyle = '#061018'; ctx.fillRect(ex - 5, ey - 5, 11, 11);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { ctx.fillStyle = (a + b) % 2 ? '#ffffff' : '#12181e'; ctx.fillRect(ex - 4 + a * 3, ey - 4 + b * 3, 3, 3); }
+    // ---- header tags ----
+    Art.microText(ctx, 'GPS', x + 6, y + 4, 1, accent, 'left');
+    if (opt.label) Art.microText(ctx, opt.label, x + w - 6, y + 4, 1, '#9fb8c6', 'right');
+  }
   // Segment strip: connected cards from START to FINISH. opt: stage, choices
   // (picked side per fork), taken (secret road per fork). Without choices
   // every branch is shown plain; with choices the picked branch is lit.
@@ -5128,12 +7453,26 @@
     Art.drawBigText(ctx, o.name, 16, 21, 3, SHEET_ROWS, 'left', 2, '#2f1c14');
     if (o.block) o.block();
     Art.drawText(ctx, o.sub, 16, 47, 1, '#ffe07a', 'left');
-    if (o.meta) Art.microText(ctx, o.meta, 16, 59, 1, '#a8bcc8', 'left');
+    if (o.meta) {
+      // Keep the left meta note clear of the right meta line: clip it with dots.
+      const mRw = o.metaR ? Art.microWidth(o.metaR, 1) : 0, avail = 288 - mRw - (o.metaR ? 10 : 0);
+      let mt = o.meta;
+      if (Art.microWidth(mt, 1) > avail) { while (mt.length > 3 && Art.microWidth(mt + '..', 1) > avail) mt = mt.slice(0, -1); mt = mt.replace(/\s+$/, '') + '..'; }
+      Art.microText(ctx, mt, 16, 59, 1, '#a8bcc8', 'left');
+    }
     if (o.metaR) Art.microText(ctx, o.metaR, 304, 59, 1, '#8fa6b4', 'right');
     ctx.fillStyle = '#22394a'; ctx.fillRect(16, 68, 288, 1);
-    Art.drawText(ctx, 'SEGMENT SYSTEM', 16, 73, 1, '#9fb8c6', 'left');
-    Art.drawText(ctx, o.stripRight || '', 304, 73, 1, '#ffc85c', 'right');
-    drawSegmentStrip(16, 84, 288, 48, o.strip);
+    if (o.gps) {
+      // Post-stage sheets show the route as a GPS visual: the line lit in the
+      // stage accent, the branch picked at each fork named and marked.
+      Art.drawText(ctx, 'ROUTE GPS', 16, 73, 1, '#9fb8c6', 'left');
+      Art.drawText(ctx, o.stripRight || '', 304, 73, 1, '#ffc85c', 'right');
+      drawGPSRoute(16, 82, 288, 50, o.gps);
+    } else {
+      Art.drawText(ctx, 'SEGMENT SYSTEM', 16, 73, 1, '#9fb8c6', 'left');
+      Art.drawText(ctx, o.stripRight || '', 304, 73, 1, '#ffc85c', 'right');
+      drawSegmentStrip(16, 84, 288, 48, o.strip);
+    }
     if (Math.floor(G.timeElapsed * 2.6) % 2 === 0) Art.drawText(ctx, o.prompt, 160, 148, 1, '#ffffff', 'center', { shadow: '#0d1820' });
     if (o.bar != null) {
       ctx.fillStyle = '#16242e'; ctx.fillRect(60, 160, 200, 3);
@@ -5162,6 +7501,7 @@
       sub: 'TIME +' + (r.extend || 0) + ' SEC   CLEAR BONUS +' + (r.bonus || 0) + ' PTS',
       meta: 'NEXT: ' + (r.nextName || ''), metaR: routeTxt ? 'ROUTE: ' + routeTxt : '',
       strip: { stage: rp.stage, choices: rp.choices, taken: rp.taken },
+      gps: { stage: rp.stage, choices: rp.choices, taken: rp.taken, label: 'ROUTE TAKEN', accent: accent },
       stripRight: sd.forks.length + ' FORKS  -  ' + routeCount(sd) + ' ROUTES',
       prompt: 'ENTER OR TAP: NEXT STAGE', bar: clamp(1 - G.stageClearT / 4.2, 0, 1),
       footL: 'ESC: TITLE', footR: r.champ ? 'POINTS  ' + r.champ : ''
@@ -5240,9 +7580,10 @@
     drawStageSheet({
       accent: def.accent, head: head, level: DIFFS[G.difficulty].name + ' LEVEL',
       name: def.name,
-      sub: def.sub + '  -  ' + (def.oncoming ? '2-WAY' : 'ONE-WAY') + '  -  ' + (def.length / 100).toFixed(1) + ' KM',
+      sub: def.leftHand ? (def.sub + '  -  LEFT-HAND DRIVE  -  ' + (def.length / 100).toFixed(1) + ' KM')
+        : (def.sub + '  -  ' + (def.oncoming ? '2-WAY' : 'ONE-WAY') + '  -  ' + (def.length / 100).toFixed(1) + ' KM'),
       meta: info ? (info.name + '  -  ' + info.desc) : 'OPEN ROAD  -  NO SPECIAL HAZARDS',
-      metaR: 'START ERA: PRESENT  -  ' + cps.length + ' CP  +' + bonus + ' PTS',
+      metaR: 'TIME TOLL LANES ON  -  ' + cps.length + ' CP  +' + bonus + ' PTS',
       strip: { stage: G.stageIndex },
       stripRight: def.forks.length + ' FORKS  -  ' + routeCount(def) + ' ROUTES',
       prompt: 'ENTER OR TAP: START RACE', bar: Math.max(0, 1 - G.trackT / 3.0)
@@ -5323,6 +7664,7 @@
         if (!r.practice) Art.drawText(ctx, ordinal(r.place || 1) + ' / ' + (r.racers || 5), 304, 36, 1, '#ffe07a', 'right', { shadow: '#0d1820' });
       },
       strip: { stage: rp.stage, choices: rp.choices, taken: rp.taken },
+      gps: { stage: rp.stage, choices: rp.choices, taken: rp.taken, label: 'ROUTE TAKEN', accent: accent },
       stripRight: sd.forks.length + ' FORKS  -  ' + routeCount(sd) + ' ROUTES',
       bar: null
     };
@@ -5458,6 +7800,7 @@
     // The backdrop is the preview world: the stage, era and segment picked in
     // STAGE SELECT (G.assets is set there by syncPreviewWorld and update).
     drawWorld(false);
+    drawEraAir();
     ctx.restore();
     ctx.fillStyle = 'rgba(12,10,34,0.30)'; ctx.fillRect(0, 0, W, VIEW_H);
     ctx.fillStyle = 'rgba(10,10,28,0.36)'; ctx.fillRect(0, 0, W, 72);
@@ -5469,7 +7812,7 @@
     Art.drawBigText(ctx, '2019', 160, 39, 4, rows2019, 'center', 5, '#0c1c34');
     Art.drawText(ctx, '4 MAIN + 4 BONUS  -  60 ROUTES  -  1 FINISH LINE', 160, 68, 1, '#fff0d0', 'center', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     Art.drawText(ctx, 'HI ' + pad(bestScore, 6), 8, 78, 1, '#ffd36a', 'left', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
-    Art.drawText(ctx, 'V3.60', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
+    Art.drawText(ctx, 'V3.81', 310, 78, 1, '#9fe8ff', 'right', { shadow: '#2a1030', shadowX: 1, shadowY: 1 });
     // Accent bars at the sides of the title block.
     ctx.fillStyle = '#ff8a5c'; ctx.fillRect(10, 84, 3, 22); ctx.fillRect(307, 84, 3, 22);
     ctx.fillStyle = '#ffd36a'; ctx.fillRect(15, 92, 2, 14); ctx.fillRect(303, 92, 2, 14);
@@ -5501,7 +7844,7 @@
     ctx.fillStyle = '#22384a'; ctx.fillRect(0, 164, W, 1);
     ctx.fillStyle = G.stage.accent; ctx.fillRect(12, 164, 28, 1);
     let hint = 'UP/DOWN: MOVE   LEFT/RIGHT: CHANGE   ENTER: SELECT';
-    if (sel === 0) hint = 'ENTER OR TAP: START THE RACE';
+    if (sel === 0) hint = 'ENTER OR TAP: STAGE SELECT - PICK YOUR START STAGE';
     else if (sel === 1) hint = 'LEFT/RIGHT: CHANGE CAR   ENTER: CAR SELECT';
     else if (sel === 2) hint = 'LEFT/RIGHT OR TAP SIDES: CHANGE PAINT';
     else if (sel === 3) hint = 'LEVEL SETS THE TIMER, TRAFFIC AND RIVAL PACE';
@@ -5589,6 +7932,7 @@
     ctx.beginPath(); ctx.rect(0, 0, W, VIEW_H); ctx.clip();
     drawWorld(true);
     drawPlayer();
+    drawEraAir();
     ctx.fillStyle = 'rgba(4,9,16,0.28)'; ctx.fillRect(0, 0, W, 16);
     ctx.restore();
   }
@@ -5605,7 +7949,16 @@
     const rows = ['#fffbe0', '#ffe46a', '#ffc04a', '#f59a38', '#e56c2c', '#d8553a', '#b84434'];
     Art.drawBigText(ctx, 'STAGE SELECT', 8, 3, 2, rows, 'left', 2, '#2f1c14');
     Art.drawText(ctx, 'UNLOCKED ' + practiceList().length + '/' + STAGE_DEFS.length, 312, 4, 1, '#9fd0c8', 'right');
-    Art.drawText(ctx, 'V3.60', 312, 14, 1, '#5f7c8e', 'right');
+    // MAP button: opens the STAGE MAP screen (Esri basemap, live weather,
+    // route analytics). The M key does the same.
+    uiBox(272, 11, 40, 12, { cut: 2, line: '#3f8a7c', fill: 'rgba(10,30,36,0.92)' });
+    ctx.fillStyle = '#7fe8d8'; ctx.fillRect(276, 11, 32, 1);
+    Art.microText(ctx, 'MAP: M', 292, 15, 1, blink ? '#e0fff8' : '#a8e8dc', 'center');
+    // CAR button: opens the CAR SELECT menu (the C key does the same) and
+    // returns to STAGE SELECT with the new car and paint chosen.
+    uiBox(226, 11, 42, 12, { cut: 2, line: '#c99f4c', fill: 'rgba(36,26,10,0.92)' });
+    ctx.fillStyle = '#ffd36a'; ctx.fillRect(230, 11, 34, 1);
+    Art.microText(ctx, 'CAR: C', 247, 15, 1, blink ? '#fff0c0' : '#e8c070', 'center');
     ctx.fillStyle = def.accent; ctx.fillRect(8, 24, 304, 1);
     ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(8, 25, 304, 1);
 
@@ -5622,7 +7975,7 @@
         ctx.fillStyle = d.accent; ctx.fillRect(8, rowY + 3, 2, 6);
       }
       Art.drawText(ctx, d.name, 13, rowY + 3, 1, on ? '#fff6d8' : (open ? '#c8d2d8' : '#7f93a2'), 'left', { shadow: '#0d1820' });
-      const tag = d.bonus ? (open ? 'BONUS' : 'LOCKED') : (open ? 'PRAC' : 'LOCKED');
+      const tag = d.bonus ? (open ? 'BONUS' : 'LOCKED') : (open ? 'RACE' : 'LOCKED');
       Art.microText(ctx, tag, 114, rowY + 4, 1, open ? (d.bonus ? '#ffd45c' : '#8fa8b4') : '#5f7280', 'right');
     }
 
@@ -5644,37 +7997,19 @@
         Art.drawText(ctx, 'LOCKED', PS_PANE_X + PS_PANE_W / 2, PS_PANE_Y + 20, 1, '#ff9a62', 'center');
       }
     }
-    // ---- era chips: PAST | PRESENT | GOOD FUTURE | BAD FUTURE ----
+    // ---- era chips: 2x2 under the stage list ----
     for (let k = 0; k < ERAS.length; k++) {
-      const e = ERAS[k], cx = PS_PANE_X + k * 48, on = e.id === era;
-      uiBox(cx, PS_ERA_Y, 45, PS_ERA_H, { cut: 2, line: on ? e.col : '#254052', fill: on ? '#15304a' : 'rgba(8,18,28,0.9)' });
-      if (on) { ctx.fillStyle = e.col; ctx.fillRect(cx + 4, PS_ERA_Y, 37, 1); }
-      Art.microText(ctx, e.name, cx + 23, PS_ERA_Y + 3, 1, on ? '#fff6dc' : '#8fa8b8', 'center');
+      const e = ERAS[k], cx = PS_ERA_X + (k % 2) * (PS_ERA_W + 2), cy = PS_ERA_Y + Math.floor(k / 2) * (PS_ERA_H + 2), on = e.id === era;
+      uiBox(cx, cy, PS_ERA_W, PS_ERA_H, { cut: 2, line: on ? e.col : '#254052', fill: on ? '#15304a' : 'rgba(8,18,28,0.9)' });
+      if (on) { ctx.fillStyle = e.col; ctx.fillRect(cx + 4, cy, PS_ERA_W - 8, 1); }
+      Art.microText(ctx, e.name, cx + Math.floor(PS_ERA_W / 2), cy + 4, 1, on ? '#fff6dc' : '#8fa8b8', 'center');
     }
 
-    // ---- segment strip: START, FORK nodes with branch names, FINISH ----
-    {
-      const strip = segStripData(idx), rs = segNodeRects(n);
-      for (let k = 0; k < n; k++) {
-        const nd = rs[k], on = k === sec, acc = def.accent, cx = nd.x + nd.w / 2;
-        uiBox(nd.x, PS_SEG_Y, nd.w, PS_SEG_H, { cut: 2, line: on ? acc : '#22394a', fill: on ? 'rgba(17,38,56,0.96)' : 'rgba(8,18,28,0.94)' });
-        ctx.fillStyle = on ? acc : '#2e4a5e'; ctx.fillRect(nd.x + 3, PS_SEG_Y, nd.w - 6, 1);
-        const head = k === 0 ? 'START' : k === n - 1 ? 'FINISH' : 'FORK ' + k;
-        Art.fitText(ctx, head, cx, PS_SEG_Y + 6, nd.w - 2, on ? '#fff6dc' : (k === 0 || k === n - 1 ? '#ffd36a' : acc), 'center', { maxH: 7 });
-        const br = strip[k].branches;
-        if (br.length) {
-          for (let b = 0; b < br.length && b < 3; b++) {
-            Art.fitText(ctx, br[b], cx, PS_SEG_Y + 13 + b * 5, nd.w - 2, on ? '#ffe9b8' : '#c8d2d8', 'center', { maxH: 5 });
-          }
-        } else if (k === 0) {
-          Art.microText(ctx, 'GO', cx, PS_SEG_Y + 15, 1, on ? '#8fe08a' : '#5f8a78', 'center');
-        } else {
-          const fx = Math.round(cx - 6), fy = PS_SEG_Y + 13;
-          for (let a = 0; a < 4; a++) for (let b = 0; b < 3; b++) { ctx.fillStyle = (a + b) % 2 ? '#ffffff' : '#12181e'; ctx.fillRect(fx + a * 3, fy + b * 3, 3, 3); }
-        }
-        if (k < n - 1) { ctx.fillStyle = on ? acc : '#3d5a70'; ctx.fillRect(nd.x + nd.w, PS_SEG_Y + 12, PS_NODE_GAP, 1); }
-      }
-    }
+    // ---- GPS route visual: the stage's real road shape with the preselected
+    // branch lit at every fork (the right/middle branch the preview shows) ----
+    drawGPSRoute(PS_PANE_X, PS_GPS_Y, PS_PANE_W, PS_GPS_H, {
+      stage: idx, choices: def.forks.map(() => 1), taken: def.forks.map(() => false), label: 'PRESELECTED ROUTE'
+    });
 
     // ---- console: stage name, lock state and key hints ----
     dashBase();
@@ -5689,9 +8024,9 @@
     } else {
       Art.drawText(ctx, ei.name, 310, 186, 1, ei.col, 'right', { shadow: '#0d1820' });
       Art.fitText(ctx, secTitleText(def, sec), 310, 199.5, 164, '#e8f2f6', 'right', { maxH: 7 });
-      Art.microText(ctx, (def.bonus ? 'BONUS RACE' : 'PRACTICE RUN') + ' - TIME ATTACK', 310, 208, 1, '#8fa8b8', 'right');
+      Art.fitText(ctx, def.bonus ? 'BONUS RACE - SINGLE STAGE' : 'MAIN RACE - STARTS AT STAGE ' + (idx + 1) + ' OF ' + MAIN_STAGE_COUNT, 310, 209.5, 164, '#8fa8b8', 'right', { maxH: 6 });
     }
-    Art.microText(ctx, 'UP/DOWN: STAGE   LEFT/RIGHT: ERA   TAB: SEGMENT   ENTER: RACE   ESC: BACK', 160, 217, 1, unlocked ? (blink ? '#fff0c0' : '#c9d8de') : '#9fb2be', 'center');
+    Art.microText(ctx, 'UP/DOWN STAGE  LEFT/RIGHT ERA  TAB SEG  C CAR  M MAP  ENTER RACE  ESC BACK', 160, 217, 1, unlocked ? (blink ? '#fff0c0' : '#c9d8de') : '#9fb2be', 'center');
   }
   // Attract mode overlay: the demo race runs under this banner until the
   // player presses START (or ENTER, or taps).
@@ -5811,7 +8146,7 @@
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(sx, swY + 9, 35, 1);
       if (on) { ctx.fillStyle = '#fff6d8'; ctx.fillRect(sx + 1, swY + 2, 2, 2); }
     }
-    Art.drawText(ctx, 'LEFT/RIGHT: CAR   UP/DOWN: COLOUR   ENTER: BACK', 160, swY + 11, 1, '#8fb0aa', 'center');
+    Art.microText(ctx, 'LEFT/RIGHT: CAR   UP/DOWN: COLOUR   ENTER: ' + (carSelectBack === 'practice' ? 'BACK TO STAGES' : 'BACK'), 160, swY + 12, 1, '#8fb0aa', 'center');
   }
 
   // Fork prompt strip: two options (LEFT / RIGHT) or three options on a 3-way
@@ -6209,6 +8544,12 @@
       quiet();
       return;
     }
+    if (G.state === 'map') {
+      drawMap();
+      drawFilmPass();
+      quiet();
+      return;
+    }
     if (G.state === 'options') {
       drawOptions();
       drawFilmPass();
@@ -6229,6 +8570,7 @@
     drawPlayer();
     drawWeather();
     drawParticles();
+    drawEraAir();
     if (G.fadeT > 0) {
       ctx.globalAlpha = clamp(G.fadeT / 0.18, 0, 1) * 0.42;
       ctx.fillStyle = '#fff6e0'; ctx.fillRect(0, 0, W, VIEW_H);
@@ -6244,6 +8586,7 @@
     drawStageIntro();
     drawForkPrompt();
     drawRaceInfo();
+    drawPassHud();
     drawHUD();
     if (G.state === 'attract') drawAttractOverlay();
 
@@ -6301,6 +8644,11 @@
     get position() { return G.position; },
     get playerX() { return G.playerX; },
     get turbo() { return G.turboActive; },
+    get turboCharge() { return Math.round(G.turboCharge * 1000) / 1000; },
+    get turboPrime() { return Math.round(G.turboPrime * 1000) / 1000; },
+    get speedKmh() { return Math.round(speedKmh()); },
+    get topKmh() { return TOP_KMH; },
+    get boostKmh() { return BOOST_KMH; },
     get car() { return G.carIndex; },
     get color() { return G.colorIndex; },
     get police() { return G.cars.filter(c => c.spriteKey === 'police').length; },
@@ -6337,15 +8685,61 @@
     get unlocked() { return practiceList(); },
     get era() { return G.era.cur; },
     get eras() { return G.eras.slice(); },
+    get gates() { return (G.timeGates || []).map(g => ({ z: g.z, passZ: g.passZ, openZ: g.z0, closeZ: g.z1, kind: g.kind, laneX: g.laneX, dest: g.destKind, done: !!g.done, taken: !!g.card.taken, card: { kind: g.kind, z: g.card.z, x: g.laneX, taken: !!g.card.taken } })); },
+    get pass() { const g = passHudState(G.position + PLAYER_Z); if (!g) return null; return { held: !!g.card.taken, kind: g.kind, dest: g.kind === 'future' ? g.destKind : g.kind, left: Math.round(g.z - (G.position + PLAYER_Z)) }; },
+    get dyn() { return G.dyn ? { wide: G.dyn.wide.map(w => ({ z0: w.z0, z1: w.z1, side: w.side, w: w.w })), over: G.dyn.over.map(o => ({ z: o.z, key: o.key })), xing: G.dyn.xing.map(x => ({ z: x.z, zc: x.zc, cars: x.cars })), ramps: G.dyn.ramps.map(q => ({ z: q.z, k: q.k, exit: q.exit, side: q.side, span: q.span || RAMP_SPAN, fixed: !!q.fixed, no: q.no || 0 })), mbar: (G.dyn.mbar || []).map(q => ({ k0: q.k0, za: q.za, zb: q.zb, zc: q.zc, zd: q.zd })) } : null; },
+    get sky() { return { cur: G.sky.cur, prev: G.sky.prev, t: G.sky.t, pan: G.skyPan }; },
+    get segView() { const s = findSegment(G.position + PLAYER_Z); return s ? s.view : 0; },
+    get segMbar() { const s = findSegment(G.position + PLAYER_Z); return s && s.mbar != null ? Math.round(s.mbar * 1000) / 1000 : null; },
+    get leftHand() { return stageSpec().leftHand; },
+    get lanes() { const sp = stageSpec(); return { start: laneStart(), top: laneTop(), oncLo: sp.oncLo, oncHi: sp.oncHi, ourLo: sp.ourLo, ourHi: sp.ourHi, divider: sp.divider }; },
+    get segInfo() {
+      const s = findSegment(G.position + PLAYER_Z); if (!s) return null;
+      return { index: s.index, curve: Math.round(s.curve * 100) / 100, view: s.view, sec: s.sec, skyPan: Math.round((s.skyPan || 0) * 10) / 10, gorX: s.gorX, gore1: Math.round((s.gore1 || 0) * 1000) / 1000, g2x: s.g2x, g2a: Math.round((s.g2a || 0) * 1000) / 1000, median: s.median || 0, mbar: s.mbar != null ? Math.round(s.mbar * 1000) / 1000 : null };
+    },
+    get msg() { return G.msg ? { text: G.msg.text, t: Math.round(G.msg.t * 100) / 100 } : null; },
+    get crashT() { return Math.round(G.crash * 100) / 100; },
+    get near() {
+      const absZ = G.position + PLAYER_Z, out = [];
+      for (const c of G.cars) { const dz = c.z - absZ; if (dz > -2800 && dz < 20000) out.push({ dz: Math.round(dz), x: Math.round(c.offset * 1000) / 1000, dir: c.dir, chase: !!c.chase, w: Math.round(c.worldW * 1000) / 1000 }); }
+      return out;
+    },
+    get hazards() { return G.zones.map(zn => ({ type: zn.type, z0: zn.z0, z1: zn.z1, lane: zn.lane, lanes: zn.lanes.slice(), log: !!zn.log })); },
+    get tolls() { return (G.timeGates || []).map(g => ({ z: g.z, passZ: g.passZ, z0: g.z0, z1: g.z1, laneX: g.laneX, done: !!g.done })); },
+    get pickups() { return G.pickups.map(p => ({ z: p.z, x: Math.round(p.x * 1000) / 1000, kind: p.kind, taken: !!p.taken })); },
+    get traffic() {
+      const absZ = G.position + PLAYER_Z; let on = 0, same = 0, onZip = 0, nearestOn = 1e12, minOn = 1e12, maxOn = -1e12;
+      for (const c of G.cars) {
+        if (c.chase) continue;
+        if (c.dir < 0) { on++; if (c.z < minOn) minOn = c.z; if (c.z > maxOn) maxOn = c.z; if (zipOpenAt(c.z)) onZip++; const dz = c.z - absZ; if (dz > -2500 && dz < nearestOn) nearestOn = dz; }
+        else same++;
+      }
+      return { on: on, same: same, onZip: onZip, nearestOn: nearestOn === 1e12 ? null : Math.round(nearestOn), minOnZ: on ? Math.round(minOn) : null, maxOnZ: on ? Math.round(maxOn) : null, absZ: Math.round(absZ) };
+    },
+    get xcar() { return G.dyn && G.dyn.xing ? G.dyn.xing.map(xi => { const a = []; for (let k = 0; k < xi.cars; k++) { const x = xingCarX(xi, k); if (x != null) a.push(Math.round(x * 100) / 100); } return { z: xi.zc, state: xingState(xi), xs: a }; }) : null; },
     get secIdx() { return G.secIdx; },
-    get flux() { return Math.round(G.secFlux); },
     get preview() { return { stage: G.preview.stage, era: G.preview.era, sec: G.preview.sec }; },
     get pracRow() { return G.pracRow; },
     get attr() { return G.attr ? { lane: G.attr.lane } : null; },
     get worldKey() { return G.worldsKey; },
     get lockT() { return G.selLockT; },
     get crashes() { return G.runStats.crashes; },
-    get stageT() { return G.stageT; }
+    get stageT() { return G.stageT; },
+    get weather() { return G.weather; },
+    get skyPan() { return G.skyPan || 0; },
+    get bgOffset() { return G.bgOffset; },
+    get secs() { return G.routeMeta && G.routeMeta.secs ? G.routeMeta.secs.map(s => ({ sec: s.sec, z0: s.z0, z1: s.z1 })) : null; },
+    get liveWeather() { return G.liveWeather ? { stage: G.liveWeather.stage, wx: G.liveWeather.wx, temp: G.liveWeather.temp, place: G.liveWeather.place } : null; },
+    get analytics() { return JSON.parse(JSON.stringify(analytics.stages)); },
+    get map() {
+      const m = G.map; if (!m) return null;
+      return {
+        idx: m.idx, tiles: m.tiles ? m.tiles.state : 'none',
+        weather: m.weather ? { state: m.weather.state, wx: m.weather.wx || null, temp: m.weather.temp == null ? null : m.weather.temp, place: m.weather.place } : null,
+        forks: m.forks.map(f => ({ name: f.name, alts: f.alts.map(a => a.name) })), hot: m.hot.length,
+        over: m.marks.over.length, wide: m.marks.wide.length, xing: m.marks.xing.length, gates: m.marks.gate.length, cps: m.marks.cp.length, ramps: m.marks.ramps.length
+      };
+    }
   };
   requestAnimationFrame(frame);
 })();

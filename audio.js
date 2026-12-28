@@ -560,6 +560,123 @@
       bass: '. . 0 . . . 0 . . . 0 . . . 0 . | . . 0 . . . 0 . . . 0 . . 12 0 .', bass2: BASS_B,
       arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_E,
       arpGain: 0.032, arpOct: 12, arpTone: 'saw', stabGain: 0.03, bassGain: 0.15, leadGain: 0.17
+    }),
+    // 10. TIME TRAVEL - PAST: D major, 132 bpm. 40 sections = 320 bars (9:42).
+    // D Bm G A lifts to E C#m A B: a warm sunset synthwave for the old world,
+    // with four-on-the-floor and drive kits, plush pads and pluck arps.
+    makeRemix({
+      name: 'GOLDEN HOUR', bpm: 132, root: 62, mode: 'major', tone: 'super', sub: true,
+      prog: 'D Bm G A D Bm G A',
+      motifs: {
+        a: '7-8-7-5-4-5-7-8-9-8-7-5-4-2-4-5-', b: '4===5===7===8===7===5===4===2===',
+        c: '0-4-7-8-7-4-0-4-7-9-8-7-5-4-2-0-', d: '9-8-7-8-9-7-5-7-8-9-8-7-5-4-5-7-',
+        e: '7=======9=======8=======7=======', f: '4=======5=======7=======8=======',
+        g: '7-8-9-8-7-5-7-8-9-8-7-5-4-5-7-8-', h: '9===7===8===9===7===5===4===2===',
+        i: RM.wave, j: RM.bell
+      },
+      sections: [
+        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
+        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
+        'cdcd|f|1|0|0|1|1', 'cdab|f|1|0|0|1|1',
+        'efef|d|1|0|0|0|1', 'ghgh|d|1|0|0|1|1',
+        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
+        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
+        'iijj|d|1|0|0|1|1', 'ghij|d|1|0|0|1|1',
+        'abcd|d|1|0|0|1|1', 'abgh|d|1|0|0|1|1',
+        'cdcd|f|1|0|2|0|1', 'eief|f|1|0|2|0|1',
+        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
+        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
+        'iigh|d|1|0|2|1|1', 'cdcd|d|1|0|2|1|1',
+        'ghij|d|1|0|2|1|1', 'abcd|d|1|0|2|1|1',
+        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
+        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
+        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
+        'iijj|d|1|0|2|1|1', 'ghij|d|1|0|2|1|1',
+        'abcd|d|1|0|2|1|1', 'abgh|d|1|0|2|1|1',
+        'cdgh|f|1|0|2|1|1', 'eief|f|1|0|2|0|1',
+        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+      ],
+      bass: '. . 0 . . 0 . . . . 0 . . 12 0 . | . . 0 . . 0 . . . . 0 . 12 7 0 .', bass2: BASS_B,
+      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_B,
+      arpGain: 0.035, arpOct: 12, arpTone: 'pluck', stabGain: 0.031, bassGain: 0.155, leadGain: 0.165
+    }),
+    // 11. TIME TRAVEL - GOOD FUTURE: E major, 146 bpm. 40 sections = 320 bars
+    // (8:46). E B C#m A lifts to F# C# D#m B: the brightest trance in the set,
+    // with soaring supersaw peaks, sky-high plucks and glassy pads.
+    makeRemix({
+      name: 'CRYSTAL PARADISE', bpm: 146, root: 64, mode: 'major', tone: 'super', sub: true,
+      prog: 'E B C#m A E B C#m A',
+      motifs: {
+        a: '4===5===7===9===8===7===5===4===', b: '7-9-8-7-9-8-7-5-7-8-9-8-7-5-4-5-',
+        c: '0-4-7-8-9-8-7-4-0-4-7-8-9-7-5-4-', d: '9===8===7===8===9===8===7===5===',
+        e: '9=======8=======7=======5=======', f: '4=======7=======9=======8=======',
+        g: '7=9=8=7=5=7=8=9=8=7=5=4=5=7=8=9=', h: '9===9===8===8===7===7===5===5===',
+        i: RM.sky, j: RM.ring
+      },
+      sections: [
+        'aaaa|i|0|1|0|0|1', 'aiai|i|0|1|0|0|1',
+        'abab|b|0|1|0|0|1', 'abci|b|1|0|0|0|1',
+        'cdcd|g|1|0|0|1|1', 'cdab|g|1|0|0|1|1',
+        'efef|g|1|0|0|0|1', 'ghgh|g|1|0|0|1|1',
+        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
+        'igig|b|0|1|0|0|1', 'igig|b|1|0|0|0|1',
+        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
+        'cdab|p|1|0|0|1|1', 'abgh|p|1|0|0|1|1',
+        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
+        'fefe|k|0|1|2|0|1', 'fefe|k|0|1|2',
+        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
+        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
+        'ghij|p|1|0|2|1|1', 'abcd|p|1|0|2|1|1',
+        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
+        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
+        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
+        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
+        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
+        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
+        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+      ],
+      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . . 0 . . 7 12 .', bass2: BASS_C,
+      arp: '0 1 2 3 4 5 4 3 0 1 2 3 4 5 4 3 | 0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3', arp2: ARP_E,
+      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.033, bassGain: 0.156, leadGain: 0.164
+    }),
+    // 12. TIME TRAVEL - BAD FUTURE: D minor, 152 bpm. 40 sections = 320 bars
+    // (8:25). Dm Bb Gm A lifts to Em C Am B: a hard, fast drive with FM square
+    // leads, drive kits and storming peaks for the ruined world.
+    makeRemix({
+      name: 'IRON ECLIPSE', bpm: 152, root: 62, mode: 'minor', tone: 'sq', sub: true,
+      prog: 'Dm Bb Gm A Dm Bb Gm A',
+      motifs: {
+        a: '0===3===5===4===3===5===4===2===', b: '7-8-7-5-4-5-3-4-2-4-3-2-0-2-4-3-',
+        c: RM.lift, d: '0-3-5-7-8-7-5-3-0-3-5-7-8-9-8-7-',
+        e: '4===5===7===6===5===4===3===4===', f: '7=======8=======9=======8=======',
+        g: '7=7=8=7=5=7=4=5=7=7=8=9=8=7=5=4=', h: '9===8===7===8===9===7===5===4===',
+        i: RM.climb, j: RM.keys
+      },
+      sections: [
+        'aaaa|i|0|0|0|0|1', 'aiai|i|0|1|0|0|1',
+        'abab|b|1|0|0|0|1', 'abci|b|1|0|0|0|1',
+        'cdcd|d|1|0|0|1|1', 'abgh|d|1|0|0|1|1',
+        'efef|d|1|0|0|0|1', 'ghgh|d|1|0|0|1|1',
+        'eiei|k|0|1|0|0|1', 'eefe|k|0|1|0',
+        'igig|b|0|1|0|0|1', 'jiji|b|1|0|0|0|1',
+        'iijj|p|1|0|0|1|1', 'ghij|p|1|0|0|1|1',
+        'cdab|p|1|0|0|1|1', 'abcd|p|1|0|0|1|1',
+        'cdcd|g|1|0|2|0|1', 'eief|g|1|0|2|0|1',
+        'fefe|k|0|1|2|0|1', 'jiji|k|0|1|2',
+        'jiji|b|0|1|2|0|1', 'jiji|b|1|0|2|0|1',
+        'iigh|p|1|0|2|1|1', 'cdcd|p|1|0|2|1|1',
+        'ghij|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
+        'efef|f|1|1|0|0|1', 'ghgh|f|1|1|0|0|1',
+        'eefe|k|0|1|0', 'jeje|k|0|1|2|0|1',
+        'jiji|b|0|1|2|0|1', 'ijij|b|1|0|2|0|1',
+        'iijj|p|1|0|2|1|1', 'ghij|p|1|0|2|1|1',
+        'abcd|p|1|0|2|1|1', 'abgh|p|1|0|2|1|1',
+        'cdgh|g|1|0|2|1|1', 'eief|g|1|0|2|0|1',
+        'ijij|k|0|1|2|0|1', 'eefe|k|0|1|2'
+      ],
+      bass: '. . 0 . . . 0 . . . 0 . . 0 12 . | . . 0 . . . 0 . . 0 . 12 . 7 12 .', bass2: BASS_D,
+      arp: '0 2 1 3 2 4 3 5 4 3 2 1 0 2 1 3 | 0 1 2 3 4 5 4 3 2 1 0 1 2 3 4 5', arp2: ARP_C,
+      arpGain: 0.034, arpOct: 12, arpTone: 'saw', stabGain: 0.035, bassGain: 0.16, leadGain: 0.154
     })
   ];
 
@@ -576,8 +693,9 @@
       this.songIndex = 0;
       this.playlist = [];
       this.playlistPos = 0;
-      this.trackCount = SONGS.length;   // 10: TITLE, 4 MAIN, 4 BONUS, ENDING
-      this.endingTrack = SONGS.length - 1;
+      this.trackCount = SONGS.length;   // 13: TITLE, 4 MAIN, 4 BONUS, ENDING, PAST, GOOD FUTURE, BAD FUTURE
+      this.endingTrack = 9;
+      this.eraTracks = { past: 10, good: 11, bad: 12 };   // time-travel themes
       this.leadBus = null;
       this.padBus = null;
       this.delay = null;
@@ -1231,6 +1349,17 @@
     sfxCheckpoint() { this.sfxNotes([[76, 0, .07], [81, .07, .07], [88, .14, .22]], 'square', .22, { cutoff: 4800, index: 0.3 }); }
     // Time pickup: a short sparkle.
     sfxPickup() { this.sfxNotes([[84, 0, .05], [88, .05, .05], [91, .1, .12]], 'square', .19, { cutoff: 4600, index: 0.3 }); }
+    // Time card taken: a bright three-note chime that says the gate is armed.
+    sfxCard() { this.sfxNotes([[79, 0, .06], [86, .06, .06], [91, .12, .16]], 'triangle', .24, { cutoff: 5200, fm: false }); }
+    // Time gate jump: a low boom, a rising whoosh and a bright arpeggio.
+    sfxTimeWarp() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime + 0.005;
+      this.sweep(38, 26, 0.42, { type: 'sine', gain: 0.28, cutoff: 420, cutoffTo: 140 });
+      this.sweep(57, 93, 0.55, { type: 'sawtooth', gain: 0.15, cutoff: 700, cutoffTo: 5200 });
+      this.noise(now, 0.5, 0.12, 'bandpass', 900, this.sfxGain, 3600);
+      this.sfxNotes([[76, 0.04, .07], [81, 0.11, .07], [85, 0.18, .07], [88, 0.25, .07], [93, 0.32, .3]], 'square', .18, { cutoff: 5000, index: 0.3 });
+    }
     // Taunt key: a rising slide then a falling slide, like a shouted "yee-haw".
     sfxYeehaw() {
       if (!this.ctx) return;
@@ -1239,7 +1368,7 @@
     }
     // Short pre-stage track jingle, one flavour per music track: root arpeggio up.
     sfxJingle(trackIdx) {
-      const roots = [57, 64, 67, 59, 66, 62, 67, 62, 60, 60];   // one root per track: title, main 1..4, bonus 1..4, ending
+      const roots = [57, 64, 67, 59, 66, 62, 67, 62, 60, 60, 62, 64, 62];   // one root per track: title, main 1..4, bonus 1..4, ending, past, good, bad
       const r = roots[(((trackIdx | 0) % roots.length) + roots.length) % roots.length];
       const seq = [r, r + 4, r + 7, r + 12, r + 7, r + 12, r + 16, r + 19];
       const list = seq.map((n, k) => [n, k * 0.085, k === 7 ? 0.34 : 0.08]);
